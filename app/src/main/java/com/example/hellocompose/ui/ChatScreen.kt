@@ -2,6 +2,11 @@ package com.example.hellocompose.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -22,6 +27,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -41,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,11 +70,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,6 +94,7 @@ import com.example.hellocompose.chat.Branch
 import com.example.hellocompose.chat.ChatImages
 import com.example.hellocompose.chat.ChatMessage
 import com.example.hellocompose.chat.ChatRepository
+import com.example.hellocompose.chat.HtmlArtifacts
 import com.example.hellocompose.chat.MessageStep
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.mcp.McpClient
@@ -113,6 +126,11 @@ fun ChatShell(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val branches by ChatRepository.branches.collectAsStateWithLifecycle()
     var selectedId by remember { mutableStateOf(ChatRepository.activeBranchId.value) }
+    val externalActiveId by ChatRepository.activeBranchId.collectAsStateWithLifecycle()
+    LaunchedEffect(externalActiveId) {
+        val id = externalActiveId
+        if (id != null && id != selectedId) selectedId = id
+    }
     var search by remember { mutableStateOf("") }
     var renameTarget by remember { mutableStateOf<Branch?>(null) }
     var renameText by remember { mutableStateOf("") }
@@ -418,7 +436,9 @@ private fun BranchChat(
                 reply.text,
                 reply.files.firstOrNull(),
                 reply.steps.toMessageSteps(),
-                reply.status
+                reply.status,
+                htmlPath = reply.html?.path,
+                htmlTitle = reply.html?.title.orEmpty()
             )
         }
     }
@@ -439,7 +459,9 @@ private fun BranchChat(
                 reply.text,
                 reply.files.firstOrNull(),
                 reply.steps.toMessageSteps(),
-                reply.status
+                reply.status,
+                htmlPath = reply.html?.path,
+                htmlTitle = reply.html?.title.orEmpty()
             )
         }
     }
@@ -615,7 +637,9 @@ private fun BranchChat(
                             reply.text,
                             reply.files.firstOrNull(),
                             reply.steps.toMessageSteps(),
-                            reply.status
+                            reply.status,
+                            htmlPath = reply.html?.path,
+                            htmlTitle = reply.html?.title.orEmpty()
                         )
                     }
                 },
@@ -952,8 +976,184 @@ private fun MessageBubble(message: ChatMessage, onLongPress: () -> Unit) {
                     }
                 }
             }
+            if (message.htmlPath != null) {
+                HtmlCard(message)
+            }
         }
     }
+}
+
+/**
+ * HTML-карточка агента. JavaScript разрешён для интерактивности, но страница
+ * заперта в WebView: CSP, без сети, файлов, навигации и моста в приложение.
+ */
+@Composable
+private fun HtmlCard(message: ChatMessage) {
+    val context = LocalContext.current
+    val path = message.htmlPath ?: return
+    var html by remember(path) { mutableStateOf<String?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(path) {
+        html = withContext(Dispatchers.IO) { HtmlArtifacts.read(context, path) }
+    }
+
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val accent = String.format(
+        Locale.US,
+        "#%06X",
+        MaterialTheme.colorScheme.primary.toArgb() and 0xFFFFFF
+    )
+    val rendered = remember(html, dark, accent) {
+        html?.let { HtmlArtifacts.withBaseStyle(it, dark, accent) }
+    }
+    val title = message.htmlTitle.ifBlank { "HTML" }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    ) {
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    onClick = { expanded = true },
+                    enabled = rendered != null,
+                    modifier = Modifier.testTag("html_fullscreen")
+                ) { Text("Развернуть") }
+            }
+            Divider()
+            if (rendered == null) {
+                Text(
+                    "HTML недоступен",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(12.dp)
+                )
+            } else {
+                HtmlWebView(
+                    html = rendered,
+                    modifier = Modifier.fillMaxWidth().height(360.dp)
+                )
+            }
+        }
+    }
+
+    if (expanded && rendered != null) {
+        HtmlFullscreenDialog(
+            title = title,
+            html = rendered,
+            onDismiss = { expanded = false }
+        )
+    }
+}
+
+@Composable
+private fun HtmlFullscreenDialog(
+    title: String,
+    html: String,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnClickOutside = false
+        )
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(
+                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onDismiss) { Text("Закрыть") }
+                }
+                Divider()
+                HtmlWebView(
+                    html = html,
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HtmlWebView(html: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val webView = remember {
+        WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.databaseEnabled = false
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.blockNetworkLoads = true
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
+            settings.loadsImagesAutomatically = true
+            settings.mediaPlaybackRequiresUserGesture = true
+            settings.setGeolocationEnabled(false)
+            settings.setSupportZoom(false)
+            settings.builtInZoomControls = false
+            settings.displayZoomControls = false
+            if (Build.VERSION.SDK_INT >= 21) {
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            }
+            isVerticalScrollBarEnabled = true
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            setDownloadListener { _, _, _, _, _ -> }
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): Boolean = true
+
+                @Deprecated("Deprecated in Java")
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    url: String?
+                ): Boolean = true
+            }
+        }
+    }
+    DisposableEffect(webView) {
+        onDispose { webView.destroy() }
+    }
+    AndroidView(
+        factory = { webView },
+        update = { view ->
+            if (view.tag != html) {
+                view.tag = html
+                view.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
+            }
+        },
+        modifier = modifier
+    )
 }
 
 @Composable

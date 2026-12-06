@@ -39,7 +39,7 @@ data class RunRecord(
     /** false, если провайдер не вернул usage. */
     val usageReported: Boolean = false,
     val model: String = "",
-    /** "chat" | "voice". */
+    /** "chat" | "voice" | "schedule". */
     val source: String = "chat",
     val error: String = "",
     val steps: List<RunStep> = emptyList()

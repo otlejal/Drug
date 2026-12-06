@@ -29,7 +29,10 @@ data class ChatMessage(
     /** Шаги агента, которые привели к этому ответу. */
     val steps: List<MessageStep> = emptyList(),
     /** DONE | BUDGET | FAILED | CANCELLED. */
-    val traceStatus: String = "DONE"
+    val traceStatus: String = "DONE",
+    /** HTML-карточка, созданная агентом. */
+    val htmlPath: String? = null,
+    val htmlTitle: String = ""
 )
 
 data class Branch(
@@ -124,13 +127,20 @@ object ChatRepository {
         text: String,
         imagePath: String? = null,
         steps: List<MessageStep> = emptyList(),
-        traceStatus: String = "DONE"
+        traceStatus: String = "DONE",
+        /** false — не переименовывать пустую ветку по первому сообщению. */
+        autoTitle: Boolean = true,
+        htmlPath: String? = null,
+        htmlTitle: String = ""
     ) {
         synchronized(lock) {
             _branches.value = _branches.value.map { branch ->
                 if (branch.id != branchId) branch
                 else {
-                    val newTitle = if (branch.messages.isEmpty() && role == "user" && text.isNotBlank()) {
+                    val newTitle = if (
+                        autoTitle && branch.messages.isEmpty() &&
+                        role == "user" && text.isNotBlank()
+                    ) {
                         text.take(60)
                     } else branch.title
                     branch.copy(
@@ -141,7 +151,9 @@ object ChatRepository {
                             imagePath = imagePath,
                             ts = System.currentTimeMillis(),
                             steps = steps,
-                            traceStatus = traceStatus
+                            traceStatus = traceStatus,
+                            htmlPath = htmlPath,
+                            htmlTitle = htmlTitle
                         )
                     )
                 }
@@ -200,7 +212,9 @@ object ChatRepository {
         answer: String,
         imagePath: String? = null,
         steps: List<MessageStep> = emptyList(),
-        traceStatus: String = "DONE"
+        traceStatus: String = "DONE",
+        htmlPath: String? = null,
+        htmlTitle: String = ""
     ): Branch {
         val active = activeBranchId.value
         val targetId = if (active != null && branch(active) != null) {
@@ -209,7 +223,16 @@ object ChatRepository {
             createBranch(question).id
         }
         addMessage(targetId, "user", question, imagePath)
-        addMessage(targetId, "assistant", answer, null, steps, traceStatus)
+        addMessage(
+            targetId,
+            "assistant",
+            answer,
+            null,
+            steps,
+            traceStatus,
+            htmlPath = htmlPath,
+            htmlTitle = htmlTitle
+        )
         return branch(targetId) ?: createBranch(question)
     }
 
@@ -250,6 +273,8 @@ object ChatRepository {
                             .put("ts", message.ts)
                             .put("steps", stepArray)
                             .put("traceStatus", message.traceStatus)
+                            .put("htmlPath", message.htmlPath)
+                            .put("htmlTitle", message.htmlTitle)
                     )
                 }
                 array.put(
@@ -307,7 +332,9 @@ object ChatRepository {
                                     imagePath = m.optString("image", "").ifBlank { null },
                                     ts = m.optLong("ts", 0),
                                     steps = steps,
-                                    traceStatus = m.optString("traceStatus", "DONE")
+                                    traceStatus = m.optString("traceStatus", "DONE"),
+                                    htmlPath = m.optString("htmlPath", "").ifBlank { null },
+                                    htmlTitle = m.optString("htmlTitle", "")
                                 )
                             )
                         }

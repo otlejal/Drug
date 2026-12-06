@@ -30,6 +30,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hellocompose.ai.AiClient
 import com.example.hellocompose.ai.ToolPolicy
+import com.example.hellocompose.chat.ChatRepository
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.data.SettingsRepository
 import com.example.hellocompose.device.TorchController
@@ -50,6 +51,7 @@ import com.example.hellocompose.ui.JarvisScreen
 import com.example.hellocompose.ui.NotesScreen
 import com.example.hellocompose.ui.OnboardingScreen
 import com.example.hellocompose.ui.RunsScreen
+import com.example.hellocompose.ui.SchedulesScreen
 import com.example.hellocompose.ui.theme.JarvisTheme
 import com.example.hellocompose.ui.theme.accentColor
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +67,7 @@ class MainActivity : ComponentActivity() {
     private val notesRequests = MutableStateFlow(0)
     private val newTaskRequests = MutableStateFlow(0)
     private val remindersRequests = MutableStateFlow(0)
+    private val branchRequests = MutableStateFlow(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -75,7 +78,14 @@ class MainActivity : ComponentActivity() {
         val repository = SettingsRepository(applicationContext)
         handleStartIntent(intent)
         setContent {
-            JarvisApp(repository, startRequests, notesRequests, newTaskRequests, remindersRequests)
+            JarvisApp(
+                repository,
+                startRequests,
+                notesRequests,
+                newTaskRequests,
+                remindersRequests,
+                branchRequests
+            )
         }
     }
 
@@ -104,6 +114,12 @@ class MainActivity : ComponentActivity() {
             notesRequests.value += 1
             remindersRequests.value += 1
         }
+        intent.getStringExtra(EXTRA_OPEN_BRANCH)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { branchId ->
+                ChatRepository.activeBranchId.value = branchId
+                branchRequests.value += 1
+            }
     }
 
     companion object {
@@ -111,6 +127,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_NOTES = "com.example.hellocompose.EXTRA_OPEN_NOTES"
         const val EXTRA_NEW_TASK = "com.example.hellocompose.EXTRA_NEW_TASK"
         const val EXTRA_OPEN_REMINDERS = "com.example.hellocompose.EXTRA_OPEN_REMINDERS"
+        const val EXTRA_OPEN_BRANCH = "com.example.hellocompose.EXTRA_OPEN_BRANCH"
 
         fun startIntent(context: android.content.Context): Intent =
             Intent(context, MainActivity::class.java).apply {
@@ -126,7 +143,8 @@ fun JarvisApp(
     startRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
     notesRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
     newTaskRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
-    remindersRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) }
+    remindersRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
+    branchRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -277,9 +295,11 @@ fun JarvisApp(
     val openNotesRequest by notesRequests.collectAsStateWithLifecycle()
     val newTaskRequest by newTaskRequests.collectAsStateWithLifecycle()
     val remindersRequest by remindersRequests.collectAsStateWithLifecycle()
+    val branchRequest by branchRequests.collectAsStateWithLifecycle()
     var showSettings by remember { mutableStateOf(false) }
     var showNotes by remember { mutableStateOf(false) }
     var showRuns by remember { mutableStateOf(false) }
+    var showSchedules by remember { mutableStateOf(false) }
     var pendingNewTask by remember { mutableStateOf(false) }
     var pendingRemindersPage by remember { mutableStateOf(false) }
 
@@ -300,6 +320,14 @@ fun JarvisApp(
     }
     LaunchedEffect(startRequest) {
         if (startRequest > 0) startListening()
+    }
+    LaunchedEffect(branchRequest) {
+        if (branchRequest > 0) {
+            showSettings = false
+            showNotes = false
+            showRuns = false
+            showSchedules = false
+        }
     }
 
     LaunchedEffect(savedSettings.openUiOnVoiceCommand) {
@@ -364,6 +392,26 @@ fun JarvisApp(
                 },
                 openRemindersPage = pendingRemindersPage,
                 onRemindersPageOpened = { pendingRemindersPage = false }
+            )
+
+            showSchedules -> SchedulesScreen(
+                onBack = {
+                    showSchedules = false
+                    showSettings = true
+                },
+                onOpenChat = {
+                    showSchedules = false
+                    showSettings = false
+                },
+                onOpenNotes = {
+                    showSchedules = false
+                    showSettings = false
+                    showNotes = true
+                },
+                onOpenSettings = {
+                    showSchedules = false
+                    showSettings = true
+                }
             )
 
             showRuns -> RunsScreen(
@@ -447,6 +495,7 @@ fun JarvisApp(
                     showNotes = true
                 },
                 onOpenRuns = { showRuns = true },
+                onOpenSchedules = { showSchedules = true },
                 torchPermissionGranted = cameraGranted,
                 onRequestTorchPermission = {
                     torchPermissionLauncher.launch(Manifest.permission.CAMERA)

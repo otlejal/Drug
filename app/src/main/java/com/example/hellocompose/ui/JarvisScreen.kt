@@ -55,6 +55,7 @@ import com.example.hellocompose.memory.MemoryRepository
 import com.example.hellocompose.metrics.MetricsSampler
 import com.example.hellocompose.metrics.MetricsSnapshot
 import com.example.hellocompose.mic.MicDevices
+import com.example.hellocompose.schedule.AgentScheduleRepository
 import com.example.hellocompose.service.JarvisPhase
 import com.example.hellocompose.service.JarvisStatus
 import com.example.hellocompose.skills.SkillRegistry
@@ -92,6 +93,7 @@ fun JarvisScreen(
     onRefreshDevices: () -> Unit,
     onOpenNotes: () -> Unit = {},
     onOpenRuns: () -> Unit = {},
+    onOpenSchedules: () -> Unit = {},
     torchPermissionGranted: Boolean = false,
     onRequestTorchPermission: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -485,6 +487,8 @@ fun JarvisScreen(
 
             Section("Агент", expanded["Агент"] == true, { toggleSection(expanded, "Агент") }) {
                 val runs by com.example.hellocompose.runs.RunRepository.runs.collectAsStateWithLifecycle()
+                val schedules by AgentScheduleRepository.schedules.collectAsStateWithLifecycle()
+                val activeSchedules = schedules.count { it.enabled }
                 OutlinedButton(
                     onClick = onOpenRuns,
                     modifier = Modifier.fillMaxWidth().testTag("open_runs")
@@ -493,6 +497,21 @@ fun JarvisScreen(
                 }
                 Text(
                     "Шаги, ошибки, токены и оценка стоимости каждого запуска.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                OutlinedButton(
+                    onClick = onOpenSchedules,
+                    modifier = Modifier.fillMaxWidth().testTag("open_schedules")
+                ) {
+                    Text(
+                        if (activeSchedules == 0) "Расписание агента"
+                        else "Расписание агента ($activeSchedules)"
+                    )
+                }
+                Text(
+                    "Например: каждый день в 9:00 собрать сводку задач. " +
+                        "Результат придёт уведомлением и сохранится в отдельной ветке.",
                     style = MaterialTheme.typography.bodySmall
                 )
 

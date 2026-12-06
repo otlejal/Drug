@@ -1,5 +1,7 @@
 package com.example.hellocompose.ai
 
+import com.example.hellocompose.chat.HtmlArtifact
+import com.example.hellocompose.chat.HtmlArtifacts
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.mcp.McpClient
 import com.example.hellocompose.memory.MemoryRepository
@@ -30,6 +32,7 @@ object AgentRunner {
         "add_note", "add_task", "complete_task", "write_file",
         "remember_fact", "forget_fact",
         "set_reminder", "set_timer", "cancel_reminder", "snooze_reminder",
+        "create_schedule", "update_schedule", "delete_schedule", "run_schedule_now",
         "open_app", "open_url", "set_alarm", "set_volume", "torch",
         "share_text", "copy_clipboard", "media_control"
     )
@@ -61,7 +64,8 @@ object AgentRunner {
         val files: List<String>,
         val steps: List<Step>,
         val status: String,
-        val runId: String
+        val runId: String,
+        val html: HtmlArtifact? = null
     )
 
     suspend fun run(
@@ -86,6 +90,7 @@ object AgentRunner {
         val steps = mutableListOf<Step>()
         val startedAt = System.currentTimeMillis()
         val usage = UsageCounter()
+        var html: HtmlArtifact? = null
 
         /** Сохраняет запуск в журнал; никогда не роняет сам запуск. */
         fun record(status: String, answer: String, error: String = "") {
@@ -187,7 +192,8 @@ object AgentRunner {
                     return@withContext finalize(
                         client, settings, messages, limits, steps, writtenFiles, runId, traceKey,
                         onUsage = usage::add,
-                        onAnswer = { record(AgentTrace.STATUS_BUDGET, it) }
+                        onAnswer = { record(AgentTrace.STATUS_BUDGET, it) },
+                        html = html
                     )
                 }
                 rounds += 1
@@ -211,7 +217,8 @@ object AgentRunner {
                         files = writtenFiles.toList(),
                         steps = steps.toList(),
                         status = AgentTrace.STATUS_DONE,
-                        runId = runId
+                        runId = runId,
+                        html = html
                     )
                 }
 
@@ -249,9 +256,11 @@ object AgentRunner {
                     toolCalls += 1
 
                     val toolStarted = System.currentTimeMillis()
-                    val result = runCatching {
+                    val rawResult = runCatching {
                         executeTool(name, args, mcpByAlias, mcpClient, allowAsk, settings, writtenFiles)
                     }.getOrElse { "Ошибка: ${it.message}" }
+                    val (artifact, result) = HtmlArtifacts.parseMarker(rawResult)
+                    if (artifact != null) html = artifact
                     val toolMs = System.currentTimeMillis() - toolStarted
 
                     val ok = !result.startsWith("Ошибка") &&
@@ -281,7 +290,8 @@ object AgentRunner {
             finalize(
                 client, settings, messages, limits, steps, writtenFiles, runId, traceKey,
                 onUsage = usage::add,
-                onAnswer = { record(AgentTrace.STATUS_BUDGET, it) }
+                onAnswer = { record(AgentTrace.STATUS_BUDGET, it) },
+                html = html
             )
         } catch (e: CancellationException) {
             record(AgentTrace.STATUS_CANCELLED, "Остановлено пользователем", "Отменено")
@@ -333,7 +343,8 @@ object AgentRunner {
         runId: String,
         traceKey: String?,
         onUsage: (JSONObject) -> Unit,
-        onAnswer: (String) -> Unit
+        onAnswer: (String) -> Unit,
+        html: HtmlArtifact? = null
     ): Result {
         val finalMessages = JSONArray()
         for (i in 0 until messages.length()) finalMessages.put(messages.get(i))
@@ -361,7 +372,8 @@ object AgentRunner {
             files = writtenFiles,
             steps = steps,
             status = AgentTrace.STATUS_BUDGET,
-            runId = runId
+            runId = runId,
+            html = html
         )
     }
 

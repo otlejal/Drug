@@ -367,6 +367,8 @@ class JarvisService : Service() {
         var writtenFiles: List<String> = emptyList()
         var agentSteps: List<MessageStep> = emptyList()
         var agentStatus = AgentTrace.STATUS_DONE
+        var htmlPath: String? = null
+        var htmlTitle = ""
         val answer = localAnswer ?: try {
             val result = AgentRunner.run(
                 client = ai,
@@ -392,10 +394,13 @@ class JarvisService : Service() {
                         detail = it.detail,
                         args = it.args,
                         durationMs = it.durationMs,
-                        ok = it.ok
+                        ok = it.ok,
+                        links = it.links
                     )
                 }
             agentStatus = result.status
+            htmlPath = result.html?.path
+            htmlTitle = result.html?.title.orEmpty()
             result.text
         } catch (e: Exception) {
             Timber.e(e, "AI request failed")
@@ -411,7 +416,9 @@ class JarvisService : Service() {
                 answer = answer,
                 imagePath = writtenFiles.firstOrNull(),
                 steps = agentSteps,
-                traceStatus = agentStatus
+                traceStatus = agentStatus,
+                htmlPath = htmlPath,
+                htmlTitle = htmlTitle
             )
         }.onFailure { Timber.e(it, "Cannot save conversation branch") }.getOrNull()
 

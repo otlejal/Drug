@@ -90,6 +90,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".schedule.ScheduleAlarmReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".reminders.ReminderBootReceiver"
             android:exported="false">
             <intent-filter>

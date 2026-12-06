@@ -3,6 +3,8 @@ package com.example.hellocompose.reminders
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.example.hellocompose.schedule.AgentScheduleRepository
+import com.example.hellocompose.schedule.ScheduleScheduler
 import timber.log.Timber
 
 /** Восстанавливает напоминания после перезагрузки и смены времени. */
@@ -12,6 +14,8 @@ class ReminderBootReceiver : BroadcastReceiver() {
         runCatching {
             ReminderRepository.init(context)
             ReminderScheduler.rescheduleAll(context)
+            AgentScheduleRepository.init(context)
+            ScheduleScheduler.rescheduleAll(context, force = true)
         }.onFailure { Timber.e(it, "Cannot reschedule reminders after %s", intent.action) }
     }
 }

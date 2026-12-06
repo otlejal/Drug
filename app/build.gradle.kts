@@ -12,8 +12,8 @@ android {
         applicationId = "com.example.hellocompose"
         minSdk = 24
         targetSdk = 35
-        versionCode = 5
-        versionName = "2.3-drug"
+        versionCode = 7
+        versionName = "2.5-drug"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -75,6 +75,9 @@ dependencies {
 
     // Settings storage
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+
+    // Background agent runs by schedule
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
 
     // Home-screen widget (Compose for AppWidgets)
     implementation("androidx.glance:glance-appwidget:1.1.1")

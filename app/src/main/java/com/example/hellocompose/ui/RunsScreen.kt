@@ -291,7 +291,11 @@ private fun RunCard(
             Text(
                 "${formatTime(run.startedAt)} · ${formatDuration(run.durationMs)} · " +
                     "${run.steps.size} шагов · ${run.toolCalls} инстр. · " +
-                    if (run.source == "voice") "голос" else "чат",
+                    when (run.source) {
+                        "voice" -> "голос"
+                        "schedule" -> "расписание"
+                        else -> "чат"
+                    },
                 style = MaterialTheme.typography.bodySmall
             )
 
