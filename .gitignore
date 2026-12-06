@@ -9,6 +9,7 @@ captures/
 .externalNativeBuild/
 .cxx/
 *.apk
+!dist/*.apk
 *.aab
 *.png
 !app/src/main/res/**/*.png
