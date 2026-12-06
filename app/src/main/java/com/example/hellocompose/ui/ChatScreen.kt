@@ -31,10 +31,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -63,6 +65,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -72,7 +75,9 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -366,6 +371,7 @@ private fun BranchChat(
     var pendingImage by remember { mutableStateOf<String?>(null) }
     var pendingDocument by remember { mutableStateOf<DocumentAttachment?>(null) }
     var importingDocument by remember { mutableStateOf(false) }
+    var attachMenuOpen by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var menuTarget by remember { mutableStateOf<ChatMessage?>(null) }
@@ -658,28 +664,44 @@ private fun BranchChat(
                 placeholder = { Text("Вопрос…") },
                 maxLines = 4
             )
-            TextButton(onClick = {
-                picker.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                )
-            }) { Text("📷") }
-            TextButton(
-                onClick = {
-                    documentPicker.launch(arrayOf("application/pdf", "text/plain"))
-                },
-                modifier = Modifier.testTag("chat_document")
-            ) { Text("📄") }
-            TextButton(
-                onClick = { JarvisService.requestCommand(context.applicationContext) },
-                modifier = Modifier.testTag("chat_mic")
-            ) { Text("🎤") }
-            Button(
+            Box {
+                TextButton(
+                    onClick = { attachMenuOpen = true },
+                    enabled = !sending && !importingDocument,
+                    modifier = Modifier.testTag("chat_attach")
+                ) { Text("📎", style = MaterialTheme.typography.titleLarge) }
+                DropdownMenu(
+                    expanded = attachMenuOpen,
+                    onDismissRequest = { attachMenuOpen = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("📷 Фото") },
+                        onClick = {
+                            attachMenuOpen = false
+                            picker.launch(
+                                PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly
+                                )
+                            )
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("📄 Документ") },
+                        onClick = {
+                            attachMenuOpen = false
+                            documentPicker.launch(
+                                arrayOf("application/pdf", "text/plain", "text/*")
+                            )
+                        }
+                    )
+                }
+            }
+            SendButton(
+                enabled = !sending && !importingDocument,
                 onClick = {
                     val text = input.trim()
-                    if ((text.isEmpty() && pendingImage == null && pendingDocument == null) ||
-                        sending || importingDocument
-                    ) {
-                        return@Button
+                    if (text.isEmpty() && pendingImage == null && pendingDocument == null) {
+                        return@SendButton
                     }
                     val document = pendingDocument
                     val requestText = text.ifBlank {
@@ -726,9 +748,10 @@ private fun BranchChat(
                         )
                     }
                 },
-                enabled = !sending && !importingDocument,
-                modifier = Modifier.testTag("chat_send")
-            ) { Text("→") }
+                onLongClick = {
+                    JarvisService.requestCommand(context.applicationContext)
+                }
+            )
         }
     }
 }
@@ -1048,6 +1071,42 @@ private fun toolLabel(name: String): String = when {
     name == "copy_clipboard" -> "Буфер"
     name == "media_control" -> "Медиа"
     else -> name
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SendButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    Box(
+        modifier = Modifier
+            .size(54.dp)
+            .clip(CircleShape)
+            .background(
+                if (enabled) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.surfaceVariant
+            )
+            .combinedClickable(
+                enabled = enabled,
+                onClick = onClick,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                }
+            )
+            .testTag("chat_send"),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            "→",
+            style = MaterialTheme.typography.titleLarge,
+            color = if (enabled) MaterialTheme.colorScheme.onPrimary
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 @Composable

@@ -5,7 +5,7 @@
 плитка в шторке и настраиваемое оформление.
 
 - **Пакет:** `com.example.hellocompose`
-- **Версия:** `2.7-drug` (`versionCode 9`)
+- **Версия:** `2.8-drug` (`versionCode 10`)
 - **Стек:** Kotlin 2.0.21 + Jetpack Compose (Material 3), Vosk, OkHttp, DataStore, Glance, Timber
 - **SDK:** minSdk 24 / targetSdk 35 / compileSdk 35, JDK 17, Gradle 8.9
 
