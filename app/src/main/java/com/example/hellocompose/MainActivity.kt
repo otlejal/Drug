@@ -32,6 +32,7 @@ import com.example.hellocompose.ai.AiClient
 import com.example.hellocompose.ai.ToolPolicy
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.data.SettingsRepository
+import com.example.hellocompose.device.TorchController
 import com.example.hellocompose.metrics.MetricsSampler
 import com.example.hellocompose.metrics.MetricsSnapshot
 import com.example.hellocompose.mic.MicDevices
@@ -194,6 +195,24 @@ fun JarvisApp(
         while (true) {
             metrics = withContext(Dispatchers.IO) { sampler.sample() }
             delay(2000)
+        }
+    }
+
+    var cameraGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val torchPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        cameraGranted = granted
+        if (granted) TorchController.refresh(context)
+        testResult = if (granted) {
+            "Доступ к камере выдан — фонарик доступен"
+        } else {
+            "Без доступа к камере фонарик не работает"
         }
     }
 
@@ -428,6 +447,10 @@ fun JarvisApp(
                     showNotes = true
                 },
                 onOpenRuns = { showRuns = true },
+                torchPermissionGranted = cameraGranted,
+                onRequestTorchPermission = {
+                    torchPermissionLauncher.launch(Manifest.permission.CAMERA)
+                },
                 onStopSpeaking = { JarvisService.stopSpeaking(context) },
                 voices = voices,
                 onPreviewVoice = ::previewVoice,

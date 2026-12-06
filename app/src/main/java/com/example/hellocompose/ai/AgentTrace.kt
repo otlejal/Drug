@@ -23,6 +23,8 @@ object AgentTrace {
         val running: Boolean = true,
         val status: String = STATUS_RUNNING,
         val finalText: String = "",
+        /** Текст, который модель печатает прямо сейчас (стриминг). */
+        val streamText: String = "",
         val startedAt: Long = System.currentTimeMillis(),
         val finishedAt: Long? = null
     )
@@ -32,6 +34,8 @@ object AgentTrace {
     const val STATUS_BUDGET = "BUDGET"
     const val STATUS_CANCELLED = "CANCELLED"
     const val STATUS_FAILED = "FAILED"
+
+    private const val MAX_STREAM_CHARS = 12_000
 
     private val _runs = MutableStateFlow<Map<String, Run>>(emptyMap())
     val runs: StateFlow<Map<String, Run>> = _runs.asStateFlow()
@@ -46,6 +50,29 @@ object AgentTrace {
         _runs.update { map ->
             val run = map[key] ?: return@update map
             map + (key to run.copy(steps = run.steps + step))
+        }
+    }
+
+    /** Добавляет фрагмент стриминга к живому ответу. */
+    fun appendStream(key: String, delta: String) {
+        if (delta.isEmpty()) return
+        _runs.update { map ->
+            val run = map[key] ?: return@update map
+            if (!run.running) return@update map
+            map + (
+                key to run.copy(
+                    streamText = (run.streamText + delta).take(MAX_STREAM_CHARS)
+                )
+                )
+        }
+    }
+
+    /** Очищает живой текст, например когда модель перешла к вызову инструмента. */
+    fun clearStream(key: String) {
+        _runs.update { map ->
+            val run = map[key] ?: return@update map
+            if (run.streamText.isEmpty()) return@update map
+            map + (key to run.copy(streamText = ""))
         }
     }
 

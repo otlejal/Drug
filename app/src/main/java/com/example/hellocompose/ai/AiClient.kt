@@ -12,6 +12,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
+import timber.log.Timber
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
@@ -27,6 +28,10 @@ class AiClient(
     private val settingsSource: SettingsSource? = null,
     internal val http: OkHttpClient = defaultClient()
 ) {
+
+    /** Если провайдер не поддерживает stream/stream_options, откатываемся на обычный запрос. */
+    @Volatile
+    private var streamingEnabled = true
 
     suspend fun ask(question: String): String {
         val source = settingsSource ?: throw IOException("Нет источника настроек")
@@ -134,6 +139,184 @@ class AiClient(
                 }
             })
         }
+    }
+
+    /**
+     * Стриминговый запрос к /chat/completions (SSE).
+     *
+     * Возвращает собранный ответ в том же виде, что и [chat], чтобы цикл агента
+     * не зависел от транспорта. [onDelta] вызывается на сетевом потоке по мере
+     * поступления текста. При ошибке до первого фрагмента — откат на обычный запрос.
+     */
+    internal suspend fun chatStream(
+        settings: JarvisSettings,
+        messages: JSONArray,
+        tools: JSONArray? = null,
+        maxTokens: Int? = null,
+        onDelta: (String) -> Unit
+    ): JSONObject {
+        if (!streamingEnabled) return chat(settings, messages, tools, maxTokens)
+        var emitted = false
+        return try {
+            streamOnce(settings, messages, tools, maxTokens) { delta ->
+                if (!emitted) Timber.d("Streaming response started")
+                emitted = true
+                onDelta(delta)
+            }
+        } catch (e: IOException) {
+            if (emitted) throw e
+            streamingEnabled = false
+            chat(settings, messages, tools, maxTokens)
+        }
+    }
+
+    private suspend fun streamOnce(
+        settings: JarvisSettings,
+        messages: JSONArray,
+        tools: JSONArray?,
+        maxTokens: Int?,
+        onDelta: (String) -> Unit
+    ): JSONObject {
+        if (settings.apiKey.isBlank()) {
+            throw IOException("Не задан API-ключ (Настройки → API key)")
+        }
+        val url = settings.baseUrl.trimEnd('/') + "/chat/completions"
+        val body = JSONObject().apply {
+            put("model", settings.model)
+            put("stream", true)
+            put("stream_options", JSONObject().put("include_usage", true))
+            put("temperature", 0.3)
+            put("messages", messages)
+            if (maxTokens != null) put("max_tokens", maxTokens)
+            if (tools != null && tools.length() > 0) {
+                put("tools", tools)
+                put("tool_choice", "auto")
+            }
+        }.toString()
+
+        val request = Request.Builder()
+            .url(url)
+            .addHeader("Authorization", "Bearer ${settings.apiKey}")
+            .addHeader("Content-Type", "application/json")
+            .addHeader("Accept", "text/event-stream")
+            .post(body.toRequestBody(JSON))
+            .build()
+
+        val call = http.newCall(request)
+        return suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (continuation.isActive) continuation.resumeWithException(e)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    try {
+                        response.use { r ->
+                            if (!r.isSuccessful) {
+                                val raw = r.body?.string().orEmpty()
+                                throw IOException("HTTP ${r.code}: ${raw.take(300)}")
+                            }
+                            // Провайдер может проигнорировать stream и вернуть обычный JSON.
+                            val contentType = r.header("Content-Type").orEmpty()
+                            if (!contentType.contains("text/event-stream", ignoreCase = true)) {
+                                val raw = r.body?.string().orEmpty()
+                                val json = JSONObject(raw)
+                                if (continuation.isActive) continuation.resume(json)
+                                return@use
+                            }
+                            val source = r.body?.source()
+                                ?: throw IOException("Пустой поток ответа")
+
+                            val content = StringBuilder()
+                            val toolCalls = sortedMapOf<Int, ToolAccumulator>()
+                            var usage: JSONObject? = null
+
+                            while (true) {
+                                val line = source.readUtf8Line() ?: break
+                                if (line.isBlank() || !line.startsWith("data:")) continue
+                                val data = line.removePrefix("data:").trim()
+                                if (data.isEmpty()) continue
+                                if (data == "[DONE]") break
+                                val chunk = runCatching { JSONObject(data) }.getOrNull()
+                                    ?: continue
+                                chunk.optJSONObject("usage")?.let { usage = it }
+
+                                val choices = chunk.optJSONArray("choices") ?: continue
+                                for (ci in 0 until choices.length()) {
+                                    val choice = choices.optJSONObject(ci) ?: continue
+                                    val delta = choice.optJSONObject("delta") ?: continue
+
+                                    val text = delta.optString("content")
+                                    if (text.isNotEmpty() && text != "null") {
+                                        content.append(text)
+                                        onDelta(text)
+                                    }
+
+                                    val calls = delta.optJSONArray("tool_calls")
+                                    if (calls == null) continue
+                                    for (i in 0 until calls.length()) {
+                                        val item = calls.optJSONObject(i) ?: continue
+                                        val index = item.optInt("index", i)
+                                        val acc = toolCalls.getOrPut(index) { ToolAccumulator() }
+                                        item.optString("id").takeIf { it.isNotBlank() }
+                                            ?.let { acc.id = it }
+                                        val function = item.optJSONObject("function") ?: continue
+                                        function.optString("name").takeIf { it.isNotBlank() }
+                                            ?.let { acc.name.append(it) }
+                                        function.optString("arguments").takeIf { it.isNotEmpty() }
+                                            ?.let { acc.arguments.append(it) }
+                                    }
+                                }
+                            }
+
+                            val message = JSONObject()
+                                .put("role", "assistant")
+                                .put("content", content.toString())
+                            if (toolCalls.isNotEmpty()) {
+                                message.put(
+                                    "tool_calls",
+                                    JSONArray().apply {
+                                        toolCalls.forEach { (index, acc) ->
+                                            put(
+                                                JSONObject()
+                                                    .put("id", acc.id.ifBlank { "call_$index" })
+                                                    .put("type", "function")
+                                                    .put(
+                                                        "function",
+                                                        JSONObject()
+                                                            .put("name", acc.name.toString())
+                                                            .put(
+                                                                "arguments",
+                                                                acc.arguments.toString()
+                                                                    .ifBlank { "{}" }
+                                                            )
+                                                    )
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+
+                            val result = JSONObject().put(
+                                "choices",
+                                JSONArray().put(JSONObject().put("message", message))
+                            )
+                            if (usage != null) result.put("usage", usage)
+                            if (continuation.isActive) continuation.resume(result)
+                        }
+                    } catch (e: Exception) {
+                        if (continuation.isActive) continuation.resumeWithException(e)
+                    }
+                }
+            })
+        }
+    }
+
+    private class ToolAccumulator {
+        var id: String = ""
+        val name = StringBuilder()
+        val arguments = StringBuilder()
     }
 
     internal fun buildMessages(

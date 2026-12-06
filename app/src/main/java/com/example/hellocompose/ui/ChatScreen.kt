@@ -460,6 +460,12 @@ private fun BranchChat(
         val lastIndex = branch.messages.size - 1 + if (showTrace) 1 else 0
         if (lastIndex >= 0) listState.animateScrollToItem(lastIndex)
     }
+    LaunchedEffect(trace?.streamText?.length) {
+        if (showTrace && !trace?.streamText.isNullOrEmpty()) {
+            val last = listState.layoutInfo.totalItemsCount - 1
+            if (last >= 0) listState.scrollToItem(last)
+        }
+    }
 
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         LazyColumn(
@@ -473,6 +479,12 @@ private fun BranchChat(
                     if (message.role == "assistant" && message.steps.isNotEmpty()) {
                         MessageTrace(message)
                     }
+                }
+            }
+            val streamText = trace?.streamText.orEmpty()
+            if (showTrace && streamText.isNotBlank()) {
+                item(key = "agent_stream") {
+                    LiveAnswerBubble(streamText)
                 }
             }
             if (showTrace) {
@@ -886,6 +898,26 @@ private fun toolLabel(name: String): String = when {
     name == "copy_clipboard" -> "Буфер"
     name == "media_control" -> "Медиа"
     else -> name
+}
+
+@Composable
+private fun LiveAnswerBubble(text: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(0.92f),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Друг", style = MaterialTheme.typography.labelSmall)
+            Text(text, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "▍",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

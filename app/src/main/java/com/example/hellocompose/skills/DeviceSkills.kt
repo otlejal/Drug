@@ -10,6 +10,7 @@ import android.net.Uri
 import android.provider.AlarmClock
 import android.view.KeyEvent
 import com.example.hellocompose.device.DeviceControl
+import com.example.hellocompose.device.TorchController
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -153,6 +154,34 @@ class SetVolumeSkill : Skill {
         val index = (max * percent / 100f).toInt().coerceIn(0, max)
         manager.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0)
         return "Громкость: $percent%"
+    }
+}
+
+class TorchSkill : Skill {
+    override val name = "torch"
+    override val category = "Устройство"
+    override val description =
+        "Управление фонариком. «включи фонарик» → state=on, «выключи» → state=off, " +
+            "«переключи» → state=toggle."
+    override val parameters = deviceSchema("state") {
+        put(
+            "state",
+            JSONObject()
+                .put("type", "string")
+                .put("enum", JSONArray().put("on").put("off").put("toggle"))
+                .put("description", "on — включить, off — выключить, toggle — переключить")
+        )
+    }
+
+    override fun execute(args: JSONObject): String {
+        val context = DeviceControl.context()
+        val state = args.optString("state").trim().lowercase()
+        return when (state) {
+            "on", "вкл", "включить", "true" -> TorchController.set(context, true)
+            "off", "выкл", "выключить", "false" -> TorchController.set(context, false)
+            "toggle", "переключить", "" -> TorchController.toggle(context)
+            else -> "Ошибка: неизвестное состояние «$state» (on/off/toggle)"
+        }
     }
 }
 

@@ -92,6 +92,8 @@ fun JarvisScreen(
     onRefreshDevices: () -> Unit,
     onOpenNotes: () -> Unit = {},
     onOpenRuns: () -> Unit = {},
+    torchPermissionGranted: Boolean = false,
+    onRequestTorchPermission: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val selectedModelReady = installedModelIds.contains(settings.modelId)
@@ -493,6 +495,17 @@ fun JarvisScreen(
                     "Шаги, ошибки, токены и оценка стоимости каждого запуска.",
                     style = MaterialTheme.typography.bodySmall
                 )
+
+                OutlinedButton(
+                    onClick = onRequestTorchPermission,
+                    enabled = !torchPermissionGranted,
+                    modifier = Modifier.fillMaxWidth().testTag("torch_permission")
+                ) {
+                    Text(
+                        if (torchPermissionGranted) "Фонарик: доступ к камере есть"
+                        else "Разрешить фонарик (камера)"
+                    )
+                }
 
                 Text("Автономность", style = MaterialTheme.typography.titleSmall)
                 listOf(

@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.StrictMode
 import com.example.hellocompose.chat.ChatRepository
 import com.example.hellocompose.device.DeviceControl
+import com.example.hellocompose.device.TorchController
 import com.example.hellocompose.memory.MemoryRepository
 import com.example.hellocompose.notes.NotesRepository
 import com.example.hellocompose.reminders.ReminderNotifier
@@ -36,6 +37,7 @@ class App : Application() {
         RunRepository.init(this)
         ReminderNotifier.ensureChannels(this)
         DeviceControl.init(this)
+        TorchController.init(this)
         Sandbox.init(this)
         ToolPolicy.load(UiPrefs.toolModes(this))
         kotlinx.coroutines.CoroutineScope(

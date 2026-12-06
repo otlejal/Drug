@@ -30,7 +30,7 @@ object AgentRunner {
         "add_note", "add_task", "complete_task", "write_file",
         "remember_fact", "forget_fact",
         "set_reminder", "set_timer", "cancel_reminder", "snooze_reminder",
-        "open_app", "open_url", "set_alarm", "set_volume",
+        "open_app", "open_url", "set_alarm", "set_volume", "torch",
         "share_text", "copy_clipboard", "media_control"
     )
 
@@ -192,7 +192,9 @@ object AgentRunner {
                 }
                 rounds += 1
 
-                val response = client.chat(settings, messages, toolsArray)
+                val response = client.chatStream(settings, messages, toolsArray) { delta ->
+                    if (traceKey != null) AgentTrace.appendStream(traceKey, delta)
+                }
                 usage.add(response)
                 val message = client.firstMessage(response)
                 val rawContent = message.optString("content")
@@ -213,6 +215,8 @@ object AgentRunner {
                     )
                 }
 
+                // Модель перешла к инструментам: живой текст был мыслью, а не ответом.
+                if (traceKey != null) AgentTrace.clearStream(traceKey)
                 if (content.isNotBlank()) {
                     emit(Step.Kind.PLAN, "Мысль", content)
                 }

@@ -29,6 +29,7 @@ object SkillRegistry {
         OpenUrlSkill(),
         SetAlarmSkill(),
         SetVolumeSkill(),
+        TorchSkill(),
         ShareTextSkill(),
         CopyClipboardSkill(),
         MediaControlSkill(),
