@@ -81,6 +81,8 @@ dependencies {
 
     // HTTP client for the AI API
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Text extraction for fetch_url
+    implementation("org.jsoup:jsoup:1.18.3")
 
     // Offline speech recognition / wake word
     implementation("com.alphacephei:vosk-android:0.3.47")

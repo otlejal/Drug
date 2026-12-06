@@ -160,7 +160,8 @@ AudioRecord 16 кГц mono
 | Напоминания | `set_reminder`, `set_timer`, `list_reminders`, `cancel_reminder`, `snooze_reminder` |
 | Задачи | `add_task`, `list_tasks`, `complete_task` |
 | Файлы | `write_file`, `list_files`, `read_file` |
-| Устройство | `device_info` |
+| Интернет | `fetch_url` (текст страницы, локальные адреса блокируются) |
+| Устройство | `device_info`, `open_app`, `open_url`, `set_alarm`, `set_volume`, `share_text`, `copy_clipboard`, `media_control` |
 
 - В чате кнопка 🛠 открывает «Инструменты ИИ».
 - Категорию можно включить/выключить целиком (все инструменты `allow` / `off`).
