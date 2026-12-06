@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- DEBUG ONLY: lets adb make the phone speak, for end-to-end voice tests -->
+        <receiver
+            android:name=".debug.DebugSpeakReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.example.hellocompose.DEBUG_SPEAK" />
+            </intent-filter>
+        </receiver>
+
+        <!-- DEBUG ONLY: lets adb write settings, for automated tests -->
+        <receiver
+            android:name=".debug.DebugSettingsReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.example.hellocompose.DEBUG_SETTINGS" />
+            </intent-filter>
+        </receiver>
+
+        <!-- DEBUG ONLY: lets adb start a model download -->
+        <receiver
+            android:name=".debug.DebugDownloadReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.example.hellocompose.DEBUG_DOWNLOAD" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>

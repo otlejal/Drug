@@ -1,0 +1,370 @@
+package com.example.hellocompose
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioDeviceInfo
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.hellocompose.ai.AiClient
+import com.example.hellocompose.ai.ToolPolicy
+import com.example.hellocompose.data.JarvisSettings
+import com.example.hellocompose.data.SettingsRepository
+import com.example.hellocompose.metrics.MetricsSampler
+import com.example.hellocompose.metrics.MetricsSnapshot
+import com.example.hellocompose.mic.MicDevices
+import com.example.hellocompose.model.ModelDownloadState
+import com.example.hellocompose.model.ModelInstaller
+import com.example.hellocompose.service.JarvisService
+import com.example.hellocompose.service.JarvisState
+import com.example.hellocompose.service.UiPrefs
+import com.example.hellocompose.speech.ModelRepository
+import com.example.hellocompose.speech.SpeechModels
+import com.example.hellocompose.speech.VoiceCatalog
+import com.example.hellocompose.ui.ChatShell
+import com.example.hellocompose.ui.JarvisScreen
+import com.example.hellocompose.ui.NotesScreen
+import com.example.hellocompose.ui.theme.JarvisTheme
+import com.example.hellocompose.ui.theme.accentColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+
+    private val startRequests = MutableStateFlow(0)
+    private val notesRequests = MutableStateFlow(0)
+    private val newTaskRequests = MutableStateFlow(0)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
+        val repository = SettingsRepository(applicationContext)
+        handleStartIntent(intent)
+        setContent {
+            JarvisApp(repository, startRequests, notesRequests, newTaskRequests)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleStartIntent(intent)
+    }
+
+    private fun handleStartIntent(intent: Intent?) {
+        if (intent == null) return
+        val fromWidget = intent.getBooleanExtra(EXTRA_START, false)
+        val fromAssistant = intent.action == Intent.ACTION_ASSIST ||
+            intent.action == Intent.ACTION_VOICE_COMMAND
+        if (fromWidget || fromAssistant) {
+            startRequests.value += 1
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_NOTES, false)) {
+            notesRequests.value += 1
+        }
+        if (intent.getBooleanExtra(EXTRA_NEW_TASK, false)) {
+            notesRequests.value += 1
+            newTaskRequests.value += 1
+        }
+    }
+
+    companion object {
+        const val EXTRA_START = "com.example.hellocompose.EXTRA_START"
+        const val EXTRA_OPEN_NOTES = "com.example.hellocompose.EXTRA_OPEN_NOTES"
+        const val EXTRA_NEW_TASK = "com.example.hellocompose.EXTRA_NEW_TASK"
+
+        fun startIntent(context: android.content.Context): Intent =
+            Intent(context, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                putExtra(EXTRA_START, true)
+            }
+    }
+}
+
+@Composable
+fun JarvisApp(
+    repository: SettingsRepository,
+    startRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
+    notesRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
+    newTaskRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) }
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val status by JarvisState.status.collectAsStateWithLifecycle()
+    val savedSettings by repository.settings.collectAsStateWithLifecycle(initialValue = JarvisSettings())
+
+    var editedSettings by remember { mutableStateOf<JarvisSettings?>(null) }
+    val settings = editedSettings ?: savedSettings
+    val darkTheme = settings.themeMode != "light"
+    val accent = accentColor(if (darkTheme) settings.accentDark else settings.accentLight)
+    val view = LocalView.current
+
+    LaunchedEffect(darkTheme) {
+        val window = (context as? Activity)?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !darkTheme
+            isAppearanceLightNavigationBars = !darkTheme
+        }
+    }
+
+    val installer = remember { ModelInstaller(context) }
+    var installedIds by remember { mutableStateOf(emptySet<String>()) }
+    val downloadProgress by ModelDownloadState.progress.collectAsStateWithLifecycle()
+    val downloadFinished by ModelDownloadState.finished.collectAsStateWithLifecycle()
+    val downloadError by ModelDownloadState.error.collectAsStateWithLifecycle()
+    var testResult by remember { mutableStateOf("") }
+    var metrics by remember { mutableStateOf<MetricsSnapshot?>(null) }
+    var micOptions by remember { mutableStateOf<List<MicDevices.Option>>(emptyList()) }
+    var voices by remember { mutableStateOf<List<VoiceCatalog.Option>>(emptyList()) }
+
+    LaunchedEffect(downloadFinished) {
+        if (downloadFinished > 0) {
+            installedIds = withContext(Dispatchers.IO) { installer.installedIds() }
+            testResult = "Модель установлена"
+        }
+    }
+    LaunchedEffect(downloadError) {
+        downloadError?.let { testResult = "Ошибка загрузки модели: $it" }
+    }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { installer.migrateLegacy() }
+        installedIds = withContext(Dispatchers.IO) { installer.installedIds() }
+        micOptions = MicDevices.list(context)
+        voices = withContext(Dispatchers.IO) { VoiceCatalog.load(context) }
+        val sampler = MetricsSampler(context)
+        while (true) {
+            metrics = withContext(Dispatchers.IO) { sampler.sample() }
+            delay(2000)
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants[Manifest.permission.RECORD_AUDIO] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            JarvisService.start(context)
+        } else {
+            testResult = "Без разрешения на микрофон прослушивание невозможно"
+        }
+    }
+
+    fun startListening() {
+        if (status.running) return
+        scope.launch {
+            val ready = settings.modelId in installedIds ||
+                withContext(Dispatchers.IO) { installer.isReady(settings.modelId) }
+            if (!ready) {
+                testResult = "Сначала скачай выбранную модель"
+                return@launch
+            }
+            val permissions = mutableListOf<String>()
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                permissions += Manifest.permission.RECORD_AUDIO
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                permissions += Manifest.permission.POST_NOTIFICATIONS
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                settings.inputDeviceKey.startsWith("${AudioDeviceInfo.TYPE_BLUETOOTH_SCO}:") &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                permissions += Manifest.permission.BLUETOOTH_CONNECT
+            }
+            if (permissions.isNotEmpty()) {
+                permissionLauncher.launch(permissions.toTypedArray())
+            } else {
+                JarvisService.start(context)
+            }
+        }
+    }
+
+    fun toggleListening() {
+        if (status.running) {
+            JarvisService.stop(context)
+        } else {
+            startListening()
+        }
+    }
+
+    val startRequest by startRequests.collectAsStateWithLifecycle()
+    val openNotesRequest by notesRequests.collectAsStateWithLifecycle()
+    val newTaskRequest by newTaskRequests.collectAsStateWithLifecycle()
+    var showSettings by remember { mutableStateOf(false) }
+    var showNotes by remember { mutableStateOf(false) }
+    var pendingNewTask by remember { mutableStateOf(false) }
+
+    LaunchedEffect(openNotesRequest) {
+        if (openNotesRequest > 0) showNotes = true
+    }
+    LaunchedEffect(newTaskRequest) {
+        if (newTaskRequest > 0) {
+            pendingNewTask = true
+            showNotes = true
+        }
+    }
+    LaunchedEffect(startRequest) {
+        if (startRequest > 0) startListening()
+    }
+
+    LaunchedEffect(savedSettings.openUiOnVoiceCommand) {
+        UiPrefs.setOpenUiOnVoiceCommand(context, savedSettings.openUiOnVoiceCommand)
+    }
+    LaunchedEffect(savedSettings.mediaButtonAction) {
+        UiPrefs.setMediaButtonAction(context, savedSettings.mediaButtonAction)
+    }
+    LaunchedEffect(savedSettings.toolModes) {
+        ToolPolicy.load(savedSettings.toolModes)
+        UiPrefs.setToolModes(context, savedSettings.toolModes)
+    }
+
+    LaunchedEffect(settings.modelKeepAliveMinutes, installedIds, settings.modelId) {
+        if (settings.modelKeepAliveMinutes != 0 && installedIds.isNotEmpty()) {
+            val paths = listOf(
+                installer.modelDir(SpeechModels.WAKE_WORD_MODEL_ID).absolutePath,
+                installer.modelDir(settings.modelId).absolutePath
+            ).distinct()
+            ModelRepository.preload(paths)
+        }
+    }
+
+    JarvisTheme(darkTheme = darkTheme, accent = accent) {
+        when {
+            showNotes -> NotesScreen(
+                onBack = {
+                    showNotes = false
+                    pendingNewTask = false
+                },
+                openAddDialog = pendingNewTask,
+                onAddDialogOpened = { pendingNewTask = false },
+                onOpenSettings = {
+                    showNotes = false
+                    pendingNewTask = false
+                    showSettings = true
+                }
+            )
+
+            !showSettings -> ChatShell(
+                settings = settings,
+                onOpenSettings = { showSettings = true },
+                onOpenNotes = { showNotes = true },
+                onSaveToolModes = { json ->
+                    scope.launch {
+                        repository.save(settings.copy(toolModes = json))
+                        ToolPolicy.load(json)
+                        UiPrefs.setToolModes(context, json)
+                    }
+                }
+            )
+
+            else -> JarvisScreen(
+                status = status,
+                metrics = metrics,
+                settings = settings,
+                downloadProgress = downloadProgress,
+                testResult = testResult,
+                models = SpeechModels.ALL,
+                installedModelIds = installedIds,
+                micOptions = micOptions,
+                onToggle = { toggleListening() },
+                onDownloadModel = {
+                    ModelDownloadState.start(context, SpeechModels.byId(settings.modelId))
+                },
+                onOpenBattery = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                Uri.parse("package:${context.packageName}")
+                            )
+                        )
+                    }.onFailure { testResult = "Не удалось открыть настройки батареи" }
+                },
+                onOpenOverlay = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:${context.packageName}")
+                            )
+                        )
+                    }.onFailure { testResult = "Не удалось открыть настройки оверлея" }
+                },
+                onBecomeAssistant = {
+                    runCatching {
+                        context.startActivity(Intent("android.settings.VOICE_INPUT_SETTINGS"))
+                    }.onFailure {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                            .onFailure { testResult = "Не удалось открыть настройки ассистента" }
+                    }
+                },
+                onBack = { showSettings = false },
+                onOpenNotes = {
+                    showSettings = false
+                    showNotes = true
+                },
+                onStopSpeaking = { JarvisService.stopSpeaking(context) },
+                voices = voices,
+                onTestAi = {
+                    scope.launch {
+                        testResult = "Проверяю подключение…"
+                        testResult = runCatching {
+                            "ИИ ответил: " + AiClient(repository).ask("Ответь одним словом: готов")
+                        }.getOrElse { "Ошибка: ${it.message}" }
+                    }
+                },
+                onSettingsChange = { editedSettings = it },
+                onSave = {
+                    scope.launch {
+                        repository.save(settings)
+                        UiPrefs.setOpenUiOnVoiceCommand(context, settings.openUiOnVoiceCommand)
+                        UiPrefs.setMediaButtonAction(context, settings.mediaButtonAction)
+                        editedSettings = null
+                        testResult = "Настройки сохранены"
+                    }
+                },
+                onRefreshDevices = {
+                    micOptions = MicDevices.list(context)
+                    testResult = "Список микрофонов обновлён"
+                }
+            )
+        }
+    }
+}

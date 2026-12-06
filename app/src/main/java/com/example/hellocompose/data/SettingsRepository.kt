@@ -1,0 +1,133 @@
+package com.example.hellocompose.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.hellocompose.speech.SpeechModels
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore by preferencesDataStore(name = "jarvis_settings")
+
+data class JarvisSettings(
+    val baseUrl: String = DEFAULT_BASE_URL,
+    val apiKey: String = "",
+    val model: String = DEFAULT_MODEL,
+    val systemPrompt: String = DEFAULT_SYSTEM_PROMPT,
+    val wakeWord: String = DEFAULT_WAKE_WORD,
+    val autoOpen: Boolean = false,
+    val openUiOnVoiceCommand: Boolean = false,
+    val speakEnabled: Boolean = true,
+    val voiceName: String = "",
+    /** 0 = unload models when the service stops, 5/15 = minutes, -1 = keep until process death. */
+    val modelKeepAliveMinutes: Int = 0,
+    /** RMS gate for wake word / command capture. Higher = less sensitive. */
+    val wakeRmsThreshold: Int = 500,
+    /** "toggle" = on/off, "command" = one request, "ignore" = do nothing. */
+    val mediaButtonAction: String = "toggle",
+    /** MCP server URLs, one per line (Streamable HTTP). */
+    val mcpServers: String = "",
+    /** JSON map tool -> "off" | "ask" | "allow". */
+    val toolModes: String = "",
+    val modelId: String = SpeechModels.DEFAULT_ID,
+    val inputDeviceKey: String = "",
+    /** "dark" | "light". */
+    val themeMode: String = "dark",
+    /** Акцентный цвет тёмной темы, #RRGGBB. */
+    val accentDark: String = "#FFA000",
+    /** Акцентный цвет светлой темы, #RRGGBB. */
+    val accentLight: String = "#FFA000"
+) {
+    companion object {
+        const val DEFAULT_BASE_URL = "https://api.deepseek.com"
+        const val DEFAULT_MODEL = "deepseek-chat"
+        const val DEFAULT_WAKE_WORD = "джарвис"
+        const val DEFAULT_SYSTEM_PROMPT =
+            "Ты — Друг, голосовой ассистент как у Железного человека. " +
+                "Отвечай по-русски, кратко и по делу (1–3 предложения), без markdown и списков, " +
+                "потому что ответ будет прочитан вслух."
+    }
+}
+
+interface SettingsSource {
+    suspend fun current(): JarvisSettings
+}
+
+class SettingsRepository(private val context: Context) : SettingsSource {
+
+    object Keys {
+        val baseUrl = stringPreferencesKey("base_url")
+        val apiKey = stringPreferencesKey("api_key")
+        val model = stringPreferencesKey("model")
+        val systemPrompt = stringPreferencesKey("system_prompt")
+        val wakeWord = stringPreferencesKey("wake_word")
+        val autoOpen = booleanPreferencesKey("auto_open")
+        val openUiVoiceCommand = booleanPreferencesKey("open_ui_voice_command")
+        val speakEnabled = booleanPreferencesKey("speak_enabled")
+        val keepModels = intPreferencesKey("model_keep_alive_minutes")
+        val wakeRms = intPreferencesKey("wake_rms_threshold")
+        val mediaButton = stringPreferencesKey("media_button_action")
+        val mcpServers = stringPreferencesKey("mcp_servers")
+        val toolModes = stringPreferencesKey("tool_modes")
+        val voiceName = stringPreferencesKey("voice_name")
+        val modelId = stringPreferencesKey("model_id")
+        val inputDeviceKey = stringPreferencesKey("input_device_key")
+        val themeMode = stringPreferencesKey("theme_mode")
+        val accentDark = stringPreferencesKey("accent_dark")
+        val accentLight = stringPreferencesKey("accent_light")
+    }
+
+    val settings: Flow<JarvisSettings> = context.dataStore.data.map { p ->
+        JarvisSettings(
+            baseUrl = p[Keys.baseUrl] ?: JarvisSettings.DEFAULT_BASE_URL,
+            apiKey = p[Keys.apiKey] ?: "",
+            model = p[Keys.model] ?: JarvisSettings.DEFAULT_MODEL,
+            systemPrompt = p[Keys.systemPrompt] ?: JarvisSettings.DEFAULT_SYSTEM_PROMPT,
+            wakeWord = p[Keys.wakeWord] ?: JarvisSettings.DEFAULT_WAKE_WORD,
+            autoOpen = p[Keys.autoOpen] ?: false,
+            openUiOnVoiceCommand = p[Keys.openUiVoiceCommand] ?: false,
+            speakEnabled = p[Keys.speakEnabled] ?: true,
+            voiceName = p[Keys.voiceName] ?: "",
+            modelKeepAliveMinutes = p[Keys.keepModels] ?: 0,
+            wakeRmsThreshold = p[Keys.wakeRms] ?: 500,
+            mediaButtonAction = p[Keys.mediaButton] ?: "toggle",
+            mcpServers = p[Keys.mcpServers] ?: "",
+            toolModes = p[Keys.toolModes] ?: "",
+            modelId = p[Keys.modelId] ?: SpeechModels.DEFAULT_ID,
+            inputDeviceKey = p[Keys.inputDeviceKey] ?: "",
+            themeMode = p[Keys.themeMode] ?: "dark",
+            accentDark = p[Keys.accentDark] ?: "#FFA000",
+            accentLight = p[Keys.accentLight] ?: "#FFA000"
+        )
+    }
+
+    override suspend fun current(): JarvisSettings = settings.first()
+
+    suspend fun save(value: JarvisSettings) {
+        context.dataStore.edit { p ->
+            p[Keys.baseUrl] = value.baseUrl
+            p[Keys.apiKey] = value.apiKey
+            p[Keys.model] = value.model
+            p[Keys.systemPrompt] = value.systemPrompt
+            p[Keys.wakeWord] = value.wakeWord
+            p[Keys.autoOpen] = value.autoOpen
+            p[Keys.openUiVoiceCommand] = value.openUiOnVoiceCommand
+            p[Keys.speakEnabled] = value.speakEnabled
+            p[Keys.voiceName] = value.voiceName
+            p[Keys.keepModels] = value.modelKeepAliveMinutes
+            p[Keys.wakeRms] = value.wakeRmsThreshold
+            p[Keys.mediaButton] = value.mediaButtonAction
+            p[Keys.mcpServers] = value.mcpServers
+            p[Keys.toolModes] = value.toolModes
+            p[Keys.modelId] = value.modelId
+            p[Keys.inputDeviceKey] = value.inputDeviceKey
+            p[Keys.themeMode] = value.themeMode
+            p[Keys.accentDark] = value.accentDark
+            p[Keys.accentLight] = value.accentLight
+        }
+    }
+}

@@ -1,0 +1,141 @@
+package com.example.hellocompose.ai
+
+import com.example.hellocompose.data.JarvisSettings
+import com.example.hellocompose.memory.MemoryRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.util.concurrent.TimeUnit
+
+class AgentRunnerTest {
+
+    private lateinit var server: MockWebServer
+
+    @Before
+    fun setUp() {
+        server = MockWebServer()
+        server.start()
+        MemoryRepository.clear()
+    }
+
+    @After
+    fun tearDown() {
+        MemoryRepository.clear()
+        server.shutdown()
+    }
+
+    private fun settings() = JarvisSettings(
+        baseUrl = server.url("/").toString().trimEnd('/'),
+        apiKey = "test-key",
+        model = "deepseek-chat"
+    )
+
+    private fun toolCallResponse(name: String, args: String = "{}"): String =
+        """{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[
+            {"id":"call_1","type":"function","function":{"name":"$name","arguments":"$args"}}
+        ]}}]}"""
+
+    private fun answerResponse(text: String): String =
+        """{"choices":[{"message":{"role":"assistant","content":"$text"}}]}"""
+
+    @Test
+    fun runsToolAndReturnsAnswer() = runBlocking {
+        server.enqueue(MockResponse().setBody(toolCallResponse("device_info")))
+        server.enqueue(MockResponse().setBody(answerResponse("Готово")))
+
+        val result = AgentRunner.run(
+            client = AiClient(FakeRepository(settings())),
+            settings = settings(),
+            question = "какое у меня устройство"
+        )
+
+        assertEquals(AgentTrace.STATUS_DONE, result.status)
+        assertEquals("Готово", result.text)
+        assertTrue(result.steps.any { it.kind == AgentRunner.Step.Kind.TOOL && it.title == "device_info" })
+        assertEquals(2, server.requestCount)
+
+        val firstBody = server.takeRequest().body.readUtf8()
+        val secondBody = server.takeRequest().body.readUtf8()
+        assertTrue(firstBody.contains("\"tools\""))
+        assertTrue(firstBody.contains("device_info"))
+        // После вызова инструмента модель получает его результат.
+        assertTrue(secondBody.contains("\"role\":\"tool\""))
+    }
+
+    @Test
+    fun finalizesWhenStepBudgetRunsOut() = runBlocking {
+        server.enqueue(MockResponse().setBody(toolCallResponse("device_info")))
+        server.enqueue(MockResponse().setBody(toolCallResponse("device_info")))
+        server.enqueue(MockResponse().setBody(answerResponse("Сделано частично")))
+
+        val result = AgentRunner.run(
+            client = AiClient(FakeRepository(settings())),
+            settings = settings(),
+            question = "делай много всего",
+            budget = AgentRunner.Budget(maxSteps = 2, maxSeconds = 30, maxToolCalls = 10)
+        )
+
+        assertEquals(AgentTrace.STATUS_BUDGET, result.status)
+        assertEquals("Сделано частично", result.text)
+        assertEquals(3, server.requestCount)
+
+        // Финальный запрос идёт без инструментов и просит отчёт.
+        server.takeRequest()
+        server.takeRequest()
+        val finalBody = server.takeRequest().body.readUtf8()
+        assertTrue(finalBody.contains("Исчерпан лимит"))
+        assertTrue(!finalBody.contains("\"tools\""))
+    }
+
+    @Test
+    fun cancelsInFlightRequest() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setBody(answerResponse("поздно"))
+                .setBodyDelay(2, TimeUnit.SECONDS)
+        )
+
+        val job = launch(Dispatchers.IO) {
+            AgentRunner.run(
+                client = AiClient(FakeRepository(settings())),
+                settings = settings(),
+                question = "долгий запрос"
+            )
+        }
+        delay(500)
+
+        val started = System.currentTimeMillis()
+        job.cancelAndJoin()
+        val elapsed = System.currentTimeMillis() - started
+
+        assertTrue("отмена заняла $elapsed мс", elapsed < 3_000)
+
+        // Дать MockWebServer закончить отложенный ответ, иначе shutdown в tearDown зависает.
+        delay(2_500)
+    }
+
+    @Test
+    fun injectsMemoryAndAgentRulesIntoSystemPrompt() = runBlocking {
+        MemoryRepository.add("живёт в Москве")
+        server.enqueue(MockResponse().setBody(answerResponse("Хорошо")))
+
+        AgentRunner.run(
+            client = AiClient(FakeRepository(settings())),
+            settings = settings(),
+            question = "куда мне поехать"
+        )
+
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(body.contains("живёт в Москве"))
+        assertTrue(body.contains("ИИ-агент"))
+    }
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Друг</string>
+    <string name="notif_channel_name">Прослушивание</string>
+    <string name="notif_loading">Запуск…</string>
+    <string name="notif_loading_model">Загружаю модель распознавания…</string>
+    <string name="notif_listening">Слушаю…</string>
+    <string name="notif_thinking">Думаю над ответом…</string>
+    <string name="notif_speaking">Отвечаю…</string>
+    <string name="notif_start">Слушать</string>
+    <string name="notif_stop">Остановить</string>
+</resources>

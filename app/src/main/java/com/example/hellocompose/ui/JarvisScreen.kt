@@ -1,0 +1,607 @@
+package com.example.hellocompose.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Divider
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.hellocompose.data.JarvisSettings
+import com.example.hellocompose.memory.MemoryRepository
+import com.example.hellocompose.metrics.MetricsSampler
+import com.example.hellocompose.metrics.MetricsSnapshot
+import com.example.hellocompose.mic.MicDevices
+import com.example.hellocompose.service.JarvisPhase
+import com.example.hellocompose.service.JarvisStatus
+import com.example.hellocompose.skills.SkillRegistry
+import com.example.hellocompose.speech.SpeechModel
+import com.example.hellocompose.speech.VoiceCatalog
+import com.example.hellocompose.ui.theme.AccentPresets
+import com.example.hellocompose.ui.theme.accentColor
+import kotlinx.coroutines.launch
+
+/**
+ * Stateless UI so it can be rendered in Compose tests without Android services.
+ */
+@Composable
+fun JarvisScreen(
+    status: JarvisStatus,
+    metrics: MetricsSnapshot?,
+    settings: JarvisSettings,
+    downloadProgress: Int?,
+    testResult: String,
+    models: List<SpeechModel>,
+    installedModelIds: Set<String>,
+    micOptions: List<MicDevices.Option>,
+    onToggle: () -> Unit,
+    onDownloadModel: () -> Unit,
+    onOpenBattery: () -> Unit,
+    onOpenOverlay: () -> Unit,
+    onBecomeAssistant: () -> Unit,
+    onBack: () -> Unit,
+    onStopSpeaking: () -> Unit,
+    voices: List<VoiceCatalog.Option>,
+    onTestAi: () -> Unit,
+    onSettingsChange: (JarvisSettings) -> Unit,
+    onSave: () -> Unit,
+    onRefreshDevices: () -> Unit,
+    onOpenNotes: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val selectedModelReady = installedModelIds.contains(settings.modelId)
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val expanded = remember {
+        mutableStateMapOf(
+            "Оформление" to false,
+            "Состояние" to true,
+            "Прослушивание" to false,
+            "Модель" to false,
+            "Голос" to false,
+            "ИИ" to false,
+            "Память" to false,
+            "Навыки и MCP" to false
+        )
+    }
+
+    fun navigate(target: String) {
+        scope.launch { drawerState.close() }
+        when (target) {
+            "chat" -> onBack()
+            "notes" -> onOpenNotes()
+        }
+    }
+
+    JarvisNavDrawer(
+        drawerState = drawerState,
+        onNavigate = ::navigate
+    ) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { scope.launch { drawerState.open() } }) {
+                    Text("☰", color = MaterialTheme.colorScheme.onBackground, fontSize = 22.sp)
+                }
+                Text(
+                    text = "ДРУГ",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold    ,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
+            Text(text = phaseText(status), style = MaterialTheme.typography.bodyLarge)
+
+            Section("Оформление", expanded["Оформление"] == true, { toggleSection(expanded, "Оформление") }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Тёмная тема", modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = settings.themeMode != "light",
+                        onCheckedChange = {
+                            onSettingsChange(
+                                settings.copy(themeMode = if (it) "dark" else "light")
+                            )
+                        },
+                        modifier = Modifier.testTag("theme_toggle")
+                    )
+                }
+                Text("Цвет акцента в тёмной теме", style = MaterialTheme.typography.titleSmall)
+                AccentRow(
+                    selected = settings.accentDark,
+                    onPick = { onSettingsChange(settings.copy(accentDark = it)) }
+                )
+                Text("Цвет акцента в светлой теме", style = MaterialTheme.typography.titleSmall)
+                AccentRow(
+                    selected = settings.accentLight,
+                    onPick = { onSettingsChange(settings.copy(accentLight = it)) }
+                )
+            }
+
+            Section("Состояние", expanded["Состояние"] == true, { toggleSection(expanded, "Состояние") }) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Режим: ${status.phase.name}")
+                        if (status.partial.isNotBlank()) Text("Слышу: ${status.partial}")
+                        if (status.lastQuery.isNotBlank()) Text("Вопрос: ${status.lastQuery}")
+                        if (status.lastAnswer.isNotBlank()) Text("Ответ: ${status.lastAnswer}")
+                        status.error?.let {
+                            Text("Ошибка: $it", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth().testTag("metrics"),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (metrics == null) {
+                            Text("Считаю…")
+                        } else {
+                            Text(
+                                "CPU приложения: ${MetricsSampler.formatPercent(metrics.cpuAppPercent)}% " +
+                                    "(1 ядро = 100%, ядер ${metrics.cores})"
+                            )
+                            Text("Занято устройство: ${MetricsSampler.formatPercent(metrics.cpuDevicePercent)}%")
+                            Text(
+                                "RAM: ${metrics.pssMb} МБ · heap ${metrics.heapMb} МБ · " +
+                                    "потоков ${metrics.threads}"
+                            )
+                            if (metrics.gpuPercent != null) {
+                                Text("GPU: ${metrics.gpuPercent}% (${metrics.gpuSource})")
+                            } else {
+                                Text("GPU: нагрузка недоступна (${metrics.gpuSource})")
+                            }
+                            Text(
+                                "Распознавание Vosk работает на CPU — GPU для него не нужен",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+            }
+
+            Section("Прослушивание", expanded["Прослушивание"] == true, { toggleSection(expanded, "Прослушивание") }) {
+                Button(
+                    onClick = onToggle,
+                    modifier = Modifier.fillMaxWidth().testTag("toggle")
+                ) {
+                    Text(if (status.running) "Остановить прослушивание" else "Включить прослушивание")
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onOpenBattery, Modifier.weight(1f)) { Text("Фон") }
+                    OutlinedButton(onOpenOverlay, Modifier.weight(1f)) { Text("Поверх окон") }
+                }
+                OutlinedButton(onBecomeAssistant, Modifier.fillMaxWidth()) {
+                    Text("Сделать ассистентом (кнопка наушников)")
+                }
+
+                Text("Порог громкости: ${settings.wakeRmsThreshold}",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Slider(
+                    value = settings.wakeRmsThreshold.toFloat(),
+                    onValueChange = { onSettingsChange(settings.copy(wakeRmsThreshold = it.toInt())) },
+                    valueRange = 100f..2000f,
+                    steps = 18,
+                    modifier = Modifier.fillMaxWidth().testTag("wake_threshold")
+                )
+                Text(
+                    "Ниже — чувствительнее к тихой речи, выше — меньше ложных срабатываний",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Text("Кнопка наушников", style = MaterialTheme.typography.titleSmall)
+                listOf(
+                    "toggle" to "Вкл/выкл прослушивание",
+                    "command" to "Одна команда (записать и спросить)",
+                    "ignore" to "Ничего не делать"
+                ).forEach { (value, label) ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.testTag("media_$value")
+                    ) {
+                        RadioButton(
+                            selected = settings.mediaButtonAction == value,
+                            onClick = { onSettingsChange(settings.copy(mediaButtonAction = value)) }
+                        )
+                        Text(label)
+                    }
+                }
+
+                Divider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Микрофон", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onRefreshDevices) { Text("Обновить") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("mic_auto")) {
+                    RadioButton(
+                        selected = settings.inputDeviceKey.isEmpty(),
+                        onClick = { onSettingsChange(settings.copy(inputDeviceKey = "")) }
+                    )
+                    Text("Авто (как решит система)")
+                }
+                micOptions.forEach { option ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.testTag("mic_${option.key}")
+                    ) {
+                        RadioButton(
+                            selected = settings.inputDeviceKey == option.key,
+                            onClick = { onSettingsChange(settings.copy(inputDeviceKey = option.key)) }
+                        )
+                        Text(option.label)
+                    }
+                }
+                Text(
+                    "Bluetooth-микрофон требует разрешения «Устройства поблизости». " +
+                        "Проводная гарнитура и USB работают без него.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            Section("Модель", expanded["Модель"] == true, { toggleSection(expanded, "Модель") }) {
+                models.forEach { model ->
+                    val installed = installedModelIds.contains(model.id)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().testTag("model_${model.id}"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = settings.modelId == model.id,
+                            onClick = { onSettingsChange(settings.copy(modelId = model.id)) }
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(model.title)
+                            Text(
+                                model.details + if (installed) " · скачана" else " · не скачана",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+                OutlinedButton(
+                    onClick = onDownloadModel,
+                    enabled = downloadProgress == null,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        when {
+                            downloadProgress != null -> "Скачиваю $downloadProgress%"
+                            selectedModelReady -> "Перекачать выбранную модель"
+                            else -> "Скачать выбранную модель"
+                        }
+                    )
+                }
+                Text(
+                    "Кодовое слово всегда распознаёт компактная модель (быстро и всегда в памяти). " +
+                        "Выбранная модель используется для самого запроса.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Text("Держать модель в памяти", style = MaterialTheme.typography.titleSmall)
+                listOf(
+                    0 to "Выкл (выгружать сразу)",
+                    5 to "5 минут",
+                    15 to "15 минут",
+                    -1 to "Всегда"
+                ).forEach { (minutes, label) ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.testTag("keep_$minutes")
+                    ) {
+                        RadioButton(
+                            selected = settings.modelKeepAliveMinutes == minutes,
+                            onClick = { onSettingsChange(settings.copy(modelKeepAliveMinutes = minutes)) }
+                        )
+                        Text(label)
+                    }
+                }
+                Text(
+                    "Полная модель занимает ~1.2 ГБ RAM. Держать «Всегда» — быстрый первый ответ, " +
+                        "но память занята постоянно.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            Section("Голос", expanded["Голос"] == true, { toggleSection(expanded, "Голос") }) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text("Озвучивать ответы", modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = settings.speakEnabled,
+                        onCheckedChange = { onSettingsChange(settings.copy(speakEnabled = it)) },
+                        modifier = Modifier.testTag("speak_toggle")
+                    )
+                }
+                if (status.phase == JarvisPhase.SPEAKING) {
+                    OutlinedButton(
+                        onClick = onStopSpeaking,
+                        modifier = Modifier.fillMaxWidth().testTag("stop_speaking")
+                    ) {
+                        Text("Прекратить говорить")
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("voice_auto")) {
+                    RadioButton(
+                        selected = settings.voiceName.isEmpty(),
+                        onClick = { onSettingsChange(settings.copy(voiceName = "")) }
+                    )
+                    Text("Авто (системный голос)")
+                }
+                voices.forEach { voice ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.testTag("voice_${voice.id}")
+                    ) {
+                        RadioButton(
+                            selected = settings.voiceName == voice.id,
+                            onClick = { onSettingsChange(settings.copy(voiceName = voice.id)) }
+                        )
+                        Text(voice.label, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                if (voices.isEmpty()) {
+                    Text(
+                        "Русские голоса TTS не найдены. Проверь установленный движок «Синтез речи Google».",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+
+            Section("ИИ", expanded["ИИ"] == true, { toggleSection(expanded, "ИИ") }) {
+                OutlinedTextField(
+                    value = settings.apiKey,
+                    onValueChange = { onSettingsChange(settings.copy(apiKey = it)) },
+                    label = { Text("API key") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("apiKey")
+                )
+                OutlinedTextField(
+                    value = settings.baseUrl,
+                    onValueChange = { onSettingsChange(settings.copy(baseUrl = it)) },
+                    label = { Text("Base URL") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = settings.model,
+                    onValueChange = { onSettingsChange(settings.copy(model = it)) },
+                    label = { Text("Модель ИИ") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = settings.wakeWord,
+                    onValueChange = { onSettingsChange(settings.copy(wakeWord = it)) },
+                    label = { Text("Кодовое слово") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = settings.systemPrompt,
+                    onValueChange = { onSettingsChange(settings.copy(systemPrompt = it)) },
+                    label = { Text("Характер и стиль") },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth().testTag("system_prompt")
+                )
+                Text(
+                    "Добавляется к базовым правилам агента. Их нельзя отключить из настроек: " +
+                        "они отвечают за работу с инструментами и безопасность. " +
+                        "Пиши здесь только обращение, тон и предпочтения.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Открывать экран по слову", modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = settings.autoOpen,
+                        onCheckedChange = { onSettingsChange(settings.copy(autoOpen = it)) }
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Открывать экран по кнопке наушников", modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = settings.openUiOnVoiceCommand,
+                        onCheckedChange = { onSettingsChange(settings.copy(openUiOnVoiceCommand = it)) },
+                        modifier = Modifier.testTag("open_ui_voice_command")
+                    )
+                }
+            }
+
+            Section("Память", expanded["Память"] == true, { toggleSection(expanded, "Память") }) {
+                val facts by MemoryRepository.facts.collectAsStateWithLifecycle()
+                Text(
+                    "Факты, которые агент помнит между диалогами. Скажи: «запомни, что …».",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                if (facts.isEmpty()) {
+                    Text("Пока пусто.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    facts.take(20).forEach { fact ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                fact.text,
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            TextButton(onClick = { MemoryRepository.remove(fact.id) }) {
+                                Text("✕")
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { MemoryRepository.clear() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Очистить память") }
+                }
+            }
+
+            Section("Навыки и MCP", expanded["Навыки и MCP"] == true, { toggleSection(expanded, "Навыки и MCP") }) {
+                Text(
+                    "Встроенные навыки: " + SkillRegistry.all().joinToString(", ") { it.name },
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = settings.mcpServers,
+                    onValueChange = { onSettingsChange(settings.copy(mcpServers = it)) },
+                    label = { Text("MCP-серверы (URL, по одному в строке)") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "Пример: http://192.168.1.10:8080/mcp — инструменты сервера станут доступны ИИ",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onSave, modifier = Modifier.weight(1f)) { Text("Сохранить") }
+                OutlinedButton(onClick = onTestAi, modifier = Modifier.weight(1f)) { Text("Проверить ИИ") }
+            }
+            if (testResult.isNotBlank()) {
+                Text(testResult, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+private fun toggleSection(expanded: MutableMap<String, Boolean>, key: String) {
+    expanded[key] = !(expanded[key] ?: false)
+}
+
+@Composable
+private fun Section(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable { onToggle() }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                title,
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                if (expanded) "−" else "+",
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 22.sp
+            )
+        }
+        AnimatedVisibility(visible = expanded) {
+            Column(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content
+            )
+        }
+    }
+}
+
+@Composable
+private fun AccentRow(selected: String, onPick: (String) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        AccentPresets.forEach { (hex, _) ->
+            val color = accentColor(hex)
+            val isSelected = hex.equals(selected, ignoreCase = true)
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .background(color, CircleShape)
+                    .border(
+                        width = if (isSelected) 3.dp else 1.dp,
+                        color = if (isSelected) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.outline,
+                        shape = CircleShape
+                    )
+                    .clickable { onPick(hex) },
+                contentAlignment = Alignment.Center
+            ) {
+                if (isSelected) {
+                    Text(
+                        "✓",
+                        color = if (color.luminance() > 0.5f) Color.Black else Color.White,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun phaseText(status: JarvisStatus): String = when {
+    status.error != null -> "Остановлен: ${status.error}"
+    !status.running && status.phase == JarvisPhase.STOPPED -> "Выключен"
+    status.phase == JarvisPhase.LOADING -> "Загружаю модель…"
+    status.phase == JarvisPhase.LISTENING_WAKE -> "Слушаю кодовое слово"
+    status.phase == JarvisPhase.CAPTURING -> "Говори, я слушаю…"
+    status.phase == JarvisPhase.THINKING -> "Думаю…"
+    status.phase == JarvisPhase.SPEAKING -> "Отвечаю…"
+    else -> "Работает"
+}

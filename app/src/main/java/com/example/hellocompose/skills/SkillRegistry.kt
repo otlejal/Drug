@@ -1,0 +1,56 @@
+package com.example.hellocompose.skills
+
+import org.json.JSONArray
+import org.json.JSONObject
+import timber.log.Timber
+
+/**
+ * Registry of local skills exposed to the model as function-calling tools.
+ */
+object SkillRegistry {
+
+    private val skills: List<Skill> = listOf(
+        AddNoteSkill(),
+        ListNotesSkill(),
+        AddTaskSkill(),
+        ListTasksSkill(),
+        CompleteTaskSkill(),
+        RememberFactSkill(),
+        ListFactsSkill(),
+        ForgetFactSkill(),
+        DeviceInfoSkill(),
+        WriteFileSkill(),
+        ListFilesSkill(),
+        ReadFileSkill()
+    )
+
+    fun all(): List<Skill> = skills
+
+    fun categories(): Map<String, List<Skill>> = skills.groupBy { it.category }
+
+    fun definitions(): JSONArray = JSONArray().apply {
+        skills.forEach { skill ->
+            put(
+                JSONObject()
+                    .put("type", "function")
+                    .put(
+                        "function",
+                        JSONObject()
+                            .put("name", skill.name)
+                            .put("description", skill.description)
+                            .put("parameters", skill.parameters)
+                    )
+            )
+        }
+    }
+
+    fun has(name: String): Boolean = skills.any { it.name == name }
+
+    fun execute(name: String, args: JSONObject): String {
+        val skill = skills.firstOrNull { it.name == name }
+            ?: return "Неизвестный навык: $name"
+        return runCatching { skill.execute(args) }
+            .onFailure { Timber.e(it, "Skill %s failed", name) }
+            .getOrElse { "Ошибка навыка: ${it.message}" }
+    }
+}

@@ -1,0 +1,45 @@
+package com.example.hellocompose.ai
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONObject
+
+/**
+ * Per-tool permission: "off" | "ask" | "allow".
+ * Stored as a JSON map name -> mode; defaults to "allow".
+ */
+object ToolPolicy {
+
+    private val modes = mutableMapOf<String, String>()
+
+    private val _revision = MutableStateFlow(0)
+    /** Растёт при каждом изменении, чтобы UI перерисовывался. */
+    val revision: StateFlow<Int> = _revision
+
+    fun mode(name: String): String = modes[name] ?: "allow"
+
+    fun set(name: String, mode: String) {
+        modes[name] = mode
+        _revision.value += 1
+    }
+
+    fun setCategory(names: List<String>, mode: String) {
+        names.forEach { modes[it] = mode }
+        _revision.value += 1
+    }
+
+    fun all(): Map<String, String> = modes.toMap()
+
+    fun load(json: String) {
+        modes.clear()
+        if (json.isNotBlank()) {
+            runCatching {
+                val obj = JSONObject(json)
+                obj.keys().forEach { key -> modes[key] = obj.optString(key, "allow") }
+            }
+        }
+        _revision.value += 1
+    }
+
+    fun toJson(): String = JSONObject(modes as Map<*, *>).toString()
+}

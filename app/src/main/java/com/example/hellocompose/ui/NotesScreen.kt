@@ -1,0 +1,424 @@
+package com.example.hellocompose.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.appwidget.updateAll
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.hellocompose.R
+import com.example.hellocompose.notes.NoteItem
+import com.example.hellocompose.notes.NotesRepository
+import com.example.hellocompose.notes.TaskItem
+import com.example.hellocompose.widget.TasksWidget
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.abs
+
+@Composable
+fun NotesScreen(
+    onBack: () -> Unit,
+    openAddDialog: Boolean = false,
+    onAddDialogOpened: () -> Unit = {},
+    onOpenSettings: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val tasks by NotesRepository.tasks.collectAsStateWithLifecycle()
+    val notes by NotesRepository.notes.collectAsStateWithLifecycle()
+
+    LaunchedEffect(tasks) {
+        runCatching { TasksWidget().updateAll(context) }
+    }
+
+    // 0 = задачи, 1 = заметки. Переключение — свайпом.
+    val pagerState = rememberPagerState(initialPage = 0) { 2 }
+    var addDialog by remember { mutableStateOf(false) }
+    var input by remember { mutableStateOf("") }
+
+    LaunchedEffect(openAddDialog) {
+        if (openAddDialog) {
+            pagerState.scrollToPage(0)
+            input = ""
+            addDialog = true
+            onAddDialogOpened()
+        }
+    }
+
+    val formatter = remember { SimpleDateFormat("d MMM HH:mm", Locale.getDefault()) }
+    val page = pagerState.currentPage
+
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+
+    fun navigate(target: String) {
+        scope.launch { drawerState.close() }
+        when (target) {
+            "chat" -> onBack()
+            "settings" -> onOpenSettings()
+        }
+    }
+
+    JarvisNavDrawer(
+        drawerState = drawerState,
+        // Закрытый drawer на «Заметках» не должен перехватывать свайпы страниц,
+        // но открытый — должен закрываться свайпом.
+        gesturesEnabled = drawerState.isOpen,
+        onNavigate = ::navigate
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .pointerInput(page, drawerState) {
+                    // 0 = задачи. Свайп вправо открывает меню только там.
+                    // На заметках свайп вправо остаётся листанием назад к задачам.
+                    if (page != 0) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial
+                        )
+                        var total = 0f
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            val dx = change.position.x - change.previousPosition.x
+                            total += dx
+                            if (abs(total) > viewConfiguration.touchSlop) {
+                                if (total > 0) {
+                                    change.consume()
+                                    scope.launch { drawerState.open() }
+                                    break
+                                } else {
+                                    // влево — пусть листает на заметки
+                                    break
+                                }
+                            }
+                            if (!change.pressed) break
+                        }
+                    }
+                }
+        ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { scope.launch { drawerState.open() } }) {
+                    Text("☰", color = MaterialTheme.colorScheme.onBackground, fontSize = 22.sp)
+                }
+                Text(
+                    if (page == 0) "Задачи" else "Заметки",
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                repeat(2) { index ->
+                    Box(
+                        Modifier
+                            .padding(horizontal = 4.dp)
+                            .size(if (page == index) 8.dp else 6.dp)
+                            .background(
+                                if (page == index) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant,
+                                CircleShape
+                            )
+                    )
+                }
+            }
+
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            ) { pageIndex ->
+                if (pageIndex == 0) {
+                    TasksPage(tasks, formatter)
+                } else {
+                    NotesPage(notes, formatter)
+                }
+            }
+        }
+
+        FloatingActionButton(
+            onClick = {
+                input = ""
+                addDialog = true
+            },
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 20.dp, bottom = 24.dp)
+                .testTag("notes_add")
+        ) { Text("＋", fontSize = 24.sp) }
+    }
+    }
+
+    if (addDialog) {
+        AlertDialog(
+            onDismissRequest = { addDialog = false },
+            title = { Text(if (page == 0) "Новая задача" else "Новая заметка") },
+            text = {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    placeholder = { Text(if (page == 0) "Что сделать?" else "Текст заметки") },
+                    maxLines = 6
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val value = input.trim()
+                    addDialog = false
+                    if (value.isNotBlank()) {
+                        if (page == 0) NotesRepository.addTask(value)
+                        else NotesRepository.addNote(value)
+                    }
+                }) { Text("Добавить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { addDialog = false }) { Text("Отмена") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun TasksPage(tasks: List<TaskItem>, formatter: SimpleDateFormat) {
+    val active = tasks.filterNot { it.done }
+    val completed = tasks.filter { it.done }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(active, key = { it.id }) { task ->
+            TaskCard(
+                task = task,
+                formatter = formatter,
+                onToggle = { NotesRepository.toggleTask(task.id) },
+                onDelete = { NotesRepository.deleteTask(task.id) }
+            )
+        }
+        if (completed.isNotEmpty()) {
+            item {
+                Text(
+                    "∧ Завершено ${completed.size}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                )
+            }
+            items(completed, key = { it.id }) { task ->
+                TaskCard(
+                    task = task,
+                    formatter = formatter,
+                    onToggle = { NotesRepository.toggleTask(task.id) },
+                    onDelete = { NotesRepository.deleteTask(task.id) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotesPage(notes: List<NoteItem>, formatter: SimpleDateFormat) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(notes, key = { it.id }) { note ->
+            NoteCard(
+                note = note,
+                formatter = formatter,
+                onDelete = { NotesRepository.deleteNote(note.id) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun TaskCard(
+    task: TaskItem,
+    formatter: SimpleDateFormat,
+    onToggle: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { onToggle() }
+                .padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(
+                Modifier
+                    .size(26.dp)
+                    .background(
+                        if (task.done) MaterialTheme.colorScheme.surfaceVariant
+                        else Color.Transparent,
+                        RoundedCornerShape(7.dp)
+                    )
+                    .border(
+                        1.5.dp,
+                        if (task.done) Color.Transparent
+                        else MaterialTheme.colorScheme.outline,
+                        RoundedCornerShape(7.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    if (task.done) "✓" else "",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 16.sp
+                )
+            }
+            Column(
+                Modifier.weight(1f).padding(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    task.text,
+                    color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onSurface,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    formatter.format(Date(task.createdAt)),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_delete),
+                    contentDescription = "Удалить задачу",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoteCard(
+    note: NoteItem,
+    formatter: SimpleDateFormat,
+    onDelete: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(
+                Modifier.weight(1f).padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    note.title,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                if (note.body.isNotBlank()) {
+                    Text(
+                        note.body,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 4
+                    )
+                }
+                Text(
+                    formatter.format(Date(note.createdAt)),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_delete),
+                    contentDescription = "Удалить заметку",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+    }
+}

@@ -1,0 +1,319 @@
+package com.example.hellocompose.chat
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import timber.log.Timber
+import java.io.File
+import java.util.UUID
+
+/** Сохранённый шаг агентного запуска (для истории, как в OpenCode). */
+data class MessageStep(
+    val kind: String,
+    val title: String,
+    val detail: String,
+    val args: String,
+    val durationMs: Long,
+    val ok: Boolean
+)
+
+data class ChatMessage(
+    val role: String,          // "user" | "assistant"
+    val text: String,
+    val imagePath: String?,    // relative path inside filesDir/images
+    val ts: Long,
+    /** Шаги агента, которые привели к этому ответу. */
+    val steps: List<MessageStep> = emptyList(),
+    /** DONE | BUDGET | FAILED | CANCELLED. */
+    val traceStatus: String = "DONE"
+)
+
+data class Branch(
+    val id: String,
+    val title: String,
+    val createdAt: Long,
+    val messages: List<ChatMessage>,
+    /** Сводка старой части диалога (для длинной памяти агента). */
+    val summary: String = "",
+    /** Всё до этого времени уже вошло в сводку. */
+    val summaryUpToTs: Long = 0L
+)
+
+/**
+ * File-backed conversation store. Each voice request creates a new branch;
+ * the chat screen can also create branches manually and attach images.
+ */
+object ChatRepository {
+
+    private const val FILE_NAME = "conversations.json"
+
+    private lateinit var file: File
+    private val lock = Any()
+
+    private val _branches = MutableStateFlow<List<Branch>>(emptyList())
+    val branches: StateFlow<List<Branch>> = _branches.asStateFlow()
+
+    /** Branch currently open in the UI; voice requests append here instead of creating a new one. */
+    val activeBranchId = MutableStateFlow<String?>(null)
+
+    @Volatile
+    private var initialized = false
+
+    fun init(context: Context) {
+        if (initialized) return
+        synchronized(lock) {
+            if (initialized) return
+            file = File(context.filesDir, FILE_NAME)
+            _branches.value = load()
+            initialized = true
+        }
+    }
+
+    fun branch(id: String): Branch? = _branches.value.firstOrNull { it.id == id }
+
+    /**
+     * Контекст для агента: сводка + последние реплики, которые в неё ещё не вошли.
+     */
+    data class History(
+        val summary: String,
+        val messages: List<Pair<String, String>>
+    )
+
+    fun history(branchId: String, limit: Int = 20): History {
+        val branch = branch(branchId) ?: return History("", emptyList())
+        val recent = branch.messages
+            .filter { it.ts > branch.summaryUpToTs }
+            .takeLast(limit)
+        return History(branch.summary, recent.map { it.role to it.text })
+    }
+
+    fun setSummary(branchId: String, summary: String, upToTs: Long) {
+        synchronized(lock) {
+            _branches.value = _branches.value.map { branch ->
+                if (branch.id == branchId) {
+                    branch.copy(summary = summary, summaryUpToTs = upToTs)
+                } else {
+                    branch
+                }
+            }
+            persist()
+        }
+    }
+
+    fun createBranch(firstText: String): Branch {
+        val branch = Branch(
+            id = UUID.randomUUID().toString(),
+            title = firstText.take(60).ifBlank { "Новая ветка" },
+            createdAt = System.currentTimeMillis(),
+            messages = emptyList()
+        )
+        synchronized(lock) {
+            _branches.value = listOf(branch) + _branches.value
+            persist()
+        }
+        return branch
+    }
+
+    fun addMessage(
+        branchId: String,
+        role: String,
+        text: String,
+        imagePath: String? = null,
+        steps: List<MessageStep> = emptyList(),
+        traceStatus: String = "DONE"
+    ) {
+        synchronized(lock) {
+            _branches.value = _branches.value.map { branch ->
+                if (branch.id != branchId) branch
+                else {
+                    val newTitle = if (branch.messages.isEmpty() && role == "user" && text.isNotBlank()) {
+                        text.take(60)
+                    } else branch.title
+                    branch.copy(
+                        title = newTitle,
+                        messages = branch.messages + ChatMessage(
+                            role = role,
+                            text = text,
+                            imagePath = imagePath,
+                            ts = System.currentTimeMillis(),
+                            steps = steps,
+                            traceStatus = traceStatus
+                        )
+                    )
+                }
+            }
+            persist()
+        }
+    }
+
+    fun deleteMessage(branchId: String, ts: Long) {
+        synchronized(lock) {
+            _branches.value = _branches.value.map { branch ->
+                if (branch.id != branchId) branch
+                else branch.copy(messages = branch.messages.filterNot { it.ts == ts })
+            }
+            persist()
+        }
+    }
+
+    fun updateMessage(branchId: String, ts: Long, newText: String) {
+        synchronized(lock) {
+            _branches.value = _branches.value.map { branch ->
+                if (branch.id != branchId) branch
+                else branch.copy(
+                    messages = branch.messages.map { message ->
+                        if (message.ts == ts) message.copy(text = newText) else message
+                    }
+                )
+            }
+            persist()
+        }
+    }
+
+    fun deleteMessagesAfter(branchId: String, ts: Long) {
+        synchronized(lock) {
+            _branches.value = _branches.value.map { branch ->
+                if (branch.id != branchId) branch
+                else branch.copy(messages = branch.messages.filterNot { it.ts > ts })
+            }
+            persist()
+        }
+    }
+
+    fun renameBranch(branchId: String, title: String) {
+        if (title.isBlank()) return
+        synchronized(lock) {
+            _branches.value = _branches.value.map { branch ->
+                if (branch.id == branchId) branch.copy(title = title.take(80)) else branch
+            }
+            persist()
+        }
+    }
+
+    /** Voice pipeline: one request = one new branch with question and answer. */
+    fun addExchange(
+        question: String,
+        answer: String,
+        imagePath: String? = null,
+        steps: List<MessageStep> = emptyList(),
+        traceStatus: String = "DONE"
+    ): Branch {
+        val active = activeBranchId.value
+        val targetId = if (active != null && branch(active) != null) {
+            active
+        } else {
+            createBranch(question).id
+        }
+        addMessage(targetId, "user", question, imagePath)
+        addMessage(targetId, "assistant", answer, null, steps, traceStatus)
+        return branch(targetId) ?: createBranch(question)
+    }
+
+    fun deleteBranch(id: String) {
+        synchronized(lock) {
+            _branches.value = _branches.value.filterNot { it.id == id }
+            persist()
+        }
+    }
+
+    private fun persist() {
+        runCatching {
+            val array = JSONArray()
+            _branches.value.forEach { branch ->
+                val messages = JSONArray()
+                branch.messages.forEach { message ->
+                    val stepArray = JSONArray()
+                    message.steps.forEach { step ->
+                        stepArray.put(
+                            JSONObject()
+                                .put("kind", step.kind)
+                                .put("title", step.title)
+                                .put("detail", step.detail)
+                                .put("args", step.args)
+                                .put("durationMs", step.durationMs)
+                                .put("ok", step.ok)
+                        )
+                    }
+                    messages.put(
+                        JSONObject()
+                            .put("role", message.role)
+                            .put("text", message.text)
+                            .put("image", message.imagePath)
+                            .put("ts", message.ts)
+                            .put("steps", stepArray)
+                            .put("traceStatus", message.traceStatus)
+                    )
+                }
+                array.put(
+                    JSONObject()
+                        .put("id", branch.id)
+                        .put("title", branch.title)
+                        .put("createdAt", branch.createdAt)
+                        .put("messages", messages)
+                        .put("summary", branch.summary)
+                        .put("summaryUpTo", branch.summaryUpToTs)
+                )
+            }
+            file.writeText(array.toString())
+        }.onFailure { Timber.e(it, "Cannot save conversations") }
+    }
+
+    private fun load(): List<Branch> {
+        if (!file.exists()) return emptyList()
+        return runCatching {
+            val array = JSONArray(file.readText())
+            buildList {
+                for (i in 0 until array.length()) {
+                    val obj = array.getJSONObject(i)
+                    val messagesArray = obj.optJSONArray("messages") ?: JSONArray()
+                    val messages = buildList {
+                        for (j in 0 until messagesArray.length()) {
+                            val m = messagesArray.getJSONObject(j)
+                            val stepArray = m.optJSONArray("steps") ?: JSONArray()
+                            val steps = buildList {
+                                for (k in 0 until stepArray.length()) {
+                                    val step = stepArray.getJSONObject(k)
+                                    add(
+                                        MessageStep(
+                                            kind = step.optString("kind", "TOOL"),
+                                            title = step.optString("title", ""),
+                                            detail = step.optString("detail", ""),
+                                            args = step.optString("args", ""),
+                                            durationMs = step.optLong("durationMs", 0L),
+                                            ok = step.optBoolean("ok", true)
+                                        )
+                                    )
+                                }
+                            }
+                            add(
+                                ChatMessage(
+                                    role = m.optString("role", "user"),
+                                    text = m.optString("text", ""),
+                                    imagePath = m.optString("image", "").ifBlank { null },
+                                    ts = m.optLong("ts", 0),
+                                    steps = steps,
+                                    traceStatus = m.optString("traceStatus", "DONE")
+                                )
+                            )
+                        }
+                    }
+                    add(
+                        Branch(
+                            id = obj.optString("id"),
+                            title = obj.optString("title", "Ветка"),
+                            createdAt = obj.optLong("createdAt", 0),
+                            messages = messages,
+                            summary = obj.optString("summary", ""),
+                            summaryUpToTs = obj.optLong("summaryUpTo", 0L)
+                        )
+                    )
+                }
+            }
+        }.onFailure {
+            Timber.e(it, "Cannot load conversations")
+        }.getOrDefault(emptyList())
+    }
+}

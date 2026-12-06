@@ -1,0 +1,64 @@
+package com.example.hellocompose
+
+import android.app.Application
+import android.os.StrictMode
+import com.example.hellocompose.chat.ChatRepository
+import com.example.hellocompose.memory.MemoryRepository
+import com.example.hellocompose.notes.NotesRepository
+import com.example.hellocompose.skills.Sandbox
+import com.example.hellocompose.ai.ToolPolicy
+import com.example.hellocompose.service.UiPrefs
+import androidx.glance.appwidget.updateAll
+import kotlinx.coroutines.launch
+import timber.log.Timber
+
+/**
+ * Application entry point.
+ *
+ * Debug builds get:
+ *  - Timber logging (tag = class name)
+ *  - StrictMode with penaltyLog (main-thread disk/network I/O, leaks, unclosed resources)
+ *
+ * Release builds stay silent and fast.
+ */
+class App : Application() {
+
+    override fun onCreate() {
+        super.onCreate()
+        ChatRepository.init(this)
+        NotesRepository.init(this)
+        MemoryRepository.init(this)
+        Sandbox.init(this)
+        ToolPolicy.load(UiPrefs.toolModes(this))
+        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default
+        ).launch {
+            NotesRepository.tasks.collect {
+                runCatching {
+                    com.example.hellocompose.widget.TasksWidget().updateAll(this@App)
+                }
+            }
+        }
+        if (BuildConfig.DEBUG) {
+            Timber.plant(Timber.DebugTree())
+            enableStrictMode()
+            Timber.d("App started (debug)")
+        }
+    }
+
+    private fun enableStrictMode() {
+        StrictMode.setThreadPolicy(
+            StrictMode.ThreadPolicy.Builder()
+                .detectAll()
+                .penaltyLog()
+                .build()
+        )
+        StrictMode.setVmPolicy(
+            StrictMode.VmPolicy.Builder()
+                .detectAll()
+                .penaltyLog()
+                .build()
+        )
+        Timber.d("StrictMode enabled (penaltyLog)")
+    }
+}

@@ -1,0 +1,997 @@
+package com.example.hellocompose.ui
+
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Divider
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.hellocompose.ai.AgentRunner
+import com.example.hellocompose.ai.AgentTrace
+import com.example.hellocompose.ai.AiClient
+import com.example.hellocompose.ai.ConversationCompactor
+import com.example.hellocompose.ai.ToolApproval
+import com.example.hellocompose.ai.ToolPolicy
+import com.example.hellocompose.chat.Branch
+import com.example.hellocompose.chat.ChatImages
+import com.example.hellocompose.chat.ChatMessage
+import com.example.hellocompose.chat.ChatRepository
+import com.example.hellocompose.chat.MessageStep
+import com.example.hellocompose.data.JarvisSettings
+import com.example.hellocompose.service.JarvisService
+import com.example.hellocompose.skills.Skill
+import com.example.hellocompose.skills.SkillRegistry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import androidx.core.content.FileProvider
+import java.io.File
+import kotlin.math.roundToInt
+
+@Composable
+fun ChatShell(
+    settings: JarvisSettings,
+    onOpenSettings: () -> Unit,
+    onOpenNotes: () -> Unit,
+    onSaveToolModes: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val branches by ChatRepository.branches.collectAsStateWithLifecycle()
+    var selectedId by remember { mutableStateOf(ChatRepository.activeBranchId.value) }
+    var search by remember { mutableStateOf("") }
+    var renameTarget by remember { mutableStateOf<Branch?>(null) }
+    var renameText by remember { mutableStateOf("") }
+    var toolsDialog by remember { mutableStateOf(false) }
+    val approval by ToolApproval.current.collectAsStateWithLifecycle()
+
+    DisposableEffect(selectedId) {
+        ChatRepository.activeBranchId.value = selectedId
+        onDispose { ChatRepository.activeBranchId.value = null }
+    }
+
+    val branch = selectedId?.let { id -> branches.firstOrNull { it.id == id } }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet {
+                JarvisDrawerContent(
+                    branches = branches,
+                    selectedId = selectedId,
+                    search = search,
+                    onSearchChange = { search = it },
+                    onOpenSettings = {
+                        scope.launch { drawerState.close() }
+                        onOpenSettings()
+                    },
+                    onOpenNotes = {
+                        scope.launch { drawerState.close() }
+                        onOpenNotes()
+                    },
+                    onNewBranch = {
+                        val created = ChatRepository.createBranch("Новая ветка")
+                        selectedId = created.id
+                        scope.launch { drawerState.close() }
+                    },
+                    onSelectBranch = { id ->
+                        selectedId = id
+                        scope.launch { drawerState.close() }
+                    },
+                    onDeleteBranch = { id ->
+                        ChatRepository.deleteBranch(id)
+                        if (selectedId == id) selectedId = null
+                    }
+                )
+            }
+        }
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = { scope.launch { drawerState.open() } },
+                    modifier = Modifier.testTag("open_drawer")
+                ) { Text("☰") }
+                Text(
+                    branch?.title ?: "Ветки диалога",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1
+                )
+                if (branch != null) {
+                    var menuExpanded by remember { mutableStateOf(false) }
+                    TextButton(onClick = {
+                        ToolPolicy.load(settings.toolModes)
+                        toolsDialog = true
+                    }) { Text("🛠") }
+                    Box {
+                        TextButton(onClick = { menuExpanded = true }) { Text("⋮") }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Переименовать") },
+                                onClick = {
+                                    menuExpanded = false
+                                    renameTarget = branch
+                                    renameText = branch.title
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Поделиться") },
+                                onClick = {
+                                    menuExpanded = false
+                                    shareBranch(context, branch)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            Divider()
+
+            if (branch == null) {
+                EmptyState(onNew = {
+                    val created = ChatRepository.createBranch("Новая ветка")
+                    selectedId = created.id
+                })
+            } else {
+                BranchChat(branch = branch, settings = settings)
+            }
+        }
+    }
+
+    if (toolsDialog) {
+        ToolsDialog(
+            onDismiss = { toolsDialog = false },
+            onSave = onSaveToolModes
+        )
+    }
+
+    approval?.let { request ->
+        AlertDialog(
+            onDismissRequest = { ToolApproval.resolve(request.id, false) },
+            title = { Text("Разрешить инструмент?") },
+            text = { Text("${request.tool}\n\n${request.arguments}") },
+            confirmButton = {
+                TextButton(onClick = { ToolApproval.resolve(request.id, true) }) {
+                    Text("Разрешить")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { ToolApproval.resolve(request.id, false) }) {
+                    Text("Запретить")
+                }
+            }
+        )
+    }
+
+    renameTarget?.let { target ->        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            title = { Text("Переименовать ветку") },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    ChatRepository.renameBranch(target.id, renameText)
+                    renameTarget = null
+                }) { Text("Сохранить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameTarget = null }) { Text("Отмена") }
+            }
+        )
+    }
+}
+
+private fun shareAttachment(context: android.content.Context, relativePath: String) {
+    runCatching {
+        val file = File(context.filesDir, relativePath)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        val mime = when {
+            relativePath.endsWith(".jpg", true) || relativePath.endsWith(".jpeg", true) ||
+                relativePath.endsWith(".png", true) -> "image/*"
+            relativePath.endsWith(".txt", true) || relativePath.endsWith(".md", true) -> "text/plain"
+            else -> "*/*"
+        }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Переслать"))
+    }
+}
+
+private fun shareBranch(context: android.content.Context, branch: Branch) {    val text = buildString {
+        appendLine(branch.title)
+        branch.messages.forEach { message ->
+            appendLine()
+            appendLine((if (message.role == "user") "Вы: " else "Друг: ") + message.text)
+            if (message.imagePath != null) appendLine("[изображение]")
+        }
+    }
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    runCatching { context.startActivity(Intent.createChooser(intent, "Поделиться веткой")) }
+}
+
+@Composable
+private fun EmptyState(onNew: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("Выбери ветку слева или создай новую.")
+        Text(
+            "Голосом: скажи кодовое слово с вопросом — ветка создастся автоматически.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Button(onClick = onNew, modifier = Modifier.padding(top = 12.dp)) {
+            Text("＋ Новая ветка")
+        }
+    }
+}
+
+@Composable
+private fun BranchChat(
+    branch: Branch,
+    settings: JarvisSettings
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var input by remember { mutableStateOf("") }
+    var pendingImage by remember { mutableStateOf<String?>(null) }
+    var sending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var menuTarget by remember { mutableStateOf<ChatMessage?>(null) }
+    var editTarget by remember { mutableStateOf<ChatMessage?>(null) }
+    var editText by remember { mutableStateOf("") }
+    var job by remember { mutableStateOf<Job?>(null) }
+    var traceOpen by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+    val traces by AgentTrace.runs.collectAsStateWithLifecycle()
+    val trace = traces[branch.id]
+
+    fun request(
+        text: String,
+        image: String?,
+        history: ChatRepository.History,
+        onDone: (AgentRunner.Result) -> Unit
+    ) {
+        sending = true
+        error = ""
+        traceOpen = false
+        job = scope.launch {
+            try {
+                val base64 = image?.let {
+                    withContext(Dispatchers.IO) { ChatImages.base64(context, it) }
+                }
+                val result = AgentRunner.run(
+                    client = AiClient(),
+                    settings = settings,
+                    question = text,
+                    imageBase64 = base64,
+                    history = history.messages,
+                    summary = history.summary,
+                    allowAsk = true,
+                    traceKey = branch.id
+                )
+                onDone(result)
+                if (result.status == AgentTrace.STATUS_DONE ||
+                    result.status == AgentTrace.STATUS_BUDGET
+                ) {
+                    AgentTrace.clear(branch.id)
+                }
+                scope.launch(Dispatchers.IO) {
+                    runCatching { ConversationCompactor.maybeCompact(AiClient(), settings, branch.id) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = e.message ?: "неизвестная ошибка"
+                error = message
+                onDone(
+                    AgentRunner.Result(
+                        text = "Ошибка: $message",
+                        files = emptyList(),
+                        steps = emptyList(),
+                        status = AgentTrace.STATUS_FAILED,
+                        runId = ""
+                    )
+                )
+            } finally {
+                sending = false
+                job = null
+            }
+        }
+    }
+
+    fun regenerateLastAssistant() {
+        val messages = branch.messages
+        val lastAssistant = messages.lastOrNull { it.role == "assistant" } ?: return
+        val before = messages.takeWhile { it.ts < lastAssistant.ts }
+        val lastUser = before.lastOrNull { it.role == "user" } ?: return
+        val history = ChatRepository.History(
+            summary = ChatRepository.history(branch.id).summary,
+            messages = before.filter { it.ts < lastUser.ts }.takeLast(20)
+                .map { it.role to it.text }
+        )
+        ChatRepository.deleteMessage(branch.id, lastAssistant.ts)
+        request(lastUser.text, lastUser.imagePath, history) { reply ->
+            ChatRepository.addMessage(
+                branch.id,
+                "assistant",
+                reply.text,
+                reply.files.firstOrNull(),
+                reply.steps.toMessageSteps(),
+                reply.status
+            )
+        }
+    }
+
+    fun resendEdited(message: ChatMessage, newText: String) {
+        val before = branch.messages.filter { it.ts < message.ts }.takeLast(20)
+            .map { it.role to it.text }
+        val history = ChatRepository.History(
+            summary = ChatRepository.history(branch.id).summary,
+            messages = before
+        )
+        ChatRepository.updateMessage(branch.id, message.ts, newText)
+        ChatRepository.deleteMessagesAfter(branch.id, message.ts)
+        request(newText, message.imagePath, history) { reply ->
+            ChatRepository.addMessage(
+                branch.id,
+                "assistant",
+                reply.text,
+                reply.files.firstOrNull(),
+                reply.steps.toMessageSteps(),
+                reply.status
+            )
+        }
+    }
+
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                pendingImage = withContext(Dispatchers.IO) { ChatImages.import(context, uri) }
+            }
+        }
+    }
+
+    val showTrace = trace?.let { shouldShowTrace(it) } == true
+    val listState = rememberLazyListState()
+    LaunchedEffect(branch.messages.size, trace?.steps?.size) {
+        val lastIndex = branch.messages.size - 1 + if (showTrace) 1 else 0
+        if (lastIndex >= 0) listState.animateScrollToItem(lastIndex)
+    }
+
+    Column(Modifier.fillMaxSize().padding(12.dp)) {
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            state = listState,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(branch.messages) { message ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    MessageBubble(message, onLongPress = { menuTarget = message })
+                    if (message.role == "assistant" && message.steps.isNotEmpty()) {
+                        MessageTrace(message)
+                    }
+                }
+            }
+            if (showTrace) {
+                item(key = "agent_run") {
+                    trace?.let { run ->
+                        AgentRunSummary(
+                            steps = run.steps,
+                            running = run.running,
+                            status = run.status,
+                            open = traceOpen,
+                            onToggle = { traceOpen = !traceOpen },
+                            onStop = { job?.cancel() }
+                        )
+                    }
+                }
+            }
+        }
+
+        menuTarget?.let { message ->
+            AlertDialog(
+                onDismissRequest = { menuTarget = null },
+                title = { Text(if (message.role == "user") "Ваше сообщение" else "Ответ") },
+                text = { Text(message.text.take(300)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        clipboard.setText(AnnotatedString(message.text))
+                        menuTarget = null
+                    }) { Text("Копировать") }
+                },
+                dismissButton = {
+                    Row {
+                        if (message.role == "user") {
+                            TextButton(onClick = {
+                                editTarget = message
+                                editText = message.text
+                                menuTarget = null
+                            }) { Text("Изменить") }
+                        } else {
+                            TextButton(onClick = {
+                                menuTarget = null
+                                regenerateLastAssistant()
+                            }) { Text("Заново") }
+                        }
+                        TextButton(onClick = {
+                            ChatRepository.deleteMessage(branch.id, message.ts)
+                            menuTarget = null
+                        }) { Text("Удалить") }
+                    }
+                }
+            )
+        }
+
+        editTarget?.let { message ->
+            AlertDialog(
+                onDismissRequest = { editTarget = null },
+                title = { Text("Изменить сообщение") },
+                text = {
+                    OutlinedTextField(
+                        value = editText,
+                        onValueChange = { editText = it },
+                        maxLines = 5
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val newText = editText.trim()
+                        editTarget = null
+                        if (newText.isNotEmpty()) resendEdited(message, newText)
+                    }) { Text("Сохранить и ответить") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { editTarget = null }) { Text("Отмена") }
+                }
+            )
+        }
+
+        if (sending && !showTrace) {
+            Text("Думаю…", style = MaterialTheme.typography.bodySmall)
+        }
+        if (error.isNotBlank()) {
+            Text(
+                error,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        pendingImage?.let { path ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("📷 ${path.substringAfterLast('/')}", modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    ChatImages.delete(context, path)
+                    pendingImage = null
+                }) { Text("Убрать") }
+            }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                modifier = Modifier.weight(1f).testTag("chat_input"),
+                placeholder = { Text("Вопрос…") },
+                maxLines = 4
+            )
+            TextButton(onClick = {
+                picker.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            }) { Text("📷") }
+            TextButton(
+                onClick = { JarvisService.requestCommand(context.applicationContext) },
+                modifier = Modifier.testTag("chat_mic")
+            ) { Text("🎤") }
+            Button(
+                onClick = {
+                    val text = input.trim()
+                    if ((text.isEmpty() && pendingImage == null) || sending) return@Button
+                    val requestText = text.ifBlank { "Что на изображении?" }
+                    val image = pendingImage
+                    val history = ChatRepository.history(branch.id)
+                    ChatRepository.addMessage(branch.id, "user", requestText, image)
+                    input = ""
+                    pendingImage = null
+                    request(requestText, image, history) { reply ->
+                        ChatRepository.addMessage(
+                            branch.id,
+                            "assistant",
+                            reply.text,
+                            reply.files.firstOrNull(),
+                            reply.steps.toMessageSteps(),
+                            reply.status
+                        )
+                    }
+                },
+                enabled = !sending,
+                modifier = Modifier.testTag("chat_send")
+            ) { Text("→") }
+        }
+    }
+}
+
+/** Показывать трейс: идёт работа, была ошибка/отмена или были инструменты. */
+private fun shouldShowTrace(run: AgentTrace.Run): Boolean =
+    run.running ||
+        run.status != AgentTrace.STATUS_DONE ||
+        run.steps.any {
+            it.kind == AgentRunner.Step.Kind.TOOL || it.kind == AgentRunner.Step.Kind.PLAN
+        }
+
+@Composable
+private fun MessageTrace(message: ChatMessage) {
+    var open by remember(message.ts) { mutableStateOf(false) }
+    val steps = remember(message.steps) { message.steps.map { it.toAgentStep() } }
+    AgentRunSummary(
+        steps = steps,
+        running = false,
+        status = message.traceStatus,
+        open = open,
+        onToggle = { open = !open },
+        onStop = {}
+    )
+}
+
+@Composable
+private fun AgentRunSummary(
+    steps: List<AgentRunner.Step>,
+    running: Boolean,
+    status: String,
+    open: Boolean,
+    onToggle: () -> Unit,
+    onStop: () -> Unit
+) {
+    val toolSteps = steps.filter { it.kind == AgentRunner.Step.Kind.TOOL }
+    val visibleSteps = steps.filter {
+        it.kind == AgentRunner.Step.Kind.TOOL ||
+            it.kind == AgentRunner.Step.Kind.PLAN ||
+            it.kind == AgentRunner.Step.Kind.SYSTEM
+    }
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = !running && visibleSteps.isNotEmpty()) { onToggle() }
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (running) {
+                ShimmerText("Работает")
+                if (toolSteps.isNotEmpty()) {
+                    Text(
+                        " · ${toolSteps.size} ${pluralSteps(toolSteps.size)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                Text(
+                    summaryText(status, toolSteps),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (running) {
+                TextButton(onClick = onStop, modifier = Modifier.testTag("agent_stop")) {
+                    Text("Стоп")
+                }
+            } else if (visibleSteps.isNotEmpty()) {
+                Text(
+                    if (open) "▾" else "▸",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        if (running || open) {
+            visibleSteps.forEach { step -> AgentStepRow(step) }
+        }
+    }
+}
+
+@Composable
+private fun AgentStepRow(step: AgentRunner.Step) {
+    val thought = step.kind == AgentRunner.Step.Kind.PLAN
+    val command = if (thought) step.detail else stepCommand(step)
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 3.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            if (thought) "Мысль" else toolLabel(step.title),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (step.ok) MaterialTheme.colorScheme.onSurfaceVariant
+            else MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(end = 10.dp)
+        )
+        Column(Modifier.weight(1f)) {
+            if (command.isNotBlank()) {
+                Text(
+                    command,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (!thought && step.args.isNotBlank() && step.detail.isNotBlank()) {
+                Text(
+                    "→ ${step.detail}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (step.durationMs > 0) {
+            Text(
+                formatDuration(step.durationMs),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp)
+            )
+        }
+    }
+}
+
+/** Переливающийся индикатор работы внизу диалога. */
+@Composable
+private fun ShimmerText(text: String) {
+    val transition = rememberInfiniteTransition(label = "agent_shimmer")
+    val progress by transition.animateFloat(
+        initialValue = -0.5f,
+        targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1_300, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "agent_shimmer_progress"
+    )
+    val base = MaterialTheme.colorScheme.onSurfaceVariant
+    val highlight = MaterialTheme.colorScheme.onSurface
+
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Medium,
+        color = base,
+        modifier = Modifier
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .drawWithContent {
+                drawContent()
+                val band = size.width * 0.7f
+                val center = size.width * progress
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color.Transparent, highlight, Color.Transparent),
+                        start = Offset(center - band / 2f, 0f),
+                        end = Offset(center + band / 2f, size.height)
+                    ),
+                    blendMode = BlendMode.SrcAtop
+                )
+            }
+    )
+}
+
+private fun summaryText(status: String, tools: List<AgentRunner.Step>): String {
+    val count = tools.size
+    return when {
+        status == AgentTrace.STATUS_CANCELLED -> "Остановлено · $count ${pluralSteps(count)}"
+        status == AgentTrace.STATUS_BUDGET -> "Лимит шагов · $count ${pluralSteps(count)}"
+        status == AgentTrace.STATUS_FAILED -> "Ошибка · $count ${pluralSteps(count)}"
+        count > 0 -> "Использовано $count ${pluralSteps(count)}"
+        else -> "Использовано 1 мысль"
+    }
+}
+
+private fun List<AgentRunner.Step>.toMessageSteps(): List<MessageStep> =
+    filter {
+        it.kind == AgentRunner.Step.Kind.TOOL ||
+            it.kind == AgentRunner.Step.Kind.PLAN ||
+            it.kind == AgentRunner.Step.Kind.SYSTEM
+    }.map {
+        MessageStep(
+            kind = it.kind.name,
+            title = it.title,
+            detail = it.detail,
+            args = it.args,
+            durationMs = it.durationMs,
+            ok = it.ok
+        )
+    }
+
+private fun MessageStep.toAgentStep(): AgentRunner.Step = AgentRunner.Step(
+    index = 0,
+    kind = runCatching { AgentRunner.Step.Kind.valueOf(kind) }
+        .getOrDefault(AgentRunner.Step.Kind.TOOL),
+    title = title,
+    detail = detail,
+    args = args,
+    durationMs = durationMs,
+    ok = ok
+)
+
+private fun pluralSteps(n: Int): String = when {
+    n % 10 == 1 && n % 100 != 11 -> "шаг"
+    n % 10 in 2..4 && n % 100 !in 12..14 -> "шага"
+    else -> "шагов"
+}
+
+private fun formatDuration(ms: Long): String =
+    if (ms < 1_000) "<1 с" else "${(ms / 1_000f).roundToInt()} с"
+
+/** Человеческая команда шага вместо сырого JSON. */
+private fun stepCommand(step: AgentRunner.Step): String {
+    if (step.args.isBlank()) return step.detail
+    val obj = runCatching { JSONObject(step.args) }.getOrNull() ?: return step.args
+    val text = obj.optString("text")
+    val name = obj.optString("name")
+    return when (step.title) {
+        "add_task", "add_note", "complete_task", "remember_fact", "forget_fact" ->
+            text.ifBlank { step.args }
+        "write_file", "read_file" -> name.ifBlank { step.args }
+        "list_tasks", "list_notes", "list_files", "list_facts", "device_info" -> ""
+        else -> step.args
+    }
+}
+
+private fun toolLabel(name: String): String = when {
+    name.startsWith("mcp__") -> name.substringAfterLast("__")
+    name == "add_task" || name == "complete_task" -> "Задача"
+    name == "add_note" -> "Заметка"
+    name == "list_tasks" -> "Задачи"
+    name == "list_notes" -> "Заметки"
+    name == "write_file" || name == "read_file" -> "Файл"
+    name == "list_files" -> "Файлы"
+    name == "device_info" -> "Устройство"
+    name == "remember_fact" || name == "list_facts" || name == "forget_fact" -> "Память"
+    else -> name
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MessageBubble(message: ChatMessage, onLongPress: () -> Unit) {
+    val context = LocalContext.current
+    val isUser = message.role == "user"
+    Card(
+        modifier = Modifier
+            .fillMaxWidth(0.92f)
+            .combinedClickable(onClick = {}, onLongClick = onLongPress),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isUser) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                if (isUser) "Вы" else "Друг",
+                style = MaterialTheme.typography.labelSmall
+            )
+            if (message.text.isNotBlank()) Text(message.text)
+            message.imagePath?.let {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "📎 ${it.substringAfterLast('/')}",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { shareAttachment(context, it) }) {
+                        Text("Переслать")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolsDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    val revision by ToolPolicy.revision.collectAsStateWithLifecycle()
+    val grouped = SkillRegistry.categories()
+    val expanded = remember { mutableStateMapOf<String, Boolean>() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Инструменты ИИ") },
+        text = {
+            Column {
+                Text(
+                    "Категорию можно включить целиком или настроить каждый инструмент: " +
+                        "Выкл · Спросить · Да.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 420.dp).padding(top = 8.dp)
+                ) {
+                    grouped.forEach { (category, list) ->
+                        item(key = "category_$category") {
+                            val allAllowed = remember(revision, category, list) {
+                                list.all { ToolPolicy.mode(it.name) == "allow" }
+                            }
+                            val open = expanded[category] == true
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { expanded[category] = !open }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    if (open) "▾" else "▸",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(end = 8.dp)
+                                )
+                                Text(
+                                    category,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    "${list.size}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(end = 8.dp)
+                                )
+                                Switch(
+                                    checked = allAllowed,
+                                    onCheckedChange = { on ->
+                                        ToolPolicy.setCategory(
+                                            list.map { it.name },
+                                            if (on) "allow" else "off"
+                                        )
+                                        onSave(ToolPolicy.toJson())
+                                    }
+                                )
+                            }
+                        }
+                        if (expanded[category] == true) {
+                            items(list, key = { it.name }) { skill ->
+                                ToolPermissionRow(skill, revision) {
+                                    onSave(ToolPolicy.toJson())
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Закрыть") }
+        }
+    )
+}
+
+@Composable
+private fun ToolPermissionRow(skill: Skill, revision: Int, onChanged: () -> Unit) {
+    val current = remember(revision, skill.name) { ToolPolicy.mode(skill.name) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(skill.name, fontWeight = FontWeight.Medium)
+        Text(
+            skill.description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2
+        )
+        Row {
+            listOf("off" to "Выкл", "ask" to "Спросить", "allow" to "Да")
+                .forEach { (mode, label) ->
+                    TextButton(onClick = {
+                        ToolPolicy.set(skill.name, mode)
+                        onChanged()
+                    }) {
+                        Text(
+                            label,
+                            color = if (current == mode) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (current == mode) FontWeight.SemiBold
+                            else FontWeight.Normal
+                        )
+                    }
+                }
+        }
+    }
+}

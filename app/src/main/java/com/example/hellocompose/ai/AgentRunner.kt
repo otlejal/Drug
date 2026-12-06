@@ -1,0 +1,335 @@
+package com.example.hellocompose.ai
+
+import com.example.hellocompose.data.JarvisSettings
+import com.example.hellocompose.mcp.McpClient
+import com.example.hellocompose.memory.MemoryRepository
+import com.example.hellocompose.skills.Sandbox
+import com.example.hellocompose.skills.SkillRegistry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import timber.log.Timber
+import java.util.UUID
+
+/**
+ * Цикл агента: цель → вызов инструментов → наблюдение → следующий шаг → ответ.
+ *
+ * Отличия от простого function calling:
+ *  - бюджет шагов/времени/вызовов, при исчерпании — финальный отчёт, а не ошибка;
+ *  - каждый шаг публикуется в [AgentTrace] для UI и может быть отменён;
+ *  - в системный промпт добавляются правила агента, память и сводка диалога.
+ */
+object AgentRunner {
+
+    data class Budget(
+        val maxSteps: Int = 8,
+        val maxSeconds: Int = 90,
+        val maxToolCalls: Int = 12
+    )
+
+    data class Step(
+        val index: Int,
+        val kind: Kind,
+        val title: String,
+        /** Результат шага (для инструмента — ответ, для мысли — текст). */
+        val detail: String = "",
+        /** Аргументы инструмента (команда), чтобы показать их одной строкой. */
+        val args: String = "",
+        val durationMs: Long = 0L,
+        val ok: Boolean = true
+    ) {
+        enum class Kind { GOAL, PLAN, TOOL, ANSWER, SYSTEM }
+    }
+
+    data class Result(
+        val text: String,
+        val files: List<String>,
+        val steps: List<Step>,
+        val status: String,
+        val runId: String
+    )
+
+    suspend fun run(
+        client: AiClient,
+        settings: JarvisSettings,
+        question: String,
+        imageBase64: String? = null,
+        history: List<Pair<String, String>> = emptyList(),
+        summary: String = "",
+        allowAsk: Boolean = false,
+        budget: Budget = Budget(),
+        traceKey: String? = null,
+        onStep: ((Step) -> Unit)? = null
+    ): Result = withContext(Dispatchers.IO) {
+        val runId = UUID.randomUUID().toString()
+        val steps = mutableListOf<Step>()
+
+        fun emit(
+            kind: Step.Kind,
+            title: String,
+            detail: String = "",
+            args: String = "",
+            durationMs: Long = 0L,
+            ok: Boolean = true
+        ) {
+            val step = Step(
+                index = steps.size + 1,
+                kind = kind,
+                title = title,
+                detail = detail.take(2_000),
+                args = args.take(500),
+                durationMs = durationMs,
+                ok = ok
+            )
+            synchronized(steps) { steps += step }
+            if (traceKey != null) AgentTrace.addStep(traceKey, step)
+            onStep?.invoke(step)
+        }
+
+        if (traceKey != null) AgentTrace.start(traceKey, question)
+        emit(Step.Kind.GOAL, "Цель", question.take(400))
+
+        try {
+            val messages = client.buildMessages(
+                settings = settings,
+                question = question,
+                imageBase64 = imageBase64,
+                history = history,
+                systemPrompt = systemPrompt(settings, summary)
+            )
+
+            val mcpClient = McpClient(client.http)
+            val mcpTools = if (settings.mcpServers.isBlank()) {
+                emptyList()
+            } else {
+                emit(Step.Kind.SYSTEM, "MCP", "Подключаю серверы…")
+                val discovered = mcpClient.discover(settings.mcpServers.lines())
+                if (discovered.isNotEmpty()) {
+                    emit(Step.Kind.SYSTEM, "MCP", "Доступно инструментов: ${discovered.size}")
+                }
+                discovered
+            }
+            val mcpByAlias = mcpTools.associateBy { it.alias }
+
+            val toolsArray = JSONArray().apply {
+                val local = SkillRegistry.definitions()
+                for (i in 0 until local.length()) put(local.getJSONObject(i))
+                val remote = mcpClient.definitions(mcpTools)
+                for (i in 0 until remote.length()) put(remote.getJSONObject(i))
+            }
+
+            val writtenFiles = mutableListOf<String>()
+            val startedAt = System.currentTimeMillis()
+            var toolCalls = 0
+            var rounds = 0
+
+            while (rounds < budget.maxSteps) {
+                if (System.currentTimeMillis() - startedAt > budget.maxSeconds * 1_000L) {
+                    return@withContext finalize(
+                        client, settings, messages, budget, steps, writtenFiles, runId, traceKey
+                    )
+                }
+                rounds += 1
+
+                val response = client.chat(settings, messages, toolsArray)
+                val message = client.firstMessage(response)
+                val rawContent = message.optString("content")
+                val content = if (rawContent == "null") "" else rawContent.trim()
+                val toolCallsArray = message.optJSONArray("tool_calls")
+
+                if (toolCallsArray == null || toolCallsArray.length() == 0) {
+                    val answer = content.ifBlank { "Готово." }
+                    emit(Step.Kind.ANSWER, "Ответ", answer.take(400))
+                    if (traceKey != null) AgentTrace.finish(traceKey, AgentTrace.STATUS_DONE, answer)
+                    return@withContext Result(
+                        text = answer,
+                        files = writtenFiles.toList(),
+                        steps = steps.toList(),
+                        status = AgentTrace.STATUS_DONE,
+                        runId = runId
+                    )
+                }
+
+                if (content.isNotBlank()) {
+                    emit(Step.Kind.PLAN, "Мысль", content)
+                }
+
+                messages.put(
+                    JSONObject()
+                        .put("role", "assistant")
+                        .put("content", JSONObject.NULL)
+                        .put("tool_calls", toolCallsArray)
+                )
+
+                for (i in 0 until toolCallsArray.length()) {
+                    val call = toolCallsArray.getJSONObject(i)
+                    val id = call.optString("id")
+                    val function = call.optJSONObject("function")
+                    val name = function?.optString("name").orEmpty()
+                    val args = runCatching {
+                        JSONObject(function?.optString("arguments", "{}") ?: "{}")
+                    }.getOrDefault(JSONObject())
+
+                    if (toolCalls >= budget.maxToolCalls) {
+                        messages.put(
+                            JSONObject()
+                                .put("role", "tool")
+                                .put("tool_call_id", id)
+                                .put("content", "Пропущено: исчерпан лимит вызовов инструментов.")
+                        )
+                        continue
+                    }
+                    toolCalls += 1
+
+                    val toolStarted = System.currentTimeMillis()
+                    val result = runCatching {
+                        executeTool(name, args, mcpByAlias, mcpClient, allowAsk, writtenFiles)
+                    }.getOrElse { "Ошибка: ${it.message}" }
+                    val toolMs = System.currentTimeMillis() - toolStarted
+
+                    val ok = !result.startsWith("Ошибка") &&
+                        !result.startsWith("Инструмент отключён") &&
+                        !result.startsWith("Требуется подтверждение") &&
+                        !result.startsWith("Пользователь запретил")
+
+                    Timber.i("Agent tool %s -> %s", name, result)
+                    emit(
+                        Step.Kind.TOOL,
+                        name,
+                        result.take(500),
+                        args.toString(),
+                        toolMs,
+                        ok
+                    )
+                    messages.put(
+                        JSONObject()
+                            .put("role", "tool")
+                            .put("tool_call_id", id)
+                            .put("content", result)
+                    )
+                }
+            }
+
+            finalize(client, settings, messages, budget, steps, writtenFiles, runId, traceKey)
+        } catch (e: CancellationException) {
+            if (traceKey != null) {
+                AgentTrace.finish(traceKey, AgentTrace.STATUS_CANCELLED, "Остановлено пользователем")
+            }
+            throw e
+        } catch (e: Exception) {
+            if (traceKey != null) {
+                AgentTrace.finish(traceKey, AgentTrace.STATUS_FAILED, e.message ?: "Ошибка")
+            }
+            throw e
+        }
+    }
+
+    /** Системный промпт: характер пользователя, затем обязательные правила, память, сводка. */
+    private fun systemPrompt(settings: JarvisSettings, summary: String): String = buildString {
+        val preferences = settings.systemPrompt.trim()
+        if (preferences.isNotEmpty()) append(preferences)
+        if (isNotEmpty()) append("\n\n")
+        append("Правила работы (обязательны):\n")
+        append(AgentPrompt.RULES)
+        val facts = runCatching { MemoryRepository.promptBlock() }.getOrDefault("")
+        if (facts.isNotBlank()) {
+            append("\n\nЧто ты знаешь о пользователе (используй, если уместно):\n")
+            append(facts)
+        }
+        if (summary.isNotBlank()) {
+            append("\n\nКраткая сводка предыдущего диалога:\n")
+            append(summary)
+        }
+    }
+
+    private suspend fun finalize(
+        client: AiClient,
+        settings: JarvisSettings,
+        messages: JSONArray,
+        budget: Budget,
+        steps: List<Step>,
+        writtenFiles: List<String>,
+        runId: String,
+        traceKey: String?
+    ): Result {
+        val finalMessages = JSONArray()
+        for (i in 0 until messages.length()) finalMessages.put(messages.get(i))
+        finalMessages.put(
+            JSONObject()
+                .put("role", "user")
+                .put(
+                    "content",
+                    "Исчерпан лимит: ${budget.maxSteps} шагов / ${budget.maxSeconds} секунд. " +
+                        "Не вызывай инструменты. Кратко по-русски отчитайся: что уже сделано, " +
+                        "что не успел и что предложить пользователю."
+                )
+        )
+
+        val answer = runCatching {
+            val response = client.chat(settings, finalMessages, null, maxTokens = 300)
+            client.firstMessage(response).optString("content").trim().ifBlank { "Готово." }
+        }.getOrElse { localSummary(steps, budget) }
+
+        if (traceKey != null) AgentTrace.finish(traceKey, AgentTrace.STATUS_BUDGET, answer)
+        return Result(
+            text = answer,
+            files = writtenFiles,
+            steps = steps,
+            status = AgentTrace.STATUS_BUDGET,
+            runId = runId
+        )
+    }
+
+    private fun localSummary(steps: List<Step>, budget: Budget): String {
+        val done = steps
+            .filter { it.kind == Step.Kind.TOOL && it.ok }
+            .map { it.title }
+            .distinct()
+        return buildString {
+            append("Не успел всё за ${budget.maxSteps} шагов. ")
+            if (done.isEmpty()) append("Пока ничего не сделано.")
+            else append("Сделано: ${done.joinToString(", ")}.")
+        }
+    }
+
+    private suspend fun executeTool(
+        name: String,
+        args: JSONObject,
+        remoteTools: Map<String, McpClient.Tool>,
+        mcpClient: McpClient,
+        allowAsk: Boolean,
+        writtenFiles: MutableList<String>
+    ): String {
+        return when (ToolPolicy.mode(name)) {
+            "off" -> "Инструмент отключён пользователем."
+            "ask" -> {
+                if (!allowAsk) return "Требуется подтверждение пользователя в приложении."
+                if (!ToolApproval.ask(name, args.toString())) return "Пользователь запретил выполнение."
+                runTool(name, args, remoteTools, mcpClient, writtenFiles)
+            }
+            else -> runTool(name, args, remoteTools, mcpClient, writtenFiles)
+        }
+    }
+
+    private suspend fun runTool(
+        name: String,
+        args: JSONObject,
+        remoteTools: Map<String, McpClient.Tool>,
+        mcpClient: McpClient,
+        writtenFiles: MutableList<String>
+    ): String {
+        val remote = remoteTools[name]
+        val result = if (remote != null) mcpClient.call(remote, args)
+        else SkillRegistry.execute(name, args)
+
+        if (name == "write_file") {
+            val fileName = args.optString("name")
+            if (fileName.isNotBlank()) {
+                writtenFiles += "sandbox/" + Sandbox.resolve(fileName).name
+            }
+        }
+        return result
+    }
+}
