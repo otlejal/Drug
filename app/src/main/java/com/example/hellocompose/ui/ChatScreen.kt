@@ -82,6 +82,7 @@ import com.example.hellocompose.chat.ChatMessage
 import com.example.hellocompose.chat.ChatRepository
 import com.example.hellocompose.chat.MessageStep
 import com.example.hellocompose.data.JarvisSettings
+import com.example.hellocompose.mcp.McpClient
 import com.example.hellocompose.service.JarvisService
 import com.example.hellocompose.skills.Skill
 import com.example.hellocompose.skills.SkillRegistry
@@ -224,6 +225,7 @@ fun ChatShell(
 
     if (toolsDialog) {
         ToolsDialog(
+            mcpServers = settings.mcpServers,
             onDismiss = { toolsDialog = false },
             onSave = onSaveToolModes
         )
@@ -889,10 +891,37 @@ private fun MessageBubble(message: ChatMessage, onLongPress: () -> Unit) {
 }
 
 @Composable
-private fun ToolsDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
+private fun ToolsDialog(
+    mcpServers: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
     val revision by ToolPolicy.revision.collectAsStateWithLifecycle()
     val grouped = SkillRegistry.categories()
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
+    var mcpLoading by remember { mutableStateOf(mcpServers.isNotBlank()) }
+    var mcpReload by remember { mutableStateOf(0) }
+    var mcpDiscovery by remember { mutableStateOf<McpClient.Discovery?>(null) }
+    var mcpError by remember { mutableStateOf("") }
+
+    LaunchedEffect(mcpServers, mcpReload) {
+        if (mcpServers.isBlank()) {
+            mcpDiscovery = null
+            mcpLoading = false
+            return@LaunchedEffect
+        }
+        mcpLoading = true
+        mcpError = ""
+        val result = withContext(Dispatchers.IO) {
+            runCatching { McpClient().discoverStatus(mcpServers.lines()) }
+        }
+        mcpDiscovery = result.getOrNull()
+        mcpError = result.exceptionOrNull()?.message ?: ""
+        mcpLoading = false
+    }
+
+    val mcpTools = mcpDiscovery?.tools ?: emptyList()
+    val mcpServersStatus = mcpDiscovery?.servers ?: emptyList()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -950,10 +979,112 @@ private fun ToolsDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
                         }
                         if (expanded[category] == true) {
                             items(list, key = { it.name }) { skill ->
-                                ToolPermissionRow(skill, revision) {
-                                    onSave(ToolPolicy.toJson())
+                                ToolPermissionRow(
+                                    name = skill.name,
+                                    description = skill.description,
+                                    revision = revision
+                                ) { onSave(ToolPolicy.toJson()) }
+                            }
+                        }
+                    }
+
+                    if (mcpServers.isNotBlank()) {
+                        item(key = "mcp_category") {
+                            val allAllowed = mcpTools.isNotEmpty() &&
+                                mcpTools.all { ToolPolicy.mode(it.alias) == "allow" }
+                            val open = expanded["MCP"] == true
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { expanded["MCP"] = !open }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    if (open) "▾" else "▸",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(end = 8.dp)
+                                )
+                                Text(
+                                    "MCP",
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = { mcpReload += 1 }) {
+                                    Text(if (mcpLoading) "…" else "↻")
+                                }
+                                Text(
+                                    if (mcpLoading) "…" else "${mcpTools.size}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(end = 8.dp)
+                                )
+                                Switch(
+                                    checked = allAllowed,
+                                    enabled = mcpTools.isNotEmpty() && !mcpLoading,
+                                    onCheckedChange = { on ->
+                                        ToolPolicy.setCategory(
+                                            mcpTools.map { it.alias },
+                                            if (on) "allow" else "off"
+                                        )
+                                        onSave(ToolPolicy.toJson())
+                                    }
+                                )
+                            }
+                        }
+                        if (expanded["MCP"] == true) {
+                            if (mcpLoading) {
+                                item(key = "mcp_loading") {
+                                    Text(
+                                        "Подключаю MCP-серверы…",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.padding(vertical = 6.dp)
+                                    )
                                 }
                             }
+                            if (mcpError.isNotBlank()) {
+                                item(key = "mcp_error") {
+                                    Text(
+                                        "Ошибка MCP: $mcpError",
+                                        color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                            mcpServersStatus.forEach { server ->
+                                item(key = "mcp_server_${server.url}") {
+                                    McpServerRow(server)
+                                }
+                                items(
+                                    mcpTools.filter { it.serverUrl == server.url },
+                                    key = { it.alias }
+                                ) { tool ->
+                                    ToolPermissionRow(
+                                        name = tool.name,
+                                        description = tool.description,
+                                        revision = revision,
+                                        policyKey = tool.alias
+                                    ) { onSave(ToolPolicy.toJson()) }
+                                }
+                            }
+                            if (!mcpLoading && mcpTools.isEmpty() && mcpError.isBlank()) {
+                                item(key = "mcp_empty") {
+                                    Text(
+                                        "Серверы подключены, но инструментов нет.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        item(key = "mcp_hint") {
+                            Text(
+                                "MCP-серверы добавляются в Настройки → Навыки и MCP.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
                         }
                     }
                 }
@@ -966,12 +1097,36 @@ private fun ToolsDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
 }
 
 @Composable
-private fun ToolPermissionRow(skill: Skill, revision: Int, onChanged: () -> Unit) {
-    val current = remember(revision, skill.name) { ToolPolicy.mode(skill.name) }
+private fun McpServerRow(server: McpClient.ServerStatus) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(skill.name, fontWeight = FontWeight.Medium)
         Text(
-            skill.description,
+            server.url.removePrefix("https://").removePrefix("http://").take(48),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            if (server.error != null) "Ошибка: ${server.error.take(140)}"
+            else "Инструментов: ${server.toolCount}",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (server.error != null) MaterialTheme.colorScheme.error
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun ToolPermissionRow(
+    name: String,
+    description: String,
+    revision: Int,
+    policyKey: String = name,
+    onChanged: () -> Unit
+) {
+    val current = remember(revision, policyKey) { ToolPolicy.mode(policyKey) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(name, fontWeight = FontWeight.Medium)
+        Text(
+            description,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2
@@ -980,7 +1135,7 @@ private fun ToolPermissionRow(skill: Skill, revision: Int, onChanged: () -> Unit
             listOf("off" to "Выкл", "ask" to "Спросить", "allow" to "Да")
                 .forEach { (mode, label) ->
                     TextButton(onClick = {
-                        ToolPolicy.set(skill.name, mode)
+                        ToolPolicy.set(policyKey, mode)
                         onChanged()
                     }) {
                         Text(

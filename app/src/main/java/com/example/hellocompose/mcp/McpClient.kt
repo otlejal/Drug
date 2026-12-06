@@ -28,12 +28,28 @@ class McpClient(private val http: OkHttpClient = AiClient.defaultClient()) {
         val schema: JSONObject
     )
 
+    data class ServerStatus(
+        val url: String,
+        val toolCount: Int,
+        val error: String?
+    )
+
+    data class Discovery(
+        val tools: List<Tool>,
+        val servers: List<ServerStatus>
+    )
+
     private val sessions = mutableMapOf<String, String>()
     private val counter = AtomicInteger(1)
 
-    suspend fun discover(serverUrls: List<String>): List<Tool> = withContext(Dispatchers.IO) {
+    suspend fun discover(serverUrls: List<String>): List<Tool> =
+        discoverStatus(serverUrls).tools
+
+    suspend fun discoverStatus(serverUrls: List<String>): Discovery = withContext(Dispatchers.IO) {
         val tools = mutableListOf<Tool>()
-        serverUrls.map { it.trim() }.filter { it.isNotEmpty() }.forEach { url ->
+        val statuses = mutableListOf<ServerStatus>()
+        val urls = serverUrls.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        urls.forEach { url ->
             runCatching {
                 ensureInitialized(url)
                 val response = rpc(url, "tools/list", JSONObject())
@@ -50,9 +66,13 @@ class McpClient(private val http: OkHttpClient = AiClient.defaultClient()) {
                             ?: JSONObject().put("type", "object")
                     )
                 }
-            }.onFailure { Timber.w(it, "MCP discover failed: %s", url) }
+                statuses += ServerStatus(url, list.length(), null)
+            }.onFailure {
+                Timber.w(it, "MCP discover failed: %s", url)
+                statuses += ServerStatus(url, 0, it.message ?: "ошибка подключения")
+            }
         }
-        tools
+        Discovery(tools, statuses)
     }
 
     suspend fun call(tool: Tool, args: JSONObject): String = withContext(Dispatchers.IO) {

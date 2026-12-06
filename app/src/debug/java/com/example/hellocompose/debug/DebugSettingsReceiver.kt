@@ -46,7 +46,11 @@ class DebugSettingsReceiver : BroadcastReceiver() {
                         ),
                         mediaButtonAction = intent.getStringExtra("mediaButtonAction")
                             ?: current.mediaButtonAction,
-                        mcpServers = intent.getStringExtra("mcpServers") ?: current.mcpServers,
+                        mcpServers = if (intent.getBooleanExtra("clearMcp", false)) {
+                            ""
+                        } else {
+                            intent.getStringExtra("mcpServers") ?: current.mcpServers
+                        },
                         autoOpen = intent.getBooleanExtra("autoOpen", current.autoOpen)
                     )
                 )
