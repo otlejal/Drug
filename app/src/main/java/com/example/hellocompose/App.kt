@@ -2,6 +2,7 @@ package com.example.hellocompose
 
 import android.app.Application
 import android.os.StrictMode
+import com.example.hellocompose.chat.ChatDrafts
 import com.example.hellocompose.chat.ChatRepository
 import com.example.hellocompose.data.AgentProfileHistory
 import com.example.hellocompose.device.DeviceControl
@@ -36,6 +37,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         ChatRepository.init(this)
+        ChatDrafts.init(this)
         NotesRepository.init(this)
         MemoryRepository.init(this)
         ReminderRepository.init(this)

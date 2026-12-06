@@ -12,8 +12,8 @@ android {
         applicationId = "com.example.hellocompose"
         minSdk = 24
         targetSdk = 35
-        versionCode = 10
-        versionName = "2.8-drug"
+        versionCode = 11
+        versionName = "2.9-drug"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -88,6 +88,10 @@ dependencies {
     implementation("org.jsoup:jsoup:1.18.3")
     // PDF text extraction for attached documents
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    // Markdown rendering in chat bubbles
+    implementation("io.noties.markwon:core:4.6.2")
+    implementation("io.noties.markwon:ext-tables:4.6.2")
+    implementation("io.noties.markwon:ext-strikethrough:4.6.2")
 
     // Offline speech recognition / wake word
     implementation("com.alphacephei:vosk-android:0.3.47")

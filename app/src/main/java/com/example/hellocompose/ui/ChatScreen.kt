@@ -96,6 +96,7 @@ import com.example.hellocompose.ai.ConversationCompactor
 import com.example.hellocompose.ai.ToolApproval
 import com.example.hellocompose.ai.ToolPolicy
 import com.example.hellocompose.chat.Branch
+import com.example.hellocompose.chat.ChatDrafts
 import com.example.hellocompose.chat.ChatImages
 import com.example.hellocompose.chat.ChatMessage
 import com.example.hellocompose.chat.ChatRepository
@@ -132,7 +133,9 @@ fun ChatShell(
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val branches by ChatRepository.branches.collectAsStateWithLifecycle()
-    var selectedId by remember { mutableStateOf(ChatRepository.activeBranchId.value) }
+    var selectedId by remember {
+        mutableStateOf(ChatRepository.activeBranchId.value ?: ChatDrafts.lastBranch())
+    }
     val externalActiveId by ChatRepository.activeBranchId.collectAsStateWithLifecycle()
     LaunchedEffect(externalActiveId) {
         val id = externalActiveId
@@ -146,6 +149,7 @@ fun ChatShell(
 
     DisposableEffect(selectedId) {
         ChatRepository.activeBranchId.value = selectedId
+        if (selectedId != null) ChatDrafts.setLastBranch(selectedId)
         onDispose { ChatRepository.activeBranchId.value = null }
     }
 
@@ -367,7 +371,8 @@ private fun BranchChat(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var input by remember { mutableStateOf("") }
+    var input by remember(branch.id) { mutableStateOf(ChatDrafts.get(branch.id)) }
+    LaunchedEffect(branch.id) { input = ChatDrafts.get(branch.id) }
     var pendingImage by remember { mutableStateOf<String?>(null) }
     var pendingDocument by remember { mutableStateOf<DocumentAttachment?>(null) }
     var importingDocument by remember { mutableStateOf(false) }
@@ -659,7 +664,10 @@ private fun BranchChat(
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = input,
-                onValueChange = { input = it },
+                onValueChange = {
+                    input = it
+                    ChatDrafts.set(branch.id, it)
+                },
                 modifier = Modifier.weight(1f).testTag("chat_input"),
                 placeholder = { Text("Вопрос…") },
                 maxLines = 4
@@ -733,6 +741,7 @@ private fun BranchChat(
                         documentName = document?.name.orEmpty()
                     )
                     input = ""
+                    ChatDrafts.clear(branch.id)
                     pendingImage = null
                     pendingDocument = null
                     request(requestText, image, history, modelQuestion) { reply ->
@@ -1119,7 +1128,7 @@ private fun LiveAnswerBubble(text: String) {
     ) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Друг", style = MaterialTheme.typography.labelSmall)
-            Text(text, style = MaterialTheme.typography.bodyLarge)
+            MarkdownText(text, modifier = Modifier.fillMaxWidth())
             Text(
                 "▍",
                 color = MaterialTheme.colorScheme.primary,
@@ -1148,7 +1157,9 @@ private fun MessageBubble(message: ChatMessage, onLongPress: () -> Unit) {
                 if (isUser) "Вы" else "Друг",
                 style = MaterialTheme.typography.labelSmall
             )
-            if (message.text.isNotBlank()) Text(message.text)
+            if (message.text.isNotBlank()) {
+                MarkdownText(message.text, modifier = Modifier.fillMaxWidth())
+            }
             message.imagePath?.let {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

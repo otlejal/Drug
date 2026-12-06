@@ -256,6 +256,8 @@ object ChatRepository {
             _branches.value = _branches.value.filterNot { it.id == id }
             persist()
         }
+        ChatDrafts.clear(id)
+        ChatDrafts.clearLastBranch(id)
     }
 
     private fun persist() {
