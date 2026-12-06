@@ -46,6 +46,7 @@ fun JarvisDrawerContent(
     onSearchChange: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenNotes: () -> Unit,
+    onOpenSchedules: () -> Unit,
     onNewBranch: () -> Unit,
     onSelectBranch: (String) -> Unit,
     onDeleteBranch: (String) -> Unit
@@ -72,6 +73,10 @@ fun JarvisDrawerContent(
         onClick = onOpenNotes,
         modifier = Modifier.fillMaxWidth().testTag("open_notes")
     ) { Text("Заметки и задачи") }
+    TextButton(
+        onClick = onOpenSchedules,
+        modifier = Modifier.fillMaxWidth().testTag("open_schedules")
+    ) { Text("Расписание агента") }
     OutlinedTextField(
         value = search,
         onValueChange = onSearchChange,
@@ -144,6 +149,7 @@ fun JarvisNavDrawer(
                     onSearchChange = { search = it },
                     onOpenSettings = { closeThen { onNavigate("settings") } },
                     onOpenNotes = { closeThen { onNavigate("notes") } },
+                    onOpenSchedules = { closeThen { onNavigate("schedules") } },
                     onNewBranch = {
                         val created = ChatRepository.createBranch("Новая ветка")
                         ChatRepository.activeBranchId.value = created.id

@@ -45,7 +45,7 @@ class AgentPromptTest {
         assertTrue(prompt.contains("спрашивай при любой неоднозначности"))
         assertTrue(prompt.contains("Примеры поведения"))
         assertTrue(prompt.contains("Не используй слово «очевидно»."))
-        assertTrue(prompt.contains("Сейчас голосовой режим"))
+        assertTrue(prompt.contains("Сейчас голосовой запрос"))
     }
 
     @Test

@@ -38,6 +38,9 @@ object AgentRunner {
         "share_text", "copy_clipboard", "media_control"
     )
 
+    /** Безопасные инструменты, которым подтверждение только мешает. */
+    private val ALWAYS_ALLOWED = setOf("speak")
+
     data class Budget(
         val maxSteps: Int = 8,
         val maxSeconds: Int = 90,
@@ -66,7 +69,9 @@ object AgentRunner {
         val steps: List<Step>,
         val status: String,
         val runId: String,
-        val html: HtmlArtifact? = null
+        val html: HtmlArtifact? = null,
+        /** Короткая устная версия, заданная инструментом speak. */
+        val speech: String? = null
     )
 
     suspend fun run(
@@ -92,6 +97,7 @@ object AgentRunner {
         val startedAt = System.currentTimeMillis()
         val usage = UsageCounter()
         var html: HtmlArtifact? = null
+        var speech: String? = null
 
         /** Сохраняет запуск в журнал; никогда не роняет сам запуск. */
         fun record(status: String, answer: String, error: String = "") {
@@ -194,7 +200,8 @@ object AgentRunner {
                         client, settings, messages, limits, steps, writtenFiles, runId, traceKey,
                         onUsage = usage::add,
                         onAnswer = { record(AgentTrace.STATUS_BUDGET, it) },
-                        html = html
+                        html = html,
+                        speech = speech
                     )
                 }
                 rounds += 1
@@ -219,7 +226,8 @@ object AgentRunner {
                         steps = steps.toList(),
                         status = AgentTrace.STATUS_DONE,
                         runId = runId,
-                        html = html
+                        html = html,
+                        speech = speech
                     )
                 }
 
@@ -269,6 +277,11 @@ object AgentRunner {
                         !result.startsWith("Требуется подтверждение") &&
                         !result.startsWith("Пользователь запретил")
 
+                    if (name == "speak" && ok) {
+                        val spoken = args.optString("text").trim()
+                        if (spoken.isNotEmpty()) speech = spoken.take(1_000)
+                    }
+
                     Timber.i("Agent tool %s -> %s", name, result)
                     emit(
                         Step.Kind.TOOL,
@@ -292,7 +305,8 @@ object AgentRunner {
                 client, settings, messages, limits, steps, writtenFiles, runId, traceKey,
                 onUsage = usage::add,
                 onAnswer = { record(AgentTrace.STATUS_BUDGET, it) },
-                html = html
+                html = html,
+                speech = speech
             )
         } catch (e: CancellationException) {
             record(AgentTrace.STATUS_CANCELLED, "Остановлено пользователем", "Отменено")
@@ -336,7 +350,8 @@ object AgentRunner {
         traceKey: String?,
         onUsage: (JSONObject) -> Unit,
         onAnswer: (String) -> Unit,
-        html: HtmlArtifact? = null
+        html: HtmlArtifact? = null,
+        speech: String? = null
     ): Result {
         val finalMessages = JSONArray()
         for (i in 0 until messages.length()) finalMessages.put(messages.get(i))
@@ -365,7 +380,8 @@ object AgentRunner {
             steps = steps,
             status = AgentTrace.STATUS_BUDGET,
             runId = runId,
-            html = html
+            html = html,
+            speech = speech
         )
     }
 
@@ -414,6 +430,9 @@ object AgentRunner {
 
     private fun modeFor(name: String, settings: JarvisSettings): String {
         val base = ToolPolicy.mode(name)
+        // Озвучка — не опасное действие: автономность не требует подтверждения,
+        // но явный выбор пользователя (off/ask) уважаем.
+        if (name in ALWAYS_ALLOWED) return base
         if (base != "allow") return base
         return when (settings.agentAutonomy) {
             "ask_all" -> "ask"

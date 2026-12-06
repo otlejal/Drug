@@ -29,7 +29,10 @@ data class JarvisSettings(
     val wakeWord: String = DEFAULT_WAKE_WORD,
     val autoOpen: Boolean = false,
     val openUiOnVoiceCommand: Boolean = false,
-    val speakEnabled: Boolean = true,
+    /** "auto" — голосовой запрос говорит, текст молчит; "always"; "never". */
+    val voiceReplyMode: String = "auto",
+    /** После голосового ответа слушать продолжение без кодового слова. */
+    val followUpEnabled: Boolean = true,
     val voiceName: String = "",
     /** 0 = unload models when the service stops, 5/15 = minutes, -1 = keep until process death. */
     val modelKeepAliveMinutes: Int = 0,
@@ -91,7 +94,10 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val wakeWord = stringPreferencesKey("wake_word")
         val autoOpen = booleanPreferencesKey("auto_open")
         val openUiVoiceCommand = booleanPreferencesKey("open_ui_voice_command")
-        val speakEnabled = booleanPreferencesKey("speak_enabled")
+        /** Старый переключатель; читается только для миграции. */
+        val legacySpeakEnabled = booleanPreferencesKey("speak_enabled")
+        val voiceReplyMode = stringPreferencesKey("voice_reply_mode")
+        val followUpEnabled = booleanPreferencesKey("follow_up_enabled")
         val keepModels = intPreferencesKey("model_keep_alive_minutes")
         val wakeRms = intPreferencesKey("wake_rms_threshold")
         val mediaButton = stringPreferencesKey("media_button_action")
@@ -122,7 +128,9 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             wakeWord = p[Keys.wakeWord] ?: JarvisSettings.DEFAULT_WAKE_WORD,
             autoOpen = p[Keys.autoOpen] ?: false,
             openUiOnVoiceCommand = p[Keys.openUiVoiceCommand] ?: false,
-            speakEnabled = p[Keys.speakEnabled] ?: true,
+            voiceReplyMode = p[Keys.voiceReplyMode]
+                ?: if (p[Keys.legacySpeakEnabled] == false) "never" else "auto",
+            followUpEnabled = p[Keys.followUpEnabled] ?: true,
             voiceName = p[Keys.voiceName] ?: "",
             modelKeepAliveMinutes = p[Keys.keepModels] ?: 0,
             wakeRmsThreshold = p[Keys.wakeRms] ?: 500,
@@ -156,7 +164,9 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.wakeWord] = value.wakeWord
             p[Keys.autoOpen] = value.autoOpen
             p[Keys.openUiVoiceCommand] = value.openUiOnVoiceCommand
-            p[Keys.speakEnabled] = value.speakEnabled
+            p[Keys.voiceReplyMode] = value.voiceReplyMode
+            p[Keys.followUpEnabled] = value.followUpEnabled
+            p[Keys.legacySpeakEnabled] = value.voiceReplyMode != "never"
             p[Keys.voiceName] = value.voiceName
             p[Keys.keepModels] = value.modelKeepAliveMinutes
             p[Keys.wakeRms] = value.wakeRmsThreshold

@@ -35,7 +35,9 @@ data class ChatMessage(
     val htmlTitle: String = "",
     /** Приложенный PDF/TXT. */
     val documentId: String? = null,
-    val documentName: String = ""
+    val documentName: String = "",
+    /** Короткая устная версия ответа (инструмент speak). */
+    val voiceText: String = ""
 )
 
 data class Branch(
@@ -144,8 +146,10 @@ object ChatRepository {
         htmlPath: String? = null,
         htmlTitle: String = "",
         documentId: String? = null,
-        documentName: String = ""
-    ) {
+        documentName: String = "",
+        voiceText: String = ""
+    ): Long {
+        val ts = System.currentTimeMillis()
         synchronized(lock) {
             _branches.value = _branches.value.map { branch ->
                 if (branch.id != branchId) branch
@@ -162,19 +166,21 @@ object ChatRepository {
                             role = role,
                             text = text,
                             imagePath = imagePath,
-                            ts = System.currentTimeMillis(),
+                            ts = ts,
                             steps = steps,
                             traceStatus = traceStatus,
                             htmlPath = htmlPath,
                             htmlTitle = htmlTitle,
                             documentId = documentId,
-                            documentName = documentName
+                            documentName = documentName,
+                            voiceText = voiceText
                         )
                     )
                 }
             }
             persist()
         }
+        return ts
     }
 
     fun deleteMessage(branchId: String, ts: Long) {
@@ -229,7 +235,8 @@ object ChatRepository {
         steps: List<MessageStep> = emptyList(),
         traceStatus: String = "DONE",
         htmlPath: String? = null,
-        htmlTitle: String = ""
+        htmlTitle: String = "",
+        voiceText: String = ""
     ): Branch {
         val active = activeBranchId.value
         val targetId = if (active != null && branch(active) != null) {
@@ -246,7 +253,8 @@ object ChatRepository {
             steps,
             traceStatus,
             htmlPath = htmlPath,
-            htmlTitle = htmlTitle
+            htmlTitle = htmlTitle,
+            voiceText = voiceText
         )
         return branch(targetId) ?: createBranch(question)
     }
@@ -294,6 +302,7 @@ object ChatRepository {
                             .put("htmlTitle", message.htmlTitle)
                             .put("documentId", message.documentId)
                             .put("documentName", message.documentName)
+                            .put("voiceText", message.voiceText)
                     )
                 }
                 array.put(
@@ -355,7 +364,8 @@ object ChatRepository {
                                     htmlPath = m.optString("htmlPath", "").ifBlank { null },
                                     htmlTitle = m.optString("htmlTitle", ""),
                                     documentId = m.optString("documentId", "").ifBlank { null },
-                                    documentName = m.optString("documentName", "")
+                                    documentName = m.optString("documentName", ""),
+                                    voiceText = m.optString("voiceText", "")
                                 )
                             )
                         }

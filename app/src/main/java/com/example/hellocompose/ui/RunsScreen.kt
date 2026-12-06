@@ -64,7 +64,8 @@ fun RunsScreen(
     onBack: () -> Unit,
     onOpenChat: () -> Unit,
     onOpenNotes: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenSchedules: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
     val runs by RunRepository.runs.collectAsStateWithLifecycle()
@@ -83,6 +84,7 @@ fun RunsScreen(
             "chat" -> onOpenChat()
             "notes" -> onOpenNotes()
             "settings" -> onOpenSettings()
+            "schedules" -> onOpenSchedules()
         }
     }
 

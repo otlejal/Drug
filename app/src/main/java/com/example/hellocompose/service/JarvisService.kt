@@ -43,6 +43,7 @@ import com.example.hellocompose.notes.NotesRepository
 import com.example.hellocompose.speech.ModelRepository
 import com.example.hellocompose.speech.Speaker
 import com.example.hellocompose.speech.SpeechModels
+import com.example.hellocompose.speech.SpeechText
 import com.example.hellocompose.tile.JarvisTileService
 import com.example.hellocompose.widget.JarvisWidget
 import androidx.glance.appwidget.updateAll
@@ -84,6 +85,13 @@ class JarvisService : Service() {
 
     @Volatile
     private var foregroundReady = false
+
+    /** Окно, в котором после голосового ответа можно говорить без кодового слова. */
+    @Volatile
+    private var followUpUntil = 0L
+
+    @Volatile
+    private var followUpStartAt = 0L
 
     private var lastKeepAliveMinutes = 0
 
@@ -215,6 +223,7 @@ class JarvisService : Service() {
 
             val buffer = ByteArray(CHUNK_BYTES)
             var capturing = false
+            var followUpCapture = false
             var captureStartedAt = 0L
             var lastVoiceAt = 0L
             var speechMs = 0L
@@ -235,6 +244,7 @@ class JarvisService : Service() {
                     wakeRecognizer.reset()
                     commandRecognizer.reset()
                     capturing = true
+                    followUpCapture = false
                     captureStartedAt = SystemClock.elapsedRealtime()
                     lastVoiceAt = captureStartedAt
                     speechMs = 0
@@ -245,9 +255,26 @@ class JarvisService : Service() {
 
                 if (!capturing) {
                     val nowWake = SystemClock.elapsedRealtime()
-                    if (nowWake < ignoreWakeUntil) {
-                        // Discard audio that may still contain the wake word (echo/tail)
-                    } else {
+                    val inFollowUp = nowWake < followUpUntil
+                    if (inFollowUp) {
+                        if (nowWake >= followUpStartAt &&
+                            rms(buffer, read) > settings.wakeRmsThreshold.toDouble()
+                        ) {
+                            followUpUntil = 0
+                            wakeRecognizer.reset()
+                            commandRecognizer.reset()
+                            capturing = true
+                            followUpCapture = true
+                            captureStartedAt = nowWake
+                            lastVoiceAt = nowWake
+                            speechMs = 0
+                            lastBeepAt = nowWake
+                            beep(nowWake)
+                            setPhase(JarvisPhase.CAPTURING)
+                            JarvisState.update { it.copy(partial = "") }
+                            Timber.i("Follow-up captured without wake word")
+                        }
+                    } else if (nowWake >= ignoreWakeUntil) {
                         if (wakeNeedsReset) {
                             wakeRecognizer.reset()
                             wakeNeedsReset = false
@@ -275,6 +302,7 @@ class JarvisService : Service() {
                             wakeRecognizer.reset()
                             commandRecognizer.reset()
                             capturing = true
+                            followUpCapture = false
                             captureStartedAt = SystemClock.elapsedRealtime()
                             lastVoiceAt = captureStartedAt
                             speechMs = 0
@@ -309,11 +337,16 @@ class JarvisService : Service() {
 
                         if (text.isBlank() || speechMs < 200) {
                             Timber.d("Empty query, back to listening")
+                            if (followUpCapture) {
+                                followUpStartAt = SystemClock.elapsedRealtime() + 600
+                                followUpUntil = followUpStartAt + 5_000
+                            }
                         } else {
                             handleQuery(text, audio, settings)
                             runCatching { wakeRecognizer.reset() }
                             runCatching { commandRecognizer.reset() }
                         }
+                        followUpCapture = false
                         ignoreWakeUntil = SystemClock.elapsedRealtime() + WAKE_COOLDOWN_MS
                         wakeNeedsReset = true
                     }
@@ -369,6 +402,7 @@ class JarvisService : Service() {
         var agentStatus = AgentTrace.STATUS_DONE
         var htmlPath: String? = null
         var htmlTitle = ""
+        var speechText: String? = null
         val answer = localAnswer ?: try {
             val result = AgentRunner.run(
                 client = ai,
@@ -401,6 +435,7 @@ class JarvisService : Service() {
             agentStatus = result.status
             htmlPath = result.html?.path
             htmlTitle = result.html?.title.orEmpty()
+            speechText = result.speech
             result.text
         } catch (e: Exception) {
             Timber.e(e, "AI request failed")
@@ -418,7 +453,8 @@ class JarvisService : Service() {
                 steps = agentSteps,
                 traceStatus = agentStatus,
                 htmlPath = htmlPath,
-                htmlTitle = htmlTitle
+                htmlTitle = htmlTitle,
+                voiceText = speechText.orEmpty()
             )
         }.onFailure { Timber.e(it, "Cannot save conversation branch") }.getOrNull()
 
@@ -434,15 +470,27 @@ class JarvisService : Service() {
             }
         }
 
-        if (settings.speakEnabled) {
+        val live = runCatching { settingsRepository.current() }.getOrDefault(settings)
+        if (live.voiceReplyMode != "never") {
+            val spoken = SpeechText.fromMarkdown(
+                speechText?.trim()?.takeIf { it.isNotEmpty() } ?: answer
+            )
             JarvisState.update {
                 it.copy(phase = JarvisPhase.SPEAKING, lastAnswer = answer, error = null)
             }
             updateNotification(getString(R.string.notif_speaking))
             runCatching { audio.stop() }
-            runCatching { speaker.speak(answer) }
+            runCatching { speaker.speak(spoken) }
             runCatching { audio.startRecording() }
+            if (live.followUpEnabled) {
+                // После TTS даём короткую паузу на хвост эха, затем ждём продолжение.
+                followUpStartAt = SystemClock.elapsedRealtime() + FOLLOW_UP_COOLDOWN_MS
+                followUpUntil = followUpStartAt + FOLLOW_UP_WINDOW_MS
+            } else {
+                followUpUntil = 0
+            }
         } else {
+            followUpUntil = 0
             JarvisState.update { it.copy(lastAnswer = answer, error = null) }
             Timber.i("Speech output disabled, answer shown only")
         }
@@ -452,6 +500,7 @@ class JarvisService : Service() {
 
     private fun stopSpeakingInternal() {
         runCatching { speaker.stop() }
+        followUpUntil = 0
         if (running) setPhase(JarvisPhase.LISTENING_WAKE)
         updateNotification(getString(R.string.notif_listening))
     }
@@ -772,6 +821,10 @@ class JarvisService : Service() {
         private const val WAKE_COOLDOWN_MS = 4000L
         private const val WAKE_MIN_INTERVAL_MS = 4000L
         private const val WAKE_MIN_RMS = 500.0
+        /** Пауза после TTS перед продолжением диалога. */
+        private const val FOLLOW_UP_COOLDOWN_MS = 800L
+        /** Сколько ждать продолжение без кодового слова. */
+        private const val FOLLOW_UP_WINDOW_MS = 10_000L
 
         @Volatile
         private var pendingCommand = false

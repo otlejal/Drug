@@ -35,7 +35,12 @@ class DebugSettingsReceiver : BroadcastReceiver() {
                         wakeWord = intent.getStringExtra("wakeWord") ?: current.wakeWord,
                         modelId = intent.getStringExtra("modelId") ?: current.modelId,
                         voiceName = intent.getStringExtra("voiceName") ?: current.voiceName,
-                        speakEnabled = intent.getBooleanExtra("speakEnabled", current.speakEnabled),
+                        voiceReplyMode = intent.getStringExtra("voiceReplyMode")
+                            ?: if (intent.getBooleanExtra("speakEnabled", current.voiceReplyMode != "never")) {
+                                "auto"
+                            } else {
+                                "never"
+                            },
                         modelKeepAliveMinutes = intent.getIntExtra(
                             "keepMinutes",
                             current.modelKeepAliveMinutes

@@ -40,6 +40,7 @@ object SkillRegistry {
         SetAlarmSkill(),
         SetVolumeSkill(),
         TorchSkill(),
+        SpeakSkill(),
         ShareTextSkill(),
         CopyClipboardSkill(),
         MediaControlSkill(),

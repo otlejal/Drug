@@ -393,6 +393,13 @@ fun JarvisApp(
                     pendingRemindersPage = false
                     showSettings = true
                 },
+                onOpenSchedules = {
+                    showNotes = false
+                    pendingNewTask = false
+                    pendingRemindersPage = false
+                    showSettings = false
+                    showSchedules = true
+                },
                 openRemindersPage = pendingRemindersPage,
                 onRemindersPageOpened = { pendingRemindersPage = false }
             )
@@ -400,7 +407,6 @@ fun JarvisApp(
             showSchedules -> SchedulesScreen(
                 onBack = {
                     showSchedules = false
-                    showSettings = true
                 },
                 onOpenChat = {
                     showSchedules = false
@@ -435,6 +441,11 @@ fun JarvisApp(
                 onOpenSettings = {
                     showRuns = false
                     showSettings = true
+                },
+                onOpenSchedules = {
+                    showRuns = false
+                    showSettings = false
+                    showSchedules = true
                 }
             )
 
@@ -442,6 +453,7 @@ fun JarvisApp(
                 settings = settings,
                 onOpenSettings = { showSettings = true },
                 onOpenNotes = { showNotes = true },
+                onOpenSchedules = { showSchedules = true },
                 onSaveToolModes = { json ->
                     scope.launch {
                         repository.save(settings.copy(toolModes = json))

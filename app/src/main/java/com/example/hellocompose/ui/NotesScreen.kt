@@ -71,6 +71,7 @@ fun NotesScreen(
     openAddDialog: Boolean = false,
     onAddDialogOpened: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenSchedules: () -> Unit = {},
     openRemindersPage: Boolean = false,
     onRemindersPageOpened: () -> Unit = {}
 ) {
@@ -115,6 +116,7 @@ fun NotesScreen(
         when (target) {
             "chat" -> onBack()
             "settings" -> onOpenSettings()
+            "schedules" -> onOpenSchedules()
         }
     }
 

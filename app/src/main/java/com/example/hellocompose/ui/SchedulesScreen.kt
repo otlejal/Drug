@@ -114,6 +114,7 @@ fun SchedulesScreen(
             "chat" -> onOpenChat()
             "notes" -> onOpenNotes()
             "settings" -> onOpenSettings()
+            "schedules" -> Unit
         }
     }
 

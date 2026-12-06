@@ -131,6 +131,7 @@ fun JarvisScreen(
         when (target) {
             "chat" -> onBack()
             "notes" -> onOpenNotes()
+            "schedules" -> onOpenSchedules()
         }
     }
 
@@ -380,12 +381,40 @@ fun JarvisScreen(
             }
 
             Section("Голос", expanded["Голос"] == true, { toggleSection(expanded, "Голос") }) {
+                Text("Когда озвучивать ответ", style = MaterialTheme.typography.titleSmall)
+                listOf(
+                    "auto" to "Авто: голосовой запрос — говорит, текст — молчит",
+                    "always" to "Всегда озвучивать",
+                    "never" to "Никогда (только кнопка 🔊)"
+                ).forEach { (value, label) ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.testTag("voice_mode_$value")
+                    ) {
+                        RadioButton(
+                            selected = settings.voiceReplyMode == value,
+                            onClick = {
+                                onSettingsChange(settings.copy(voiceReplyMode = value))
+                            }
+                        )
+                        Text(label, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("Озвучивать ответы", modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Text("Продолжать диалог")
+                        Text(
+                            "После голосового ответа слушать продолжение 10 секунд " +
+                                "без кодового слова. Удобно в машине.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     Switch(
-                        checked = settings.speakEnabled,
-                        onCheckedChange = { onSettingsChange(settings.copy(speakEnabled = it)) },
-                        modifier = Modifier.testTag("speak_toggle")
+                        checked = settings.followUpEnabled,
+                        onCheckedChange = {
+                            onSettingsChange(settings.copy(followUpEnabled = it))
+                        },
+                        modifier = Modifier.testTag("follow_up_toggle")
                     )
                 }
                 if (status.phase == JarvisPhase.SPEAKING) {

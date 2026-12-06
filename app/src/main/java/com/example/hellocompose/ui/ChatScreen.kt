@@ -109,6 +109,8 @@ import com.example.hellocompose.mcp.McpClient
 import com.example.hellocompose.service.JarvisService
 import com.example.hellocompose.skills.Skill
 import com.example.hellocompose.skills.SkillRegistry
+import com.example.hellocompose.speech.Speaker
+import com.example.hellocompose.speech.SpeechText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -127,6 +129,7 @@ fun ChatShell(
     settings: JarvisSettings,
     onOpenSettings: () -> Unit,
     onOpenNotes: () -> Unit,
+    onOpenSchedules: () -> Unit,
     onSaveToolModes: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -171,6 +174,10 @@ fun ChatShell(
                     onOpenNotes = {
                         scope.launch { drawerState.close() }
                         onOpenNotes()
+                    },
+                    onOpenSchedules = {
+                        scope.launch { drawerState.close() }
+                        onOpenSchedules()
                     },
                     onNewBranch = {
                         val created = ChatRepository.createBranch("Новая ветка")
@@ -388,6 +395,53 @@ private fun BranchChat(
     val traces by AgentTrace.runs.collectAsStateWithLifecycle()
     val trace = traces[branch.id]
 
+    val speaker = remember { Speaker(context) }
+    var speakingTs by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(settings.voiceName) { speaker.preferredVoice = settings.voiceName }
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { speaker.stop() }
+            runCatching { speaker.shutdown() }
+        }
+    }
+
+    fun speakMessage(ts: Long, text: String) {
+        if (text.isBlank()) return
+        if (speakingTs == ts) {
+            speaker.stop()
+            speakingTs = null
+            return
+        }
+        speaker.stop()
+        speakingTs = ts
+        scope.launch {
+            runCatching {
+                speaker.preferredVoice = settings.voiceName
+                speaker.speak(text)
+            }.onFailure { error = "Не удалось озвучить: ${it.message}" }
+            if (speakingTs == ts) speakingTs = null
+        }
+    }
+
+    fun autoSpeak(reply: AgentRunner.Result) {
+        if (reply.status != AgentTrace.STATUS_DONE && reply.status != AgentTrace.STATUS_BUDGET) {
+            return
+        }
+        val explicit = reply.speech?.trim()?.takeIf { it.isNotEmpty() }
+        val shouldSpeak = when (settings.voiceReplyMode) {
+            "always" -> true
+            "never" -> false
+            else -> explicit != null
+        }
+        if (!shouldSpeak) return
+        val message = ChatRepository.branch(branch.id)?.messages?.lastOrNull()
+            ?.takeIf { it.role == "assistant" } ?: return
+        speakMessage(
+            message.ts,
+            SpeechText.fromMarkdown(explicit ?: reply.text)
+        )
+    }
+
     fun request(
         text: String,
         image: String?,
@@ -414,6 +468,7 @@ private fun BranchChat(
                     traceKey = branch.id
                 )
                 onDone(result)
+                autoSpeak(result)
                 if (result.status == AgentTrace.STATUS_DONE ||
                     result.status == AgentTrace.STATUS_BUDGET
                 ) {
@@ -463,7 +518,8 @@ private fun BranchChat(
                 reply.steps.toMessageSteps(),
                 reply.status,
                 htmlPath = reply.html?.path,
-                htmlTitle = reply.html?.title.orEmpty()
+                htmlTitle = reply.html?.title.orEmpty(),
+                voiceText = reply.speech.orEmpty()
             )
         }
     }
@@ -486,7 +542,8 @@ private fun BranchChat(
                 reply.steps.toMessageSteps(),
                 reply.status,
                 htmlPath = reply.html?.path,
-                htmlTitle = reply.html?.title.orEmpty()
+                htmlTitle = reply.html?.title.orEmpty(),
+                voiceText = reply.speech.orEmpty()
             )
         }
     }
@@ -541,7 +598,23 @@ private fun BranchChat(
         ) {
             items(branch.messages) { message ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    MessageBubble(message, onLongPress = { menuTarget = message })
+                    MessageBubble(
+                        message = message,
+                        onLongPress = { menuTarget = message },
+                        speaking = speakingTs == message.ts,
+                        onSpeak = if (message.role == "assistant" && message.text.isNotBlank()) {
+                            {
+                                speakMessage(
+                                    message.ts,
+                                    message.voiceText.ifBlank {
+                                        SpeechText.fromMarkdown(message.text)
+                                    }
+                                )
+                            }
+                        } else {
+                            null
+                        }
+                    )
                     if (message.role == "assistant" && message.steps.isNotEmpty()) {
                         MessageTrace(message)
                     }
@@ -753,7 +826,8 @@ private fun BranchChat(
                             reply.steps.toMessageSteps(),
                             reply.status,
                             htmlPath = reply.html?.path,
-                            htmlTitle = reply.html?.title.orEmpty()
+                            htmlTitle = reply.html?.title.orEmpty(),
+                            voiceText = reply.speech.orEmpty()
                         )
                     }
                 },
@@ -1051,6 +1125,7 @@ private fun stepCommand(step: AgentRunner.Step): String {
     return when (step.title) {
         "add_task", "add_note", "complete_task", "remember_fact", "forget_fact" ->
             text.ifBlank { step.args }
+        "speak" -> text.ifBlank { step.detail }
         "write_file", "read_file" -> name.ifBlank { step.args }
         "open_app" -> name.ifBlank { step.args }
         "fetch_url", "open_url" -> obj.optString("url").ifBlank { step.args }
@@ -1079,6 +1154,7 @@ private fun toolLabel(name: String): String = when {
     name == "share_text" -> "Поделиться"
     name == "copy_clipboard" -> "Буфер"
     name == "media_control" -> "Медиа"
+    name == "speak" -> "Озвучка"
     else -> name
 }
 
@@ -1140,7 +1216,12 @@ private fun LiveAnswerBubble(text: String) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MessageBubble(message: ChatMessage, onLongPress: () -> Unit) {
+private fun MessageBubble(
+    message: ChatMessage,
+    onLongPress: () -> Unit,
+    speaking: Boolean = false,
+    onSpeak: (() -> Unit)? = null
+) {
     val context = LocalContext.current
     val isUser = message.role == "user"
     Card(
@@ -1181,6 +1262,17 @@ private fun MessageBubble(message: ChatMessage, onLongPress: () -> Unit) {
             }
             if (message.htmlPath != null) {
                 HtmlCard(message)
+            }
+            if (!isUser && onSpeak != null && message.text.isNotBlank()) {
+                TextButton(
+                    onClick = onSpeak,
+                    modifier = Modifier.testTag("message_speak_${message.ts}")
+                ) {
+                    Text(
+                        if (speaking) "⏹ Остановить" else "🔊 Озвучить",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
         }
     }
