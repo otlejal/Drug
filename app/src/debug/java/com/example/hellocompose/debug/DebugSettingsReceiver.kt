@@ -25,7 +25,11 @@ class DebugSettingsReceiver : BroadcastReceiver() {
                 val current = repo.current()
                 repo.save(
                     current.copy(
-                        apiKey = intent.getStringExtra("apiKey") ?: current.apiKey,
+                        apiKey = if (intent.getBooleanExtra("clearApiKey", false)) {
+                            ""
+                        } else {
+                            intent.getStringExtra("apiKey") ?: current.apiKey
+                        },
                         baseUrl = intent.getStringExtra("baseUrl") ?: current.baseUrl,
                         model = intent.getStringExtra("model") ?: current.model,
                         wakeWord = intent.getStringExtra("wakeWord") ?: current.wakeWord,

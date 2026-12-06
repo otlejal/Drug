@@ -16,6 +16,7 @@ import timber.log.Timber
 object ModelDownloadState {
 
     val progress = MutableStateFlow<Int?>(null)
+    val activeModel = MutableStateFlow<String?>(null)
     val finished = MutableStateFlow(0)
     val error = MutableStateFlow<String?>(null)
 
@@ -25,6 +26,7 @@ object ModelDownloadState {
         if (progress.value != null) return
         val appContext = context.applicationContext
         error.value = null
+        activeModel.value = model.id
         progress.value = 0
         scope.launch {
             val result = runCatching {
@@ -35,6 +37,7 @@ object ModelDownloadState {
                 error.value = it.message ?: "неизвестная ошибка"
             }
             progress.value = null
+            activeModel.value = null
             if (result.isSuccess) finished.value += 1
         }
     }

@@ -25,6 +25,13 @@ cd C:\Users\otlejal\Documents\AndroidProjects\HelloCompose
 .\scripts\emulator.ps1        # поднять AVD Pixel_API35
 ```
 
+Release-сборка (подписана локальным debug-ключом, ставится поверх debug):
+
+```powershell
+.\gradlew.bat assembleRelease
+# app\build\outputs\apk\release\app-release.apk
+```
+
 Установка на подключённый телефон Xiaomi (HyperOS):
 
 ```powershell

@@ -47,6 +47,7 @@ import com.example.hellocompose.speech.VoiceCatalog
 import com.example.hellocompose.ui.ChatShell
 import com.example.hellocompose.ui.JarvisScreen
 import com.example.hellocompose.ui.NotesScreen
+import com.example.hellocompose.ui.OnboardingScreen
 import com.example.hellocompose.ui.theme.JarvisTheme
 import com.example.hellocompose.ui.theme.accentColor
 import kotlinx.coroutines.Dispatchers
@@ -301,8 +302,32 @@ fun JarvisApp(
         }
     }
 
+    val showOnboarding = !savedSettings.onboardingDone && savedSettings.apiKey.isBlank()
+
     JarvisTheme(darkTheme = darkTheme, accent = accent) {
-        when {
+        if (showOnboarding) {
+            OnboardingScreen(
+                settings = savedSettings,
+                installedModelIds = installedIds,
+                downloadProgress = downloadProgress,
+                onSave = { updated ->
+                    scope.launch {
+                        repository.save(updated)
+                        editedSettings = null
+                    }
+                },
+                onSkip = {
+                    scope.launch {
+                        repository.save(savedSettings.copy(onboardingDone = true))
+                    }
+                },
+                onDownloadModel = { id ->
+                    ModelDownloadState.start(context, SpeechModels.byId(id))
+                },
+                onPreviewVoice = ::previewVoice
+            )
+        } else {
+            when {
             showNotes -> NotesScreen(
                 onBack = {
                     showNotes = false
@@ -405,6 +430,7 @@ fun JarvisApp(
                     testResult = "Список микрофонов обновлён"
                 }
             )
+            }
         }
     }
 }

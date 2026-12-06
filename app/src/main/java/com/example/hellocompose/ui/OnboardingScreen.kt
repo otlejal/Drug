@@ -1,0 +1,351 @@
+package com.example.hellocompose.ui
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.hellocompose.data.JarvisSettings
+import com.example.hellocompose.model.ModelDownloadState
+import com.example.hellocompose.reminders.ReminderPermissions
+import com.example.hellocompose.speech.SpeechModels
+
+@Composable
+fun OnboardingScreen(
+    settings: JarvisSettings,
+    installedModelIds: Set<String>,
+    downloadProgress: Int?,
+    onSave: (JarvisSettings) -> Unit,
+    onSkip: () -> Unit,
+    onDownloadModel: (String) -> Unit,
+    onPreviewVoice: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var apiKey by remember { mutableStateOf(settings.apiKey) }
+    var baseUrl by remember { mutableStateOf(settings.baseUrl) }
+    var modelId by remember {
+        mutableStateOf(settings.modelId.ifBlank { SpeechModels.DEFAULT_ID })
+    }
+    var error by remember { mutableStateOf("") }
+    var permissionTick by remember { mutableIntStateOf(0) }
+    val activeDownload by ModelDownloadState.activeModel.collectAsStateWithLifecycle()
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) permissionTick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val micGranted = remember(permissionTick) {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+    val notificationsGranted = remember(permissionTick) {
+        ReminderPermissions.notificationsGranted(context)
+    }
+    val exactAlarms = remember(permissionTick) {
+        ReminderPermissions.exactAlarmsGranted(context)
+    }
+    val batteryUnrestricted = remember(permissionTick) {
+        val pm = context.getSystemService(PowerManager::class.java)
+        pm?.isIgnoringBatteryOptimizations(context.packageName) == true
+    }
+    val compactReady = SpeechModels.WAKE_WORD_MODEL_ID in installedModelIds
+    val selectedReady = modelId in installedModelIds
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissionTick++ }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text(
+            "Привет, я Друг",
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            "Настроим за минуту: подключим ИИ, скачаем компактную модель и выдадим разрешения. " +
+                "Потом всё это можно изменить в настройках.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        OnboardingCard("1. Подключение к ИИ") {
+            OutlinedTextField(
+                value = apiKey,
+                onValueChange = { apiKey = it; error = "" },
+                label = { Text("API key") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = baseUrl,
+                onValueChange = { baseUrl = it },
+                label = { Text("Base URL") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                "Ключ DeepSeek или любого OpenAI-совместимого API. Хранится только на телефоне.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        OnboardingCard("2. Голос и слух") {
+            SpeechModels.ALL.forEach { model ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(
+                        selected = modelId == model.id,
+                        onClick = { modelId = model.id }
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(model.title, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            model.details,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (model.id == SpeechModels.WAKE_WORD_MODEL_ID && !compactReady) {
+                            Text(
+                                "Обязательна для кодового слова",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                    Text(
+                        if (model.id in installedModelIds) "✓" else "—",
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Button(
+                    onClick = { onDownloadModel(model.id) },
+                    enabled = downloadProgress == null && model.id !in installedModelIds,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        when {
+                            model.id in installedModelIds -> "Уже скачана"
+                            activeDownload == model.id && downloadProgress != null ->
+                                "Скачиваю $downloadProgress%"
+                            activeDownload != null ->
+                                "Сначала закончится другая загрузка"
+                            model.approxMb >= 1000 -> "Скачать · ~1 ГБ"
+                            else -> "Скачать · ${model.approxMb} МБ"
+                        }
+                    )
+                }
+            }
+            if (!compactReady) {
+                Text(
+                    "Компактная модель нужна для кодового слова, даже если для запросов " +
+                        "выбрана полная. Без неё голосовое управление не запустится.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            } else if (!selectedReady) {
+                Text(
+                    "Выбранная модель ещё не скачана — запросы пойдут через компактную.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                "Лучше по Wi-Fi. Полная модель ~1 ГБ, заметно точнее на сложной речи.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedButton(
+                onClick = { onPreviewVoice(settings.voiceName) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("🔊 Проверить голос: «Привет, я друг!»") }
+        }
+
+        OnboardingCard("3. Разрешения") {
+            PermissionRow(
+                title = "Микрофон",
+                granted = micGranted,
+                action = "Разрешить",
+                onAction = {
+                    val permissions = mutableListOf(Manifest.permission.RECORD_AUDIO)
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        permissions += Manifest.permission.POST_NOTIFICATIONS
+                    }
+                    permissionLauncher.launch(permissions.toTypedArray())
+                }
+            )
+            PermissionRow(
+                title = "Уведомления",
+                granted = notificationsGranted,
+                action = "Разрешить",
+                onAction = {
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        permissionLauncher.launch(
+                            arrayOf(Manifest.permission.POST_NOTIFICATIONS)
+                        )
+                    } else {
+                        ReminderPermissions.openAppSettings(context)
+                    }
+                }
+            )
+            PermissionRow(
+                title = "Точные напоминания",
+                granted = exactAlarms,
+                action = "Настроить",
+                onAction = { ReminderPermissions.requestExactAlarms(context) }
+            )
+            PermissionRow(
+                title = "Работа в фоне",
+                granted = batteryUnrestricted,
+                action = "Разрешить",
+                onAction = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                Uri.parse("package:${context.packageName}")
+                            )
+                        )
+                    }
+                }
+            )
+            Text(
+                "На Xiaomi/HyperOS дополнительно включи «Автозапуск» и «Без ограничений» " +
+                    "в настройках приложения — иначе система может останавливать сервис.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (error.isNotBlank()) {
+            Text(error, color = MaterialTheme.colorScheme.error)
+        }
+
+        Button(
+            onClick = {
+                if (apiKey.isBlank()) {
+                    error = "Введи API key, иначе ИИ не сможет отвечать"
+                    return@Button
+                }
+                onSave(
+                    settings.copy(
+                        apiKey = apiKey.trim(),
+                        baseUrl = baseUrl.trim().ifBlank { JarvisSettings.DEFAULT_BASE_URL },
+                        modelId = if (modelId in installedModelIds) modelId
+                        else SpeechModels.DEFAULT_ID,
+                        onboardingDone = true
+                    )
+                )
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Начать") }
+
+        TextButton(
+            onClick = onSkip,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Настроить позже") }
+
+        Text(
+            "Если модель не скачана, текстовый чат будет работать, а голосовое управление — нет.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun OnboardingCard(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun PermissionRow(
+    title: String,
+    granted: Boolean,
+    action: String,
+    onAction: () -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (granted) "✓" else "—",
+            color = if (granted) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(title, modifier = Modifier.weight(1f).padding(start = 10.dp))
+        if (!granted) TextButton(onClick = onAction) { Text(action) }
+        else Text("Есть", style = MaterialTheme.typography.bodySmall)
+    }
+}

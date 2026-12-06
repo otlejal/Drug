@@ -35,6 +35,8 @@ data class JarvisSettings(
     val toolModes: String = "",
     val modelId: String = SpeechModels.DEFAULT_ID,
     val inputDeviceKey: String = "",
+    /** Первый запуск: экран настройки уже пройден или пропущен. */
+    val onboardingDone: Boolean = false,
     /** "dark" | "light". */
     val themeMode: String = "dark",
     /** Акцентный цвет тёмной темы, #RRGGBB. */
@@ -76,6 +78,7 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val voiceName = stringPreferencesKey("voice_name")
         val modelId = stringPreferencesKey("model_id")
         val inputDeviceKey = stringPreferencesKey("input_device_key")
+        val onboardingDone = booleanPreferencesKey("onboarding_done")
         val themeMode = stringPreferencesKey("theme_mode")
         val accentDark = stringPreferencesKey("accent_dark")
         val accentLight = stringPreferencesKey("accent_light")
@@ -99,6 +102,7 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             toolModes = p[Keys.toolModes] ?: "",
             modelId = p[Keys.modelId] ?: SpeechModels.DEFAULT_ID,
             inputDeviceKey = p[Keys.inputDeviceKey] ?: "",
+            onboardingDone = p[Keys.onboardingDone] ?: false,
             themeMode = p[Keys.themeMode] ?: "dark",
             accentDark = p[Keys.accentDark] ?: "#FFA000",
             accentLight = p[Keys.accentLight] ?: "#FFA000"
@@ -125,6 +129,7 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.toolModes] = value.toolModes
             p[Keys.modelId] = value.modelId
             p[Keys.inputDeviceKey] = value.inputDeviceKey
+            p[Keys.onboardingDone] = value.onboardingDone
             p[Keys.themeMode] = value.themeMode
             p[Keys.accentDark] = value.accentDark
             p[Keys.accentLight] = value.accentLight
