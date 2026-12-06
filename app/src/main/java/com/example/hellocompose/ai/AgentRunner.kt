@@ -46,7 +46,9 @@ object AgentRunner {
         /** Аргументы инструмента (команда), чтобы показать их одной строкой. */
         val args: String = "",
         val durationMs: Long = 0L,
-        val ok: Boolean = true
+        val ok: Boolean = true,
+        /** Страницы, которые агент прочитал или нашёл. */
+        val links: List<String> = emptyList()
     ) {
         enum class Kind { GOAL, PLAN, TOOL, ANSWER, SYSTEM }
     }
@@ -85,7 +87,8 @@ object AgentRunner {
             detail: String = "",
             args: String = "",
             durationMs: Long = 0L,
-            ok: Boolean = true
+            ok: Boolean = true,
+            links: List<String> = emptyList()
         ) {
             val step = Step(
                 index = steps.size + 1,
@@ -94,7 +97,8 @@ object AgentRunner {
                 detail = detail.take(2_000),
                 args = args.take(500),
                 durationMs = durationMs,
-                ok = ok
+                ok = ok,
+                links = links.distinct().take(6)
             )
             synchronized(steps) { steps += step }
             if (traceKey != null) AgentTrace.addStep(traceKey, step)
@@ -214,7 +218,8 @@ object AgentRunner {
                         result.take(500),
                         args.toString(),
                         toolMs,
-                        ok
+                        ok,
+                        links = linksFor(name, args, result)
                     )
                     messages.put(
                         JSONObject()
@@ -331,6 +336,17 @@ object AgentRunner {
             }
             else -> runTool(name, args, remoteTools, mcpClient, writtenFiles)
         }
+    }
+
+    private fun linksFor(name: String, args: JSONObject, result: String): List<String> {
+        val urls = mutableListOf<String>()
+        if (name == "fetch_url" || name == "open_url") {
+            args.optString("url").takeIf { it.startsWith("http") }?.let { urls += it }
+        }
+        Regex("""https?://[^\s"'<>)]+""").findAll(result).forEach {
+            urls += it.value.trimEnd('.', ',', ';', ')')
+        }
+        return urls.distinct().take(6)
     }
 
     private fun modeFor(name: String, settings: JarvisSettings): String {

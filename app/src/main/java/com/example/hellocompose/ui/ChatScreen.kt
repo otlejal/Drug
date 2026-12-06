@@ -1,6 +1,7 @@
 package com.example.hellocompose.ui
 
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -64,6 +65,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -728,6 +730,24 @@ private fun AgentStepRow(step: AgentRunner.Step) {
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            if (step.links.isNotEmpty()) {
+                val uriHandler = LocalUriHandler.current
+                Column(Modifier.padding(top = 2.dp)) {
+                    step.links.forEach { link ->
+                        val host = runCatching { Uri.parse(link).host }.getOrNull() ?: link
+                        Text(
+                            "🔗 $host",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable {
+                                runCatching { uriHandler.openUri(link) }
+                            }
+                        )
+                    }
+                }
+            }
         }
         if (step.durationMs > 0) {
             Text(
@@ -802,7 +822,8 @@ private fun List<AgentRunner.Step>.toMessageSteps(): List<MessageStep> =
             detail = it.detail,
             args = it.args,
             durationMs = it.durationMs,
-            ok = it.ok
+            ok = it.ok,
+            links = it.links
         )
     }
 
@@ -814,7 +835,8 @@ private fun MessageStep.toAgentStep(): AgentRunner.Step = AgentRunner.Step(
     detail = detail,
     args = args,
     durationMs = durationMs,
-    ok = ok
+    ok = ok,
+    links = links
 )
 
 private fun pluralSteps(n: Int): String = when {
@@ -836,6 +858,9 @@ private fun stepCommand(step: AgentRunner.Step): String {
         "add_task", "add_note", "complete_task", "remember_fact", "forget_fact" ->
             text.ifBlank { step.args }
         "write_file", "read_file" -> name.ifBlank { step.args }
+        "open_app" -> name.ifBlank { step.args }
+        "fetch_url", "open_url" -> obj.optString("url").ifBlank { step.args }
+        "web_search" -> obj.optString("query").ifBlank { step.args }
         "list_tasks", "list_notes", "list_files", "list_facts", "device_info" -> ""
         else -> step.args
     }
@@ -851,6 +876,15 @@ private fun toolLabel(name: String): String = when {
     name == "list_files" -> "Файлы"
     name == "device_info" -> "Устройство"
     name == "remember_fact" || name == "list_facts" || name == "forget_fact" -> "Память"
+    name == "fetch_url" -> "Страница"
+    name == "web_search" -> "Поиск"
+    name == "open_app" -> "Приложение"
+    name == "open_url" -> "Ссылка"
+    name == "set_alarm" -> "Будильник"
+    name == "set_volume" -> "Громкость"
+    name == "share_text" -> "Поделиться"
+    name == "copy_clipboard" -> "Буфер"
+    name == "media_control" -> "Медиа"
     else -> name
 }
 

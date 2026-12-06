@@ -24,6 +24,7 @@ object SkillRegistry {
         CancelReminderSkill(),
         SnoozeReminderSkill(),
         FetchUrlSkill(),
+        WebSearchSkill(),
         OpenAppSkill(),
         OpenUrlSkill(),
         SetAlarmSkill(),

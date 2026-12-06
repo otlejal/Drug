@@ -17,7 +17,8 @@ data class MessageStep(
     val detail: String,
     val args: String,
     val durationMs: Long,
-    val ok: Boolean
+    val ok: Boolean,
+    val links: List<String> = emptyList()
 )
 
 data class ChatMessage(
@@ -235,6 +236,10 @@ object ChatRepository {
                                 .put("args", step.args)
                                 .put("durationMs", step.durationMs)
                                 .put("ok", step.ok)
+                                .put(
+                                    "links",
+                                    JSONArray().apply { step.links.forEach { put(it) } }
+                                )
                         )
                     }
                     messages.put(
@@ -283,7 +288,14 @@ object ChatRepository {
                                             detail = step.optString("detail", ""),
                                             args = step.optString("args", ""),
                                             durationMs = step.optLong("durationMs", 0L),
-                                            ok = step.optBoolean("ok", true)
+                                            ok = step.optBoolean("ok", true),
+                                            links = buildList {
+                                                val links = step.optJSONArray("links") ?: JSONArray()
+                                                for (l in 0 until links.length()) {
+                                                    links.optString(l).takeIf { it.isNotBlank() }
+                                                        ?.let { add(it) }
+                                                }
+                                            }
                                         )
                                     )
                                 }
