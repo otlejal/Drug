@@ -48,6 +48,7 @@ import com.example.hellocompose.ui.ChatShell
 import com.example.hellocompose.ui.JarvisScreen
 import com.example.hellocompose.ui.NotesScreen
 import com.example.hellocompose.ui.OnboardingScreen
+import com.example.hellocompose.ui.RunsScreen
 import com.example.hellocompose.ui.theme.JarvisTheme
 import com.example.hellocompose.ui.theme.accentColor
 import kotlinx.coroutines.Dispatchers
@@ -259,6 +260,7 @@ fun JarvisApp(
     val remindersRequest by remindersRequests.collectAsStateWithLifecycle()
     var showSettings by remember { mutableStateOf(false) }
     var showNotes by remember { mutableStateOf(false) }
+    var showRuns by remember { mutableStateOf(false) }
     var pendingNewTask by remember { mutableStateOf(false) }
     var pendingRemindersPage by remember { mutableStateOf(false) }
 
@@ -345,6 +347,27 @@ fun JarvisApp(
                 onRemindersPageOpened = { pendingRemindersPage = false }
             )
 
+            showRuns -> RunsScreen(
+                settings = settings,
+                onBack = {
+                    showRuns = false
+                    showSettings = true
+                },
+                onOpenChat = {
+                    showRuns = false
+                    showSettings = false
+                },
+                onOpenNotes = {
+                    showRuns = false
+                    showSettings = false
+                    showNotes = true
+                },
+                onOpenSettings = {
+                    showRuns = false
+                    showSettings = true
+                }
+            )
+
             !showSettings -> ChatShell(
                 settings = settings,
                 onOpenSettings = { showSettings = true },
@@ -404,6 +427,7 @@ fun JarvisApp(
                     showSettings = false
                     showNotes = true
                 },
+                onOpenRuns = { showRuns = true },
                 onStopSpeaking = { JarvisService.stopSpeaking(context) },
                 voices = voices,
                 onPreviewVoice = ::previewVoice,

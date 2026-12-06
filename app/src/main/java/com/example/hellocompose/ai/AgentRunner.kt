@@ -3,6 +3,9 @@ package com.example.hellocompose.ai
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.mcp.McpClient
 import com.example.hellocompose.memory.MemoryRepository
+import com.example.hellocompose.runs.RunRecord
+import com.example.hellocompose.runs.RunRepository
+import com.example.hellocompose.runs.RunStep
 import com.example.hellocompose.skills.Sandbox
 import com.example.hellocompose.skills.SkillRegistry
 import kotlinx.coroutines.CancellationException
@@ -71,6 +74,7 @@ object AgentRunner {
         allowAsk: Boolean = false,
         budget: Budget? = null,
         traceKey: String? = null,
+        source: String = "chat",
         onStep: ((Step) -> Unit)? = null
     ): Result = withContext(Dispatchers.IO) {
         val limits = budget ?: Budget(
@@ -80,6 +84,43 @@ object AgentRunner {
         )
         val runId = UUID.randomUUID().toString()
         val steps = mutableListOf<Step>()
+        val startedAt = System.currentTimeMillis()
+        val usage = UsageCounter()
+
+        /** Сохраняет запуск в журнал; никогда не роняет сам запуск. */
+        fun record(status: String, answer: String, error: String = "") {
+            val snapshot = synchronized(steps) { steps.toList() }
+            runCatching {
+                RunRepository.record(
+                    RunRecord(
+                        id = runId,
+                        goal = question,
+                        answer = answer,
+                        status = status,
+                        startedAt = startedAt,
+                        finishedAt = System.currentTimeMillis(),
+                        promptTokens = usage.promptTokens,
+                        completionTokens = usage.completionTokens,
+                        totalTokens = usage.totalTokens,
+                        usageReported = usage.reported,
+                        model = settings.model,
+                        source = source,
+                        error = error,
+                        steps = snapshot.map {
+                            RunStep(
+                                kind = it.kind.name,
+                                title = it.title,
+                                detail = it.detail,
+                                args = it.args,
+                                durationMs = it.durationMs,
+                                ok = it.ok,
+                                links = it.links
+                            )
+                        }
+                    )
+                )
+            }.onFailure { Timber.w(it, "Cannot record agent run") }
+        }
 
         fun emit(
             kind: Step.Kind,
@@ -138,19 +179,21 @@ object AgentRunner {
             }
 
             val writtenFiles = mutableListOf<String>()
-            val startedAt = System.currentTimeMillis()
             var toolCalls = 0
             var rounds = 0
 
             while (rounds < limits.maxSteps) {
                 if (System.currentTimeMillis() - startedAt > limits.maxSeconds * 1_000L) {
                     return@withContext finalize(
-                        client, settings, messages, limits, steps, writtenFiles, runId, traceKey
+                        client, settings, messages, limits, steps, writtenFiles, runId, traceKey,
+                        onUsage = usage::add,
+                        onAnswer = { record(AgentTrace.STATUS_BUDGET, it) }
                     )
                 }
                 rounds += 1
 
                 val response = client.chat(settings, messages, toolsArray)
+                usage.add(response)
                 val message = client.firstMessage(response)
                 val rawContent = message.optString("content")
                 val content = if (rawContent == "null") "" else rawContent.trim()
@@ -159,6 +202,7 @@ object AgentRunner {
                 if (toolCallsArray == null || toolCallsArray.length() == 0) {
                     val answer = content.ifBlank { "Готово." }
                     emit(Step.Kind.ANSWER, "Ответ", answer.take(400))
+                    record(AgentTrace.STATUS_DONE, answer)
                     if (traceKey != null) AgentTrace.finish(traceKey, AgentTrace.STATUS_DONE, answer)
                     return@withContext Result(
                         text = answer,
@@ -230,15 +274,22 @@ object AgentRunner {
                 }
             }
 
-            finalize(client, settings, messages, limits, steps, writtenFiles, runId, traceKey)
+            finalize(
+                client, settings, messages, limits, steps, writtenFiles, runId, traceKey,
+                onUsage = usage::add,
+                onAnswer = { record(AgentTrace.STATUS_BUDGET, it) }
+            )
         } catch (e: CancellationException) {
+            record(AgentTrace.STATUS_CANCELLED, "Остановлено пользователем", "Отменено")
             if (traceKey != null) {
                 AgentTrace.finish(traceKey, AgentTrace.STATUS_CANCELLED, "Остановлено пользователем")
             }
             throw e
         } catch (e: Exception) {
+            val message = e.message ?: "Ошибка"
+            record(AgentTrace.STATUS_FAILED, "Ошибка: $message", message)
             if (traceKey != null) {
-                AgentTrace.finish(traceKey, AgentTrace.STATUS_FAILED, e.message ?: "Ошибка")
+                AgentTrace.finish(traceKey, AgentTrace.STATUS_FAILED, message)
             }
             throw e
         }
@@ -276,7 +327,9 @@ object AgentRunner {
         steps: List<Step>,
         writtenFiles: List<String>,
         runId: String,
-        traceKey: String?
+        traceKey: String?,
+        onUsage: (JSONObject) -> Unit,
+        onAnswer: (String) -> Unit
     ): Result {
         val finalMessages = JSONArray()
         for (i in 0 until messages.length()) finalMessages.put(messages.get(i))
@@ -293,9 +346,11 @@ object AgentRunner {
 
         val answer = runCatching {
             val response = client.chat(settings, finalMessages, null, maxTokens = 300)
+            onUsage(response)
             client.firstMessage(response).optString("content").trim().ifBlank { "Готово." }
         }.getOrElse { localSummary(steps, budget) }
 
+        onAnswer(answer)
         if (traceKey != null) AgentTrace.finish(traceKey, AgentTrace.STATUS_BUDGET, answer)
         return Result(
             text = answer,
@@ -377,5 +432,28 @@ object AgentRunner {
             }
         }
         return result
+    }
+
+    /** Суммарный usage по всем запросам одного запуска. */
+    private class UsageCounter {
+        var promptTokens: Int = 0
+            private set
+        var completionTokens: Int = 0
+            private set
+        var totalTokens: Int = 0
+            private set
+        var reported: Boolean = false
+            private set
+
+        fun add(response: JSONObject) {
+            val usage = response.optJSONObject("usage") ?: return
+            val prompt = usage.optInt("prompt_tokens", 0)
+            val completion = usage.optInt("completion_tokens", 0)
+            if (prompt <= 0 && completion <= 0) return
+            promptTokens += prompt
+            completionTokens += completion
+            totalTokens += usage.optInt("total_tokens", prompt + completion)
+            reported = true
+        }
     }
 }

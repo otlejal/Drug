@@ -23,6 +23,9 @@ data class JarvisSettings(
     val agentMaxSteps: Int = 8,
     val agentMaxSeconds: Int = 90,
     val agentMaxToolCalls: Int = 12,
+    /** Тариф для оценки стоимости в журнале запусков, $ за 1 млн токенов. */
+    val inputPricePerMillion: String = "0.30",
+    val outputPricePerMillion: String = "1.20",
     val wakeWord: String = DEFAULT_WAKE_WORD,
     val autoOpen: Boolean = false,
     val openUiOnVoiceCommand: Boolean = false,
@@ -75,6 +78,8 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val agentMaxSteps = intPreferencesKey("agent_max_steps")
         val agentMaxSeconds = intPreferencesKey("agent_max_seconds")
         val agentMaxToolCalls = intPreferencesKey("agent_max_tool_calls")
+        val inputPricePerMillion = stringPreferencesKey("input_price_per_million")
+        val outputPricePerMillion = stringPreferencesKey("output_price_per_million")
         val wakeWord = stringPreferencesKey("wake_word")
         val autoOpen = booleanPreferencesKey("auto_open")
         val openUiVoiceCommand = booleanPreferencesKey("open_ui_voice_command")
@@ -103,6 +108,8 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             agentMaxSteps = p[Keys.agentMaxSteps] ?: 8,
             agentMaxSeconds = p[Keys.agentMaxSeconds] ?: 90,
             agentMaxToolCalls = p[Keys.agentMaxToolCalls] ?: 12,
+            inputPricePerMillion = p[Keys.inputPricePerMillion] ?: "0.30",
+            outputPricePerMillion = p[Keys.outputPricePerMillion] ?: "1.20",
             wakeWord = p[Keys.wakeWord] ?: JarvisSettings.DEFAULT_WAKE_WORD,
             autoOpen = p[Keys.autoOpen] ?: false,
             openUiOnVoiceCommand = p[Keys.openUiVoiceCommand] ?: false,
@@ -134,6 +141,8 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.agentMaxSteps] = value.agentMaxSteps
             p[Keys.agentMaxSeconds] = value.agentMaxSeconds
             p[Keys.agentMaxToolCalls] = value.agentMaxToolCalls
+            p[Keys.inputPricePerMillion] = value.inputPricePerMillion
+            p[Keys.outputPricePerMillion] = value.outputPricePerMillion
             p[Keys.wakeWord] = value.wakeWord
             p[Keys.autoOpen] = value.autoOpen
             p[Keys.openUiVoiceCommand] = value.openUiOnVoiceCommand

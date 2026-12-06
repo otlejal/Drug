@@ -8,6 +8,7 @@ import com.example.hellocompose.memory.MemoryRepository
 import com.example.hellocompose.notes.NotesRepository
 import com.example.hellocompose.reminders.ReminderNotifier
 import com.example.hellocompose.reminders.ReminderRepository
+import com.example.hellocompose.runs.RunRepository
 import com.example.hellocompose.skills.Sandbox
 import com.example.hellocompose.ai.ToolPolicy
 import com.example.hellocompose.service.UiPrefs
@@ -32,6 +33,7 @@ class App : Application() {
         NotesRepository.init(this)
         MemoryRepository.init(this)
         ReminderRepository.init(this)
+        RunRepository.init(this)
         ReminderNotifier.ensureChannels(this)
         DeviceControl.init(this)
         Sandbox.init(this)

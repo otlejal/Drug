@@ -375,7 +375,8 @@ class JarvisService : Service() {
                 history = history.messages,
                 summary = history.summary,
                 allowAsk = false,
-                traceKey = activeBranchId ?: "voice"
+                traceKey = activeBranchId ?: "voice",
+                source = "voice"
             )
             writtenFiles = result.files
             agentSteps = result.steps

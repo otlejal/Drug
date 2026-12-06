@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -89,6 +91,7 @@ fun JarvisScreen(
     onSave: () -> Unit,
     onRefreshDevices: () -> Unit,
     onOpenNotes: () -> Unit = {},
+    onOpenRuns: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val selectedModelReady = installedModelIds.contains(settings.modelId)
@@ -479,6 +482,18 @@ fun JarvisScreen(
             }
 
             Section("Агент", expanded["Агент"] == true, { toggleSection(expanded, "Агент") }) {
+                val runs by com.example.hellocompose.runs.RunRepository.runs.collectAsStateWithLifecycle()
+                OutlinedButton(
+                    onClick = onOpenRuns,
+                    modifier = Modifier.fillMaxWidth().testTag("open_runs")
+                ) {
+                    Text(if (runs.isEmpty()) "Журнал запусков" else "Журнал запусков (${runs.size})")
+                }
+                Text(
+                    "Шаги, ошибки, токены и оценка стоимости каждого запуска.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
                 Text("Автономность", style = MaterialTheme.typography.titleSmall)
                 listOf(
                     "ask_all" to "Спрашивать всё",
@@ -533,6 +548,39 @@ fun JarvisScreen(
                     valueRange = 1f..50f,
                     steps = 48,
                     modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("Тариф для оценки стоимости", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = settings.inputPricePerMillion,
+                        onValueChange = {
+                            onSettingsChange(
+                                settings.copy(inputPricePerMillion = priceInput(it))
+                            )
+                        },
+                        label = { Text("Вход, $/1M") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = settings.outputPricePerMillion,
+                        onValueChange = {
+                            onSettingsChange(
+                                settings.copy(outputPricePerMillion = priceInput(it))
+                            )
+                        },
+                        label = { Text("Выход, $/1M") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Text(
+                    "Стоимость в журнале — оценка по этим ценам. " +
+                        "По умолчанию DeepSeek Flash, пиковые часы.",
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
 
@@ -668,6 +716,10 @@ private fun AccentRow(selected: String, onPick: (String) -> Unit) {
         }
     }
 }
+
+/** Оставляет в поле тарифа только цифры и десятичный разделитель. */
+private fun priceInput(raw: String): String =
+    raw.filter { it.isDigit() || it == '.' || it == ',' }.take(8)
 
 private fun phaseText(status: JarvisStatus): String = when {
     status.error != null -> "Остановлен: ${status.error}"
