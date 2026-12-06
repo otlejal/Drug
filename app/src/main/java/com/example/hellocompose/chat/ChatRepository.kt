@@ -32,7 +32,10 @@ data class ChatMessage(
     val traceStatus: String = "DONE",
     /** HTML-карточка, созданная агентом. */
     val htmlPath: String? = null,
-    val htmlTitle: String = ""
+    val htmlTitle: String = "",
+    /** Приложенный PDF/TXT. */
+    val documentId: String? = null,
+    val documentName: String = ""
 )
 
 data class Branch(
@@ -91,7 +94,15 @@ object ChatRepository {
         val recent = branch.messages
             .filter { it.ts > branch.summaryUpToTs }
             .takeLast(limit)
-        return History(branch.summary, recent.map { it.role to it.text })
+        return History(
+            branch.summary,
+            recent.map { message ->
+                val document = message.documentId?.let { id ->
+                    "\n[Приложен документ «${message.documentName}» id=$id]"
+                }.orEmpty()
+                message.role to (message.text + document)
+            }
+        )
     }
 
     fun setSummary(branchId: String, summary: String, upToTs: Long) {
@@ -131,7 +142,9 @@ object ChatRepository {
         /** false — не переименовывать пустую ветку по первому сообщению. */
         autoTitle: Boolean = true,
         htmlPath: String? = null,
-        htmlTitle: String = ""
+        htmlTitle: String = "",
+        documentId: String? = null,
+        documentName: String = ""
     ) {
         synchronized(lock) {
             _branches.value = _branches.value.map { branch ->
@@ -153,7 +166,9 @@ object ChatRepository {
                             steps = steps,
                             traceStatus = traceStatus,
                             htmlPath = htmlPath,
-                            htmlTitle = htmlTitle
+                            htmlTitle = htmlTitle,
+                            documentId = documentId,
+                            documentName = documentName
                         )
                     )
                 }
@@ -275,6 +290,8 @@ object ChatRepository {
                             .put("traceStatus", message.traceStatus)
                             .put("htmlPath", message.htmlPath)
                             .put("htmlTitle", message.htmlTitle)
+                            .put("documentId", message.documentId)
+                            .put("documentName", message.documentName)
                     )
                 }
                 array.put(
@@ -334,7 +351,9 @@ object ChatRepository {
                                     steps = steps,
                                     traceStatus = m.optString("traceStatus", "DONE"),
                                     htmlPath = m.optString("htmlPath", "").ifBlank { null },
-                                    htmlTitle = m.optString("htmlTitle", "")
+                                    htmlTitle = m.optString("htmlTitle", ""),
+                                    documentId = m.optString("documentId", "").ifBlank { null },
+                                    documentName = m.optString("documentName", "")
                                 )
                             )
                         }

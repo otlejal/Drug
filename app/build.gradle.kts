@@ -12,8 +12,8 @@ android {
         applicationId = "com.example.hellocompose"
         minSdk = 24
         targetSdk = 35
-        versionCode = 8
-        versionName = "2.6-drug"
+        versionCode = 9
+        versionName = "2.7-drug"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -86,6 +86,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Text extraction for fetch_url
     implementation("org.jsoup:jsoup:1.18.3")
+    // PDF text extraction for attached documents
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
     // Offline speech recognition / wake word
     implementation("com.alphacephei:vosk-android:0.3.47")

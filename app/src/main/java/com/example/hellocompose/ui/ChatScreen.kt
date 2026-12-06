@@ -97,6 +97,8 @@ import com.example.hellocompose.chat.ChatRepository
 import com.example.hellocompose.chat.HtmlArtifacts
 import com.example.hellocompose.chat.MessageStep
 import com.example.hellocompose.data.JarvisSettings
+import com.example.hellocompose.documents.DocumentAttachment
+import com.example.hellocompose.documents.DocumentImporter
 import com.example.hellocompose.mcp.McpClient
 import com.example.hellocompose.service.JarvisService
 import com.example.hellocompose.skills.Skill
@@ -362,6 +364,8 @@ private fun BranchChat(
     val scope = rememberCoroutineScope()
     var input by remember { mutableStateOf("") }
     var pendingImage by remember { mutableStateOf<String?>(null) }
+    var pendingDocument by remember { mutableStateOf<DocumentAttachment?>(null) }
+    var importingDocument by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var menuTarget by remember { mutableStateOf<ChatMessage?>(null) }
@@ -377,6 +381,7 @@ private fun BranchChat(
         text: String,
         image: String?,
         history: ChatRepository.History,
+        modelQuestion: String = text,
         onDone: (AgentRunner.Result) -> Unit
     ) {
         sending = true
@@ -390,7 +395,7 @@ private fun BranchChat(
                 val result = AgentRunner.run(
                     client = AiClient(),
                     settings = settings,
-                    question = text,
+                    question = modelQuestion,
                     imageBase64 = base64,
                     history = history.messages,
                     summary = history.summary,
@@ -481,6 +486,25 @@ private fun BranchChat(
         if (uri != null) {
             scope.launch {
                 pendingImage = withContext(Dispatchers.IO) { ChatImages.import(context, uri) }
+            }
+        }
+    }
+
+    val documentPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                importingDocument = true
+                error = ""
+                pendingDocument = withContext(Dispatchers.IO) {
+                    runCatching { DocumentImporter.import(context, uri) }
+                        .onFailure {
+                            error = "Не удалось прочитать документ: ${it.message}"
+                        }
+                        .getOrNull()
+                }
+                importingDocument = false
             }
         }
     }
@@ -611,6 +635,20 @@ private fun BranchChat(
                 }) { Text("Убрать") }
             }
         }
+        pendingDocument?.let { document ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "📄 ${document.name} · ${document.chars} симв.",
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                TextButton(onClick = { pendingDocument = null }) { Text("Убрать") }
+            }
+        }
+        if (importingDocument) {
+            Text("Читаю документ…", style = MaterialTheme.typography.bodySmall)
+        }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
@@ -626,20 +664,56 @@ private fun BranchChat(
                 )
             }) { Text("📷") }
             TextButton(
+                onClick = {
+                    documentPicker.launch(arrayOf("application/pdf", "text/plain"))
+                },
+                modifier = Modifier.testTag("chat_document")
+            ) { Text("📄") }
+            TextButton(
                 onClick = { JarvisService.requestCommand(context.applicationContext) },
                 modifier = Modifier.testTag("chat_mic")
             ) { Text("🎤") }
             Button(
                 onClick = {
                     val text = input.trim()
-                    if ((text.isEmpty() && pendingImage == null) || sending) return@Button
-                    val requestText = text.ifBlank { "Что на изображении?" }
+                    if ((text.isEmpty() && pendingImage == null && pendingDocument == null) ||
+                        sending || importingDocument
+                    ) {
+                        return@Button
+                    }
+                    val document = pendingDocument
+                    val requestText = text.ifBlank {
+                        when {
+                            document != null -> "Проанализируй документ «${document.name}»."
+                            else -> "Что на изображении?"
+                        }
+                    }
+                    val modelQuestion = if (document != null) {
+                        buildString {
+                            append(requestText)
+                            append("\n\n[К сообщению приложен документ «")
+                            append(document.name)
+                            append("» (id=")
+                            append(document.id)
+                            append("). Прочитай его через read_document.]")
+                        }
+                    } else {
+                        requestText
+                    }
                     val image = pendingImage
                     val history = ChatRepository.history(branch.id)
-                    ChatRepository.addMessage(branch.id, "user", requestText, image)
+                    ChatRepository.addMessage(
+                        branch.id,
+                        "user",
+                        requestText,
+                        image,
+                        documentId = document?.id,
+                        documentName = document?.name.orEmpty()
+                    )
                     input = ""
                     pendingImage = null
-                    request(requestText, image, history) { reply ->
+                    pendingDocument = null
+                    request(requestText, image, history, modelQuestion) { reply ->
                         ChatRepository.addMessage(
                             branch.id,
                             "assistant",
@@ -652,7 +726,7 @@ private fun BranchChat(
                         )
                     }
                 },
-                enabled = !sending,
+                enabled = !sending && !importingDocument,
                 modifier = Modifier.testTag("chat_send")
             ) { Text("→") }
         }
@@ -1027,6 +1101,13 @@ private fun MessageBubble(message: ChatMessage, onLongPress: () -> Unit) {
                         Text("Переслать")
                     }
                 }
+            }
+            if (message.documentName.isNotBlank()) {
+                Text(
+                    "📄 ${message.documentName}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
             if (message.htmlPath != null) {
                 HtmlCard(message)

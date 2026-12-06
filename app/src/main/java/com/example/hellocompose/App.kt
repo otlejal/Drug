@@ -6,6 +6,7 @@ import com.example.hellocompose.chat.ChatRepository
 import com.example.hellocompose.data.AgentProfileHistory
 import com.example.hellocompose.device.DeviceControl
 import com.example.hellocompose.device.TorchController
+import com.example.hellocompose.documents.DocumentRepository
 import com.example.hellocompose.memory.MemoryRepository
 import com.example.hellocompose.notes.NotesRepository
 import com.example.hellocompose.reminders.ReminderNotifier
@@ -41,6 +42,7 @@ class App : Application() {
         RunRepository.init(this)
         AgentScheduleRepository.init(this)
         AgentProfileHistory.init(this)
+        DocumentRepository.init(this)
         ReminderNotifier.ensureChannels(this)
         ScheduleNotifier.ensureChannel(this)
         ScheduleScheduler.rescheduleAll(this)

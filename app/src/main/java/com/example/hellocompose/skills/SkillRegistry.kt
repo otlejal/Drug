@@ -29,6 +29,7 @@ object SkillRegistry {
         DeleteScheduleSkill(),
         RunScheduleNowSkill(),
         ShowHtmlSkill(),
+        ReadDocumentSkill(),
         GetAgentProfileSkill(),
         UpdateAgentProfileSkill(),
         ResetAgentProfileSkill(),
