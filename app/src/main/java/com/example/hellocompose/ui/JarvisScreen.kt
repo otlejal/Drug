@@ -102,6 +102,7 @@ fun JarvisScreen(
             "Модель" to false,
             "Голос" to false,
             "ИИ" to false,
+            "Агент" to false,
             "Память" to false,
             "Навыки и MCP" to false
         )
@@ -475,6 +476,64 @@ fun JarvisScreen(
                         modifier = Modifier.testTag("open_ui_voice_command")
                     )
                 }
+            }
+
+            Section("Агент", expanded["Агент"] == true, { toggleSection(expanded, "Агент") }) {
+                Text("Автономность", style = MaterialTheme.typography.titleSmall)
+                listOf(
+                    "ask_all" to "Спрашивать всё",
+                    "changes" to "Только изменения",
+                    "auto" to "Автономно (по правам инструментов)"
+                ).forEach { (value, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = settings.agentAutonomy == value,
+                            onClick = { onSettingsChange(settings.copy(agentAutonomy = value)) }
+                        )
+                        Text(label)
+                    }
+                }
+                Text(
+                    "«Спросить» в фоновом голосовом режиме без UI запрещает действие. " +
+                        "«Автономно» использует настройки каждого инструмента.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Text("Максимум шагов: ${settings.agentMaxSteps}",
+                    style = MaterialTheme.typography.titleSmall)
+                Slider(
+                    value = settings.agentMaxSteps.toFloat(),
+                    onValueChange = {
+                        onSettingsChange(settings.copy(agentMaxSteps = it.toInt().coerceIn(1, 30)))
+                    },
+                    valueRange = 1f..30f,
+                    steps = 28,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("Максимум секунд: ${settings.agentMaxSeconds}",
+                    style = MaterialTheme.typography.titleSmall)
+                Slider(
+                    value = settings.agentMaxSeconds.toFloat(),
+                    onValueChange = {
+                        onSettingsChange(settings.copy(agentMaxSeconds = it.toInt().coerceIn(10, 300)))
+                    },
+                    valueRange = 10f..300f,
+                    steps = 28,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("Максимум вызовов инструментов: ${settings.agentMaxToolCalls}",
+                    style = MaterialTheme.typography.titleSmall)
+                Slider(
+                    value = settings.agentMaxToolCalls.toFloat(),
+                    onValueChange = {
+                        onSettingsChange(settings.copy(agentMaxToolCalls = it.toInt().coerceIn(1, 50)))
+                    },
+                    valueRange = 1f..50f,
+                    steps = 48,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             Section("Память", expanded["Память"] == true, { toggleSection(expanded, "Память") }) {

@@ -18,6 +18,11 @@ data class JarvisSettings(
     val apiKey: String = "",
     val model: String = DEFAULT_MODEL,
     val systemPrompt: String = DEFAULT_SYSTEM_PROMPT,
+    /** "auto" | "changes" | "ask_all". */
+    val agentAutonomy: String = "auto",
+    val agentMaxSteps: Int = 8,
+    val agentMaxSeconds: Int = 90,
+    val agentMaxToolCalls: Int = 12,
     val wakeWord: String = DEFAULT_WAKE_WORD,
     val autoOpen: Boolean = false,
     val openUiOnVoiceCommand: Boolean = false,
@@ -66,6 +71,10 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val apiKey = stringPreferencesKey("api_key")
         val model = stringPreferencesKey("model")
         val systemPrompt = stringPreferencesKey("system_prompt")
+        val agentAutonomy = stringPreferencesKey("agent_autonomy")
+        val agentMaxSteps = intPreferencesKey("agent_max_steps")
+        val agentMaxSeconds = intPreferencesKey("agent_max_seconds")
+        val agentMaxToolCalls = intPreferencesKey("agent_max_tool_calls")
         val wakeWord = stringPreferencesKey("wake_word")
         val autoOpen = booleanPreferencesKey("auto_open")
         val openUiVoiceCommand = booleanPreferencesKey("open_ui_voice_command")
@@ -90,6 +99,10 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             apiKey = p[Keys.apiKey] ?: "",
             model = p[Keys.model] ?: JarvisSettings.DEFAULT_MODEL,
             systemPrompt = p[Keys.systemPrompt] ?: JarvisSettings.DEFAULT_SYSTEM_PROMPT,
+            agentAutonomy = p[Keys.agentAutonomy] ?: "auto",
+            agentMaxSteps = p[Keys.agentMaxSteps] ?: 8,
+            agentMaxSeconds = p[Keys.agentMaxSeconds] ?: 90,
+            agentMaxToolCalls = p[Keys.agentMaxToolCalls] ?: 12,
             wakeWord = p[Keys.wakeWord] ?: JarvisSettings.DEFAULT_WAKE_WORD,
             autoOpen = p[Keys.autoOpen] ?: false,
             openUiOnVoiceCommand = p[Keys.openUiVoiceCommand] ?: false,
@@ -117,6 +130,10 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.apiKey] = value.apiKey
             p[Keys.model] = value.model
             p[Keys.systemPrompt] = value.systemPrompt
+            p[Keys.agentAutonomy] = value.agentAutonomy
+            p[Keys.agentMaxSteps] = value.agentMaxSteps
+            p[Keys.agentMaxSeconds] = value.agentMaxSeconds
+            p[Keys.agentMaxToolCalls] = value.agentMaxToolCalls
             p[Keys.wakeWord] = value.wakeWord
             p[Keys.autoOpen] = value.autoOpen
             p[Keys.openUiVoiceCommand] = value.openUiOnVoiceCommand

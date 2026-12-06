@@ -23,6 +23,14 @@ import java.util.UUID
  */
 object AgentRunner {
 
+    private val WRITE_TOOLS = setOf(
+        "add_note", "add_task", "complete_task", "write_file",
+        "remember_fact", "forget_fact",
+        "set_reminder", "set_timer", "cancel_reminder", "snooze_reminder",
+        "open_app", "open_url", "set_alarm", "set_volume",
+        "share_text", "copy_clipboard", "media_control"
+    )
+
     data class Budget(
         val maxSteps: Int = 8,
         val maxSeconds: Int = 90,
@@ -59,10 +67,15 @@ object AgentRunner {
         history: List<Pair<String, String>> = emptyList(),
         summary: String = "",
         allowAsk: Boolean = false,
-        budget: Budget = Budget(),
+        budget: Budget? = null,
         traceKey: String? = null,
         onStep: ((Step) -> Unit)? = null
     ): Result = withContext(Dispatchers.IO) {
+        val limits = budget ?: Budget(
+            maxSteps = settings.agentMaxSteps.coerceIn(1, 30),
+            maxSeconds = settings.agentMaxSeconds.coerceIn(10, 600),
+            maxToolCalls = settings.agentMaxToolCalls.coerceIn(1, 50)
+        )
         val runId = UUID.randomUUID().toString()
         val steps = mutableListOf<Step>()
 
@@ -125,10 +138,10 @@ object AgentRunner {
             var toolCalls = 0
             var rounds = 0
 
-            while (rounds < budget.maxSteps) {
-                if (System.currentTimeMillis() - startedAt > budget.maxSeconds * 1_000L) {
+            while (rounds < limits.maxSteps) {
+                if (System.currentTimeMillis() - startedAt > limits.maxSeconds * 1_000L) {
                     return@withContext finalize(
-                        client, settings, messages, budget, steps, writtenFiles, runId, traceKey
+                        client, settings, messages, limits, steps, writtenFiles, runId, traceKey
                     )
                 }
                 rounds += 1
@@ -172,7 +185,7 @@ object AgentRunner {
                         JSONObject(function?.optString("arguments", "{}") ?: "{}")
                     }.getOrDefault(JSONObject())
 
-                    if (toolCalls >= budget.maxToolCalls) {
+                    if (toolCalls >= limits.maxToolCalls) {
                         messages.put(
                             JSONObject()
                                 .put("role", "tool")
@@ -185,7 +198,7 @@ object AgentRunner {
 
                     val toolStarted = System.currentTimeMillis()
                     val result = runCatching {
-                        executeTool(name, args, mcpByAlias, mcpClient, allowAsk, writtenFiles)
+                        executeTool(name, args, mcpByAlias, mcpClient, allowAsk, settings, writtenFiles)
                     }.getOrElse { "Ошибка: ${it.message}" }
                     val toolMs = System.currentTimeMillis() - toolStarted
 
@@ -212,7 +225,7 @@ object AgentRunner {
                 }
             }
 
-            finalize(client, settings, messages, budget, steps, writtenFiles, runId, traceKey)
+            finalize(client, settings, messages, limits, steps, writtenFiles, runId, traceKey)
         } catch (e: CancellationException) {
             if (traceKey != null) {
                 AgentTrace.finish(traceKey, AgentTrace.STATUS_CANCELLED, "Остановлено пользователем")
@@ -306,9 +319,10 @@ object AgentRunner {
         remoteTools: Map<String, McpClient.Tool>,
         mcpClient: McpClient,
         allowAsk: Boolean,
+        settings: JarvisSettings,
         writtenFiles: MutableList<String>
     ): String {
-        return when (ToolPolicy.mode(name)) {
+        return when (modeFor(name, settings)) {
             "off" -> "Инструмент отключён пользователем."
             "ask" -> {
                 if (!allowAsk) return "Требуется подтверждение пользователя в приложении."
@@ -316,6 +330,16 @@ object AgentRunner {
                 runTool(name, args, remoteTools, mcpClient, writtenFiles)
             }
             else -> runTool(name, args, remoteTools, mcpClient, writtenFiles)
+        }
+    }
+
+    private fun modeFor(name: String, settings: JarvisSettings): String {
+        val base = ToolPolicy.mode(name)
+        if (base != "allow") return base
+        return when (settings.agentAutonomy) {
+            "ask_all" -> "ask"
+            "changes" -> if (name.startsWith("mcp__") || name in WRITE_TOOLS) "ask" else "allow"
+            else -> "allow"
         }
     }
 
