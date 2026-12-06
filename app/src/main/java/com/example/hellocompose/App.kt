@@ -5,6 +5,8 @@ import android.os.StrictMode
 import com.example.hellocompose.chat.ChatRepository
 import com.example.hellocompose.memory.MemoryRepository
 import com.example.hellocompose.notes.NotesRepository
+import com.example.hellocompose.reminders.ReminderNotifier
+import com.example.hellocompose.reminders.ReminderRepository
 import com.example.hellocompose.skills.Sandbox
 import com.example.hellocompose.ai.ToolPolicy
 import com.example.hellocompose.service.UiPrefs
@@ -28,6 +30,8 @@ class App : Application() {
         ChatRepository.init(this)
         NotesRepository.init(this)
         MemoryRepository.init(this)
+        ReminderRepository.init(this)
+        ReminderNotifier.ensureChannels(this)
         Sandbox.init(this)
         ToolPolicy.load(UiPrefs.toolModes(this))
         kotlinx.coroutines.CoroutineScope(

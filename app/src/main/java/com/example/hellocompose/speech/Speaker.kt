@@ -100,8 +100,18 @@ class Speaker(context: Context) {
         }.onFailure { Timber.w(it, "Cannot set TTS audio attributes") }
     }
 
-    private fun applyPreferredVoice() {        val name = preferredVoice ?: return
-        if (name == appliedVoice || name.isBlank()) return
+    private fun applyPreferredVoice() {
+        val name = preferredVoice
+        if (name == appliedVoice) return
+        if (name.isNullOrBlank()) {
+            runCatching { tts.defaultVoice?.let { tts.voice = it } }
+                .onSuccess {
+                    appliedVoice = null
+                    Timber.i("TTS voice reset to system default")
+                }
+                .onFailure { Timber.w(it, "Cannot reset TTS voice") }
+            return
+        }
         val voice = runCatching { tts.voices?.firstOrNull { it.name == name } }.getOrNull() ?: return
         runCatching { tts.voice = voice }
             .onSuccess {

@@ -70,7 +70,9 @@ fun NotesScreen(
     onBack: () -> Unit,
     openAddDialog: Boolean = false,
     onAddDialogOpened: () -> Unit = {},
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    openRemindersPage: Boolean = false,
+    onRemindersPageOpened: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val tasks by NotesRepository.tasks.collectAsStateWithLifecycle()
@@ -80,9 +82,10 @@ fun NotesScreen(
         runCatching { TasksWidget().updateAll(context) }
     }
 
-    // 0 = задачи, 1 = заметки. Переключение — свайпом.
-    val pagerState = rememberPagerState(initialPage = 0) { 2 }
+    // 0 = задачи, 1 = заметки, 2 = напоминания.
+    val pagerState = rememberPagerState(initialPage = 0) { 3 }
     var addDialog by remember { mutableStateOf(false) }
+    var reminderDialog by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
 
     LaunchedEffect(openAddDialog) {
@@ -91,6 +94,13 @@ fun NotesScreen(
             input = ""
             addDialog = true
             onAddDialogOpened()
+        }
+    }
+
+    LaunchedEffect(openRemindersPage) {
+        if (openRemindersPage) {
+            pagerState.scrollToPage(2)
+            onRemindersPageOpened()
         }
     }
 
@@ -163,7 +173,11 @@ fun NotesScreen(
                     Text("☰", color = MaterialTheme.colorScheme.onBackground, fontSize = 22.sp)
                 }
                 Text(
-                    if (page == 0) "Задачи" else "Заметки",
+                    when (page) {
+                        0 -> "Задачи"
+                        1 -> "Заметки"
+                        else -> "Напоминания"
+                    },
                     color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Medium,
@@ -175,7 +189,7 @@ fun NotesScreen(
                 Modifier.fillMaxWidth().padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.Center
             ) {
-                repeat(2) { index ->
+                repeat(3) { index ->
                     Box(
                         Modifier
                             .padding(horizontal = 4.dp)
@@ -193,18 +207,22 @@ fun NotesScreen(
                 state = pagerState,
                 modifier = Modifier.weight(1f).fillMaxWidth()
             ) { pageIndex ->
-                if (pageIndex == 0) {
-                    TasksPage(tasks, formatter)
-                } else {
-                    NotesPage(notes, formatter)
+                when (pageIndex) {
+                    0 -> TasksPage(tasks, formatter)
+                    1 -> NotesPage(notes, formatter)
+                    else -> RemindersPage()
                 }
             }
         }
 
         FloatingActionButton(
             onClick = {
-                input = ""
-                addDialog = true
+                if (page == 2) {
+                    reminderDialog = true
+                } else {
+                    input = ""
+                    addDialog = true
+                }
             },
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -215,6 +233,10 @@ fun NotesScreen(
                 .testTag("notes_add")
         ) { Text("＋", fontSize = 24.sp) }
     }
+    }
+
+    if (reminderDialog) {
+        ReminderDialog(onDismiss = { reminderDialog = false })
     }
 
     if (addDialog) {

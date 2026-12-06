@@ -242,6 +242,12 @@ object AgentRunner {
             append("\n\nКраткая сводка предыдущего диалога:\n")
             append(summary)
         }
+        val now = System.currentTimeMillis()
+        val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date(now))
+        append("\n\nСейчас: $time (${java.util.TimeZone.getDefault().id}). ")
+        append("Для set_reminder передавай ISO 8601 с часовым поясом или epoch ms; ")
+        append("не ставь напоминание в прошлом.")
     }
 
     private suspend fun finalize(

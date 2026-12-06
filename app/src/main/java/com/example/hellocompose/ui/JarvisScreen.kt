@@ -83,6 +83,7 @@ fun JarvisScreen(
     onBack: () -> Unit,
     onStopSpeaking: () -> Unit,
     voices: List<VoiceCatalog.Option>,
+    onPreviewVoice: (String) -> Unit = {},
     onTestAi: () -> Unit,
     onSettingsChange: (JarvisSettings) -> Unit,
     onSave: () -> Unit,
@@ -379,7 +380,10 @@ fun JarvisScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("voice_auto")) {
                     RadioButton(
                         selected = settings.voiceName.isEmpty(),
-                        onClick = { onSettingsChange(settings.copy(voiceName = "")) }
+                        onClick = {
+                            onSettingsChange(settings.copy(voiceName = ""))
+                            onPreviewVoice("")
+                        }
                     )
                     Text("Авто (системный голос)")
                 }
@@ -390,11 +394,22 @@ fun JarvisScreen(
                     ) {
                         RadioButton(
                             selected = settings.voiceName == voice.id,
-                            onClick = { onSettingsChange(settings.copy(voiceName = voice.id)) }
+                            onClick = {
+                                onSettingsChange(settings.copy(voiceName = voice.id))
+                                onPreviewVoice(voice.id)
+                            }
                         )
                         Text(voice.label, style = MaterialTheme.typography.bodySmall)
                     }
                 }
+                TextButton(
+                    onClick = { onPreviewVoice(settings.voiceName) },
+                    modifier = Modifier.testTag("voice_preview")
+                ) { Text("🔊 Прослушать выбранный голос") }
+                Text(
+                    "При выборе голоса сразу звучит «Привет, я друг!».",
+                    style = MaterialTheme.typography.bodySmall
+                )
                 if (voices.isEmpty()) {
                     Text(
                         "Русские голоса TTS не найдены. Проверь установленный движок «Синтез речи Google».",

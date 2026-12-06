@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +41,7 @@ import com.example.hellocompose.service.JarvisService
 import com.example.hellocompose.service.JarvisState
 import com.example.hellocompose.service.UiPrefs
 import com.example.hellocompose.speech.ModelRepository
+import com.example.hellocompose.speech.Speaker
 import com.example.hellocompose.speech.SpeechModels
 import com.example.hellocompose.speech.VoiceCatalog
 import com.example.hellocompose.ui.ChatShell
@@ -48,6 +50,7 @@ import com.example.hellocompose.ui.NotesScreen
 import com.example.hellocompose.ui.theme.JarvisTheme
 import com.example.hellocompose.ui.theme.accentColor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -58,6 +61,7 @@ class MainActivity : ComponentActivity() {
     private val startRequests = MutableStateFlow(0)
     private val notesRequests = MutableStateFlow(0)
     private val newTaskRequests = MutableStateFlow(0)
+    private val remindersRequests = MutableStateFlow(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,7 +72,7 @@ class MainActivity : ComponentActivity() {
         val repository = SettingsRepository(applicationContext)
         handleStartIntent(intent)
         setContent {
-            JarvisApp(repository, startRequests, notesRequests, newTaskRequests)
+            JarvisApp(repository, startRequests, notesRequests, newTaskRequests, remindersRequests)
         }
     }
 
@@ -93,12 +97,17 @@ class MainActivity : ComponentActivity() {
             notesRequests.value += 1
             newTaskRequests.value += 1
         }
+        if (intent.getBooleanExtra(EXTRA_OPEN_REMINDERS, false)) {
+            notesRequests.value += 1
+            remindersRequests.value += 1
+        }
     }
 
     companion object {
         const val EXTRA_START = "com.example.hellocompose.EXTRA_START"
         const val EXTRA_OPEN_NOTES = "com.example.hellocompose.EXTRA_OPEN_NOTES"
         const val EXTRA_NEW_TASK = "com.example.hellocompose.EXTRA_NEW_TASK"
+        const val EXTRA_OPEN_REMINDERS = "com.example.hellocompose.EXTRA_OPEN_REMINDERS"
 
         fun startIntent(context: android.content.Context): Intent =
             Intent(context, MainActivity::class.java).apply {
@@ -113,10 +122,29 @@ fun JarvisApp(
     repository: SettingsRepository,
     startRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
     notesRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
-    newTaskRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) }
+    newTaskRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
+    remindersRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    // Отдельный TTS для предпрослушивания голоса в настройках.
+    val previewSpeaker = remember { Speaker(context.applicationContext) }
+    var previewJob by remember { mutableStateOf<Job?>(null) }
+    DisposableEffect(Unit) {
+        onDispose {
+            previewJob?.cancel()
+            previewSpeaker.shutdown()
+        }
+    }
+    fun previewVoice(voiceId: String) {
+        previewJob?.cancel()
+        previewSpeaker.stop()
+        previewSpeaker.preferredVoice = voiceId.ifBlank { null }
+        previewJob = scope.launch {
+            runCatching { previewSpeaker.speak("Привет, я друг!") }
+        }
+    }
 
     val status by JarvisState.status.collectAsStateWithLifecycle()
     val savedSettings by repository.settings.collectAsStateWithLifecycle(initialValue = JarvisSettings())
@@ -227,9 +255,11 @@ fun JarvisApp(
     val startRequest by startRequests.collectAsStateWithLifecycle()
     val openNotesRequest by notesRequests.collectAsStateWithLifecycle()
     val newTaskRequest by newTaskRequests.collectAsStateWithLifecycle()
+    val remindersRequest by remindersRequests.collectAsStateWithLifecycle()
     var showSettings by remember { mutableStateOf(false) }
     var showNotes by remember { mutableStateOf(false) }
     var pendingNewTask by remember { mutableStateOf(false) }
+    var pendingRemindersPage by remember { mutableStateOf(false) }
 
     LaunchedEffect(openNotesRequest) {
         if (openNotesRequest > 0) showNotes = true
@@ -237,6 +267,12 @@ fun JarvisApp(
     LaunchedEffect(newTaskRequest) {
         if (newTaskRequest > 0) {
             pendingNewTask = true
+            showNotes = true
+        }
+    }
+    LaunchedEffect(remindersRequest) {
+        if (remindersRequest > 0) {
+            pendingRemindersPage = true
             showNotes = true
         }
     }
@@ -277,8 +313,11 @@ fun JarvisApp(
                 onOpenSettings = {
                     showNotes = false
                     pendingNewTask = false
+                    pendingRemindersPage = false
                     showSettings = true
-                }
+                },
+                openRemindersPage = pendingRemindersPage,
+                onRemindersPageOpened = { pendingRemindersPage = false }
             )
 
             !showSettings -> ChatShell(
@@ -342,6 +381,7 @@ fun JarvisApp(
                 },
                 onStopSpeaking = { JarvisService.stopSpeaking(context) },
                 voices = voices,
+                onPreviewVoice = ::previewVoice,
                 onTestAi = {
                     scope.launch {
                         testResult = "Проверяю подключение…"
