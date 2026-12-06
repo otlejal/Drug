@@ -33,6 +33,7 @@ object AgentRunner {
         "remember_fact", "forget_fact",
         "set_reminder", "set_timer", "cancel_reminder", "snooze_reminder",
         "create_schedule", "update_schedule", "delete_schedule", "run_schedule_now",
+        "update_agent_profile", "reset_agent_profile",
         "open_app", "open_url", "set_alarm", "set_volume", "torch",
         "share_text", "copy_clipboard", "media_control"
     )
@@ -160,7 +161,7 @@ object AgentRunner {
                 question = question,
                 imageBase64 = imageBase64,
                 history = history,
-                systemPrompt = systemPrompt(settings, summary)
+                systemPrompt = systemPrompt(settings, summary, source)
             )
 
             val mcpClient = McpClient(client.http)
@@ -309,28 +310,19 @@ object AgentRunner {
         }
     }
 
-    /** Системный промпт: характер пользователя, затем обязательные правила, память, сводка. */
-    private fun systemPrompt(settings: JarvisSettings, summary: String): String = buildString {
-        val preferences = settings.systemPrompt.trim()
-        if (preferences.isNotEmpty()) append(preferences)
-        if (isNotEmpty()) append("\n\n")
-        append("Правила работы (обязательны):\n")
-        append(AgentPrompt.RULES)
+    /** Системный промпт: персона, доп. пожелания, фиксированные правила, режим, память. */
+    private fun systemPrompt(
+        settings: JarvisSettings,
+        summary: String,
+        channel: String
+    ): String {
         val facts = runCatching { MemoryRepository.promptBlock() }.getOrDefault("")
-        if (facts.isNotBlank()) {
-            append("\n\nЧто ты знаешь о пользователе (используй, если уместно):\n")
-            append(facts)
-        }
-        if (summary.isNotBlank()) {
-            append("\n\nКраткая сводка предыдущего диалога:\n")
-            append(summary)
-        }
-        val now = System.currentTimeMillis()
-        val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-            .format(java.util.Date(now))
-        append("\n\nСейчас: $time (${java.util.TimeZone.getDefault().id}). ")
-        append("Для set_reminder передавай ISO 8601 с часовым поясом или epoch ms; ")
-        append("не ставь напоминание в прошлом.")
+        return AgentPrompt.build(
+            settings = settings,
+            channel = channel,
+            memory = facts,
+            summary = summary
+        )
     }
 
     private suspend fun finalize(

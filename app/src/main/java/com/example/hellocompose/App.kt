@@ -3,6 +3,7 @@ package com.example.hellocompose
 import android.app.Application
 import android.os.StrictMode
 import com.example.hellocompose.chat.ChatRepository
+import com.example.hellocompose.data.AgentProfileHistory
 import com.example.hellocompose.device.DeviceControl
 import com.example.hellocompose.device.TorchController
 import com.example.hellocompose.memory.MemoryRepository
@@ -39,6 +40,7 @@ class App : Application() {
         ReminderRepository.init(this)
         RunRepository.init(this)
         AgentScheduleRepository.init(this)
+        AgentProfileHistory.init(this)
         ReminderNotifier.ensureChannels(this)
         ScheduleNotifier.ensureChannel(this)
         ScheduleScheduler.rescheduleAll(this)

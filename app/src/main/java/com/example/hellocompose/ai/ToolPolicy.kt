@@ -6,9 +6,11 @@ import org.json.JSONObject
 
 /**
  * Per-tool permission: "off" | "ask" | "allow".
- * Stored as a JSON map name -> mode; defaults to "allow".
+ * Stored as a JSON map name -> mode; defaults to "allow", кроме самоизменения.
  */
 object ToolPolicy {
+
+    private val DEFAULT_ASK = setOf("update_agent_profile", "reset_agent_profile")
 
     private val modes = mutableMapOf<String, String>()
 
@@ -16,7 +18,8 @@ object ToolPolicy {
     /** Растёт при каждом изменении, чтобы UI перерисовывался. */
     val revision: StateFlow<Int> = _revision
 
-    fun mode(name: String): String = modes[name] ?: "allow"
+    fun mode(name: String): String =
+        modes[name] ?: if (name in DEFAULT_ASK) "ask" else "allow"
 
     fun set(name: String, mode: String) {
         modes[name] = mode

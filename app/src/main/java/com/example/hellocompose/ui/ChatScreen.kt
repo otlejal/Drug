@@ -252,10 +252,19 @@ fun ChatShell(
     }
 
     approval?.let { request ->
+        val profileChange = request.tool == "update_agent_profile" ||
+            request.tool == "reset_agent_profile"
         AlertDialog(
             onDismissRequest = { ToolApproval.resolve(request.id, false) },
-            title = { Text("Разрешить инструмент?") },
-            text = { Text("${request.tool}\n\n${request.arguments}") },
+            title = {
+                Text(if (profileChange) "Изменить поведение агента?" else "Разрешить инструмент?")
+            },
+            text = {
+                Text(
+                    if (profileChange) profileApprovalText(request.tool, request.arguments)
+                    else "${request.tool}\n\n${request.arguments}"
+                )
+            },
             confirmButton = {
                 TextButton(onClick = { ToolApproval.resolve(request.id, true) }) {
                     Text("Разрешить")
@@ -885,6 +894,49 @@ private fun formatDuration(ms: Long): String =
     if (ms < 1_000) "<1 с" else "${(ms / 1_000f).roundToInt()} с"
 
 /** Человеческая команда шага вместо сырого JSON. */
+private fun profileApprovalText(tool: String, raw: String): String {
+    if (tool == "reset_agent_profile") {
+        return "Вернуть заводские настройки поведения: «вы», полный ответ, " +
+            "HTML для сводок всегда, уточнения только критичные, без примеров."
+    }
+    val o = runCatching { JSONObject(raw) }.getOrNull() ?: return raw
+    val lines = buildList {
+        o.optString("address").takeIf { it.isNotBlank() }?.let {
+            add("Обращение: " + if (it == "ty") "на «ты»" else "на «вы»")
+        }
+        o.optString("answerLength").takeIf { it.isNotBlank() }?.let {
+            add("Длина ответа: " + if (it == "short") "краткая" else "полная")
+        }
+        o.optString("htmlSummaries").takeIf { it.isNotBlank() }?.let {
+            add("HTML для сводок: " + when (it) {
+                "off" -> "выключить"
+                "on_request" -> "только по просьбе"
+                else -> "всегда"
+            })
+        }
+        o.optString("clarify").takeIf { it.isNotBlank() }?.let {
+            add("Уточнения: " + when (it) {
+                "always" -> "всегда"
+                "never" -> "не спрашивать"
+                else -> "только критичные"
+            })
+        }
+        if (o.has("useExamples")) {
+            add("Примеры в промпте: " + if (o.optBoolean("useExamples")) "вкл" else "выкл")
+        }
+        o.optString("extraInstructions").takeIf { it.isNotBlank() }?.let {
+            add("Доп. инструкции: ${it.take(200)}")
+        }
+    }
+    val reason = o.optString("reason").trim()
+    return buildString {
+        append("Агент предлагает изменить настройки:\n")
+        if (lines.isEmpty()) append(raw) else append(lines.joinToString("\n"))
+        if (reason.isNotBlank()) append("\n\nПричина: $reason")
+        append("\n\nПравила безопасности и права инструментов останутся прежними.")
+    }
+}
+
 private fun stepCommand(step: AgentRunner.Step): String {
     if (step.args.isBlank()) return step.detail
     val obj = runCatching { JSONObject(step.args) }.getOrNull() ?: return step.args

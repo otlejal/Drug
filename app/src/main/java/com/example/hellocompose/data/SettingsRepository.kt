@@ -50,13 +50,21 @@ data class JarvisSettings(
     /** Акцентный цвет тёмной темы, #RRGGBB. */
     val accentDark: String = "#FFA000",
     /** Акцентный цвет светлой темы, #RRGGBB. */
-    val accentLight: String = "#FFA000"
+    val accentLight: String = "#FFA000",
+    /** JSON с настройками поведения AgentProfile. */
+    val agentProfile: String = ""
 ) {
     companion object {
         const val DEFAULT_BASE_URL = "https://api.deepseek.com"
         const val DEFAULT_MODEL = "deepseek-chat"
         const val DEFAULT_WAKE_WORD = "джарвис"
         const val DEFAULT_SYSTEM_PROMPT =
+            "Ты — Друг, спокойный и надёжный личный ассистент. " +
+                "Говори по-русски, обращайся к пользователю на «вы», уважительно и по-человечески, " +
+                "без канцелярита и лишнего пафоса. Будь тёплым, но не навязчивым; юмор — " +
+                "уместный и короткий. Сначала помоги делом, потом объясняй."
+        /** Старый дефолт: заменяем только если пользователь его не менял. */
+        const val LEGACY_SYSTEM_PROMPT =
             "Ты — Друг, голосовой ассистент как у Железного человека. " +
                 "Отвечай по-русски, кратко и по делу (1–3 предложения), без markdown и списков, " +
                 "потому что ответ будет прочитан вслух."
@@ -96,6 +104,7 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val themeMode = stringPreferencesKey("theme_mode")
         val accentDark = stringPreferencesKey("accent_dark")
         val accentLight = stringPreferencesKey("accent_light")
+        val agentProfile = stringPreferencesKey("agent_profile")
     }
 
     val settings: Flow<JarvisSettings> = context.dataStore.data.map { p ->
@@ -125,7 +134,8 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             onboardingDone = p[Keys.onboardingDone] ?: false,
             themeMode = p[Keys.themeMode] ?: "dark",
             accentDark = p[Keys.accentDark] ?: "#FFA000",
-            accentLight = p[Keys.accentLight] ?: "#FFA000"
+            accentLight = p[Keys.accentLight] ?: "#FFA000",
+            agentProfile = p[Keys.agentProfile] ?: ""
         )
     }
 
@@ -159,6 +169,17 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.themeMode] = value.themeMode
             p[Keys.accentDark] = value.accentDark
             p[Keys.accentLight] = value.accentLight
+            p[Keys.agentProfile] = value.agentProfile
+        }
+    }
+
+    /** Одноразовая замена старого заводского характера на новый. */
+    suspend fun migrateDefaults() {
+        val current = current()
+        val legacyFormat = current.systemPrompt.contains("1–3 предложения") &&
+            current.systemPrompt.contains("без markdown")
+        if (current.systemPrompt == JarvisSettings.LEGACY_SYSTEM_PROMPT || legacyFormat) {
+            save(current.copy(systemPrompt = JarvisSettings.DEFAULT_SYSTEM_PROMPT))
         }
     }
 }

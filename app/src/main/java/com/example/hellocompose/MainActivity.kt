@@ -31,8 +31,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hellocompose.ai.AiClient
 import com.example.hellocompose.ai.ToolPolicy
 import com.example.hellocompose.chat.ChatRepository
+import com.example.hellocompose.data.AgentProfileHistory
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.data.SettingsRepository
+import com.example.hellocompose.data.agentProfile
 import com.example.hellocompose.device.TorchController
 import com.example.hellocompose.metrics.MetricsSampler
 import com.example.hellocompose.metrics.MetricsSnapshot
@@ -205,6 +207,7 @@ fun JarvisApp(
     }
 
     LaunchedEffect(Unit) {
+        repository.migrateDefaults()
         withContext(Dispatchers.IO) { installer.migrateLegacy() }
         installedIds = withContext(Dispatchers.IO) { installer.installedIds() }
         micOptions = MicDevices.list(context)
@@ -514,6 +517,16 @@ fun JarvisApp(
                 onSettingsChange = { editedSettings = it },
                 onSave = {
                     scope.launch {
+                        val oldProfile = savedSettings.agentProfile()
+                        val newProfile = settings.agentProfile()
+                        if (oldProfile != newProfile) {
+                            AgentProfileHistory.record(
+                                before = oldProfile,
+                                after = newProfile,
+                                by = "user",
+                                reason = "Изменено в настройках"
+                            )
+                        }
                         repository.save(settings)
                         UiPrefs.setOpenUiOnVoiceCommand(context, settings.openUiOnVoiceCommand)
                         UiPrefs.setMediaButtonAction(context, settings.mediaButtonAction)

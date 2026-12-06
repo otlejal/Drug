@@ -136,6 +136,7 @@ class AgentRunnerTest {
 
         val body = server.takeRequest().body.readUtf8()
         assertTrue(body.contains("живёт в Москве"))
-        assertTrue(body.contains("ИИ-агент"))
+        assertTrue(body.contains("агент приложения"))
+        assertTrue(body.contains("Правила работы"))
     }
 }

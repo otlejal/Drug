@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -38,8 +40,10 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,7 +54,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.hellocompose.ai.AgentPrompt
+import com.example.hellocompose.data.AgentProfile
+import com.example.hellocompose.data.AgentProfileHistory
 import com.example.hellocompose.data.JarvisSettings
+import com.example.hellocompose.data.agentProfile
+import com.example.hellocompose.data.withAgentProfile
 import com.example.hellocompose.memory.MemoryRepository
 import com.example.hellocompose.metrics.MetricsSampler
 import com.example.hellocompose.metrics.MetricsSnapshot
@@ -99,6 +108,7 @@ fun JarvisScreen(
     modifier: Modifier = Modifier
 ) {
     val selectedModelReady = installedModelIds.contains(settings.modelId)
+    var showPromptPreview by remember { mutableStateOf(false) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val expanded = remember {
@@ -110,6 +120,7 @@ fun JarvisScreen(
             "Голос" to false,
             "ИИ" to false,
             "Агент" to false,
+            "Поведение" to false,
             "Память" to false,
             "Навыки и MCP" to false
         )
@@ -616,6 +627,137 @@ fun JarvisScreen(
                 )
             }
 
+            Section("Поведение", expanded["Поведение"] == true, { toggleSection(expanded, "Поведение") }) {
+                val profile = settings.agentProfile()
+                val profileChanges by AgentProfileHistory.changes.collectAsStateWithLifecycle()
+
+                Text("Обращение", style = MaterialTheme.typography.titleSmall)
+                listOf("vy" to "На «вы»", "ty" to "На «ты»").forEach { (value, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = profile.address == value,
+                            onClick = {
+                                onSettingsChange(settings.withAgentProfile(profile.copy(address = value)))
+                            }
+                        )
+                        Text(label)
+                    }
+                }
+
+                Text("Длина ответа", style = MaterialTheme.typography.titleSmall)
+                listOf("full" to "Полная", "short" to "Краткая").forEach { (value, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = profile.answerLength == value,
+                            onClick = {
+                                onSettingsChange(
+                                    settings.withAgentProfile(profile.copy(answerLength = value))
+                                )
+                            }
+                        )
+                        Text(label)
+                    }
+                }
+
+                Text("HTML для сводок", style = MaterialTheme.typography.titleSmall)
+                listOf(
+                    "always" to "Всегда",
+                    "on_request" to "Только по просьбе",
+                    "off" to "Выключить"
+                ).forEach { (value, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = profile.htmlSummaries == value,
+                            onClick = {
+                                onSettingsChange(
+                                    settings.withAgentProfile(profile.copy(htmlSummaries = value))
+                                )
+                            }
+                        )
+                        Text(label)
+                    }
+                }
+
+                Text("Уточнения", style = MaterialTheme.typography.titleSmall)
+                listOf(
+                    "critical" to "Только критичные",
+                    "always" to "Всегда",
+                    "never" to "Не спрашивать"
+                ).forEach { (value, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = profile.clarify == value,
+                            onClick = {
+                                onSettingsChange(
+                                    settings.withAgentProfile(profile.copy(clarify = value))
+                                )
+                            }
+                        )
+                        Text(label)
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Примеры в промпте", modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = profile.useExamples,
+                        onCheckedChange = {
+                            onSettingsChange(
+                                settings.withAgentProfile(profile.copy(useExamples = it))
+                            )
+                        },
+                        modifier = Modifier.testTag("agent_examples")
+                    )
+                }
+
+                OutlinedTextField(
+                    value = profile.extraInstructions,
+                    onValueChange = {
+                        onSettingsChange(
+                            settings.withAgentProfile(
+                                profile.copy(extraInstructions = it)
+                            )
+                        )
+                    },
+                    label = { Text("Дополнительные инструкции") },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth().testTag("agent_extra")
+                )
+                Text(
+                    "Добавляются перед фиксированными правилами. Не могут отключить " +
+                        "подтверждения, права инструментов и песочницу HTML.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { showPromptPreview = true },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Мастер-промпт") }
+                    OutlinedButton(
+                        onClick = {
+                            onSettingsChange(settings.withAgentProfile(AgentProfile.DEFAULT))
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Сбросить") }
+                }
+
+                profileChanges.firstOrNull()?.let { change ->
+                    Text(
+                        "Последнее изменение: " +
+                            (if (change.by == "agent") "агент" else "пользователь") +
+                            " · " + android.text.format.DateFormat.format("dd.MM HH:mm", change.at) +
+                            if (change.reason.isNotBlank()) " · ${change.reason}" else "",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    TextButton(onClick = {
+                        AgentProfileHistory.undoLast()?.let { before ->
+                            onSettingsChange(settings.withAgentProfile(before))
+                        }
+                    }) { Text("Отменить последнее изменение") }
+                }
+            }
+
             Section("Память", expanded["Память"] == true, { toggleSection(expanded, "Память") }) {
                 val facts by MemoryRepository.facts.collectAsStateWithLifecycle()
                 Text(
@@ -670,6 +812,28 @@ fun JarvisScreen(
                 Text(testResult, style = MaterialTheme.typography.bodySmall)
             }
         }
+    }
+
+    if (showPromptPreview) {
+        AlertDialog(
+            onDismissRequest = { showPromptPreview = false },
+            title = { Text("Мастер-промпт") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 520.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        AgentPrompt.preview(settings),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPromptPreview = false }) { Text("Закрыть") }
+            }
+        )
     }
 }
 
