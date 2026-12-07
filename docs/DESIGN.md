@@ -1,8 +1,7 @@
 # Дизайн и провайдеры
 
-Ветка `redesign/opencode-mobile`. Визуальный язык взят у
-[opencode-mobile](https://github.com/beppe2880/opencode-mobile) (MIT), реализация
-своя на Jetpack Compose.
+Визуальный язык приложения: нейтральные поверхности, тонкие границы, компактная
+типографика и акцент только на действиях. Реализация на Jetpack Compose.
 
 ## Токены
 

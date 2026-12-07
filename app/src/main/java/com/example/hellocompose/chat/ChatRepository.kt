@@ -10,7 +10,7 @@ import timber.log.Timber
 import java.io.File
 import java.util.UUID
 
-/** Сохранённый шаг агентного запуска (для истории, как в OpenCode). */
+/** Сохранённый шаг агентного запуска для истории. */
 data class MessageStep(
     val kind: String,
     val title: String,

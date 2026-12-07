@@ -1,7 +1,7 @@
 Third-party notices
 ===================
 
-This project includes fonts and design inspiration from open-source projects.
+This project includes third-party fonts.
 
 ## Inter
 
@@ -14,14 +14,6 @@ Files: app/src/main/res/font/inter_regular.ttf, inter_medium.ttf, inter_semibold
 Copyright (c) 2017 IBM Corp.
 Licensed under the SIL Open Font License, Version 1.1.
 Files: app/src/main/res/font/ibm_plex_mono_regular.ttf, ibm_plex_mono_medium.ttf
-
-## OpenCode Mobile design reference
-
-The visual language (neutral surfaces, hairline borders, compact typography,
-settings list and model picker patterns) is inspired by
-https://github.com/beppe2880/opencode-mobile, licensed under the MIT License.
-No source code from that project is copied; the Android implementation here is
-original and uses its own components.
 
 ## SIL Open Font License, Version 1.1
 
