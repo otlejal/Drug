@@ -46,6 +46,8 @@ object SpeechModels {
         "graph/HCLG.fst",
         "graph/words.txt",
         "graph/num_pdfs",
+        "graph/disambig_tid.int",
+        "graph/phones.txt",
         "graph/phones/align_lexicon.int",
         "graph/phones/align_lexicon.txt",
         "graph/phones/disambig.int",
@@ -56,7 +58,6 @@ object SpeechModels {
         "graph/phones/silence.csl",
         "graph/phones/word_boundary.int",
         "graph/phones/word_boundary.txt",
-        "graph/phones/phones.txt",
         "ivector/final.ie",
         "ivector/final.mat",
         "ivector/final.dubm",
@@ -76,9 +77,9 @@ object SpeechModels {
         SpeechModel(
             id = "ru-0.42",
             title = "Русский · полная",
-            details = "~1 ГБ · медленнее, заметно точнее",
+            details = "~1,3 ГБ · медленнее, заметно точнее",
             url = "",
-            approxMb = 1000,
+            approxMb = 1254,
             fileBaseUrl = RU042_BASE,
             files = RU042_FILES
         )

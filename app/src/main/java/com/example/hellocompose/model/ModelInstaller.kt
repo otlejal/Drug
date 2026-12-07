@@ -26,7 +26,7 @@ class ModelInstaller(private val context: Context) {
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(180, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
     fun modelsRoot(): File = File(context.filesDir, "models")
@@ -85,16 +85,31 @@ class ModelInstaller(private val context: Context) {
         var installed = false
         try {
             val base = model.fileBaseUrl!!.trimEnd('/')
+            val approxTotal = model.approxMb.coerceAtLeast(1) * 1024L * 1024L
             var completed = model.files.count { File(unpackDir, it).isFile }
-            onProgress((completed * 100) / model.files.size.coerceAtLeast(1))
+            var completedBytes = model.files.sumOf { path ->
+                File(unpackDir, path).takeIf { it.isFile }?.length() ?: 0L
+            }
+            var lastPercent = -1
+            fun report(bytes: Long) {
+                val percent = ((bytes * 100) / approxTotal).toInt().coerceIn(0, 99)
+                if (percent != lastPercent) {
+                    lastPercent = percent
+                    onProgress(percent)
+                }
+            }
+            report(completedBytes)
             model.files.forEachIndexed { index, path ->
                 val target = File(unpackDir, path)
                 if (!target.isFile) {
                     target.parentFile?.mkdirs()
-                    downloadFile("$base/$path", target) { }
+                    downloadFile("$base/$path", target) { written, _ ->
+                        report(completedBytes + written)
+                    }
                     completed++
+                    completedBytes += target.length()
                     Timber.d("Downloaded %s (%d/%d)", path, completed, model.files.size)
-                    onProgress((completed * 100) / model.files.size.coerceAtLeast(1))
+                    report(completedBytes)
                 }
             }
             val target = modelDir(model.id)
@@ -126,7 +141,16 @@ class ModelInstaller(private val context: Context) {
                 if (part.isFile && part.length() > 0) {
                     Timber.i("Resuming model %s from %d bytes", model.id, part.length())
                 }
-                downloadFile(model.url, archive, onProgress)
+                var lastPercent = -1
+                downloadFile(model.url, archive) { written, total ->
+                    if (total != null && total > 0) {
+                        val percent = ((written * 100) / total).toInt().coerceIn(0, 99)
+                        if (percent != lastPercent) {
+                            lastPercent = percent
+                            onProgress(percent)
+                        }
+                    }
+                }
             }
             onProgress(99)
             try {
@@ -165,7 +189,7 @@ class ModelInstaller(private val context: Context) {
      * Скачивает файл в [target], продолжая с `.part`, если он уже есть.
      * Повторяет попытку при сетевой ошибке; при фатальной — оставляет `.part`.
      */
-    private fun downloadFile(url: String, target: File, onProgress: (Int) -> Unit) {
+    private fun downloadFile(url: String, target: File, onProgress: (Long, Long?) -> Unit) {
         target.parentFile?.mkdirs()
         val part = File(target.parentFile, target.name + ".part")
         if (target.isFile && target.length() > 0) return
@@ -194,7 +218,7 @@ class ModelInstaller(private val context: Context) {
         throw lastError ?: IOException("Не удалось скачать $url")
     }
 
-    private fun downloadOnce(url: String, part: File, onProgress: (Int) -> Unit) {
+    private fun downloadOnce(url: String, part: File, onProgress: (Long, Long?) -> Unit) {
         val existing = if (part.isFile) part.length() else 0L
         val request = Request.Builder()
             .url(url)
@@ -221,19 +245,12 @@ class ModelInstaller(private val context: Context) {
                 part.outputStream(append = append).use { output ->
                     val buffer = ByteArray(BUFFER_SIZE)
                     var written = already
-                    var lastPercent = -1
                     while (true) {
                         val read = input.read(buffer)
                         if (read < 0) break
                         output.write(buffer, 0, read)
                         written += read
-                        if (total > 0) {
-                            val percent = ((written * 100) / total).toInt().coerceIn(0, 100)
-                            if (percent != lastPercent) {
-                                lastPercent = percent
-                                onProgress(percent)
-                            }
-                        }
+                        onProgress(written, total.takeIf { it > 0 })
                     }
                 }
             }
