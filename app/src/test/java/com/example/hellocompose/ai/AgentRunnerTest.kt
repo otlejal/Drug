@@ -44,6 +44,12 @@ class AgentRunnerTest {
             {"id":"call_1","type":"function","function":{"name":"$name","arguments":"$args"}}
         ]}}]}"""
 
+    private fun multiToolCallResponse(first: String, second: String): String =
+        """{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[
+            {"id":"call_1","type":"function","function":{"name":"$first","arguments":"{}"}},
+            {"id":"call_2","type":"function","function":{"name":"$second","arguments":"{}"}}
+        ]}}]}"""
+
     private fun answerResponse(text: String): String =
         """{"choices":[{"message":{"role":"assistant","content":"$text"}}]}"""
 
@@ -156,5 +162,25 @@ class AgentRunnerTest {
         assertTrue(body.contains("живёт в Москве"))
         assertTrue(body.contains("агент приложения"))
         assertTrue(body.contains("Правила работы"))
+    }
+
+    @Test
+    fun executesMultipleToolCallsFromOneResponse() = runBlocking {
+        server.enqueue(MockResponse().setBody(multiToolCallResponse("device_info", "list_facts")))
+        server.enqueue(MockResponse().setBody(answerResponse("Оба готовы")))
+
+        val result = AgentRunner.run(
+            client = AiClient(FakeRepository(settings())),
+            settings = settings(),
+            question = "покажи устройство и факты"
+        )
+
+        assertEquals(AgentTrace.STATUS_DONE, result.status)
+        assertEquals(2, result.steps.count { it.kind == AgentRunner.Step.Kind.TOOL })
+
+        server.takeRequest()
+        val secondBody = server.takeRequest().body.readUtf8()
+        assertTrue(secondBody.contains("\"tool_call_id\":\"call_1\""))
+        assertTrue(secondBody.contains("\"tool_call_id\":\"call_2\""))
     }
 }

@@ -3,11 +3,14 @@ package com.example.hellocompose
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.memory.EntityRepository
@@ -271,5 +274,17 @@ class JarvisScreenTest {
         composeRule.onNodeWithText("Слишком много слов", substring = true)
             .performScrollTo()
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun appliesCustomAccentHex() {
+        var latest: JarvisSettings? = null
+        render(onSettingsChange = { latest = it })
+        composeRule.onNodeWithText("Оформление").performScrollTo().performClick()
+        composeRule.onAllNodesWithTag("accent_hex").onFirst()
+            .performScrollTo()
+            .performTextInput("#123456")
+        composeRule.waitForIdle()
+        org.junit.Assert.assertEquals("#123456", latest?.accentDark)
     }
 }

@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
+import java.util.Collections
 import java.util.UUID
 
 /**
@@ -57,6 +58,16 @@ object AgentRunner {
     /** Безопасные инструменты, которым подтверждение только мешает. */
     private val ALWAYS_ALLOWED = setOf("speak")
 
+    /**
+     * Инструменты, которые нельзя запускать параллельно: меняют состояние или
+     * живой UI. Остальные независимые вызовы одного ответа идут одновременно.
+     */
+    private val SERIAL_TOOLS = WRITE_TOOLS + setOf("speak", "show_html")
+
+    /** Вызов можно выполнять параллельно: без ask, без записи и без MCP-сессии. */
+    internal fun parallelEligible(name: String, mode: String): Boolean =
+        mode != "ask" && name !in SERIAL_TOOLS && !name.startsWith("mcp__")
+
     data class Budget(
         val maxSteps: Int = 8,
         val maxSeconds: Int = 90,
@@ -88,6 +99,22 @@ object AgentRunner {
         val html: HtmlArtifact? = null,
         /** Короткая устная версия, заданная инструментом speak. */
         val speech: String? = null
+    )
+
+    /** Вызов из ответа модели, подготовленный к выполнению. */
+    private data class PreparedCall(
+        val id: String,
+        val name: String,
+        val args: JSONObject,
+        val mode: String,
+        val overLimit: Boolean
+    )
+
+    /** Результат вызова до публикации шага в трассу и историю. */
+    private data class ToolOutcome(
+        val call: PreparedCall,
+        val rawResult: String,
+        val durationMs: Long
     )
 
     suspend fun run(
@@ -235,7 +262,8 @@ object AgentRunner {
                 }
             }
 
-            val writtenFiles = mutableListOf<String>()
+            val writtenFiles: MutableList<String> =
+                Collections.synchronizedList(mutableListOf<String>())
             var toolCalls = 0
             var rounds = 0
 
@@ -289,58 +317,90 @@ object AgentRunner {
                         .put("tool_calls", toolCallsArray)
                 )
 
-                for (i in 0 until toolCallsArray.length()) {
-                    val call = toolCallsArray.getJSONObject(i)
-                    val id = call.optString("id")
-                    val function = call.optJSONObject("function")
-                    val name = function?.optString("name").orEmpty()
-                    val args = runCatching {
-                        JSONObject(function?.optString("arguments", "{}") ?: "{}")
-                    }.getOrDefault(JSONObject())
-
-                    if (toolCalls >= limits.maxToolCalls) {
-                        messages.put(
-                            JSONObject()
-                                .put("role", "tool")
-                                .put("tool_call_id", id)
-                                .put("content", "Пропущено: исчерпан лимит вызовов инструментов.")
+                val prepared = buildList {
+                    for (i in 0 until toolCallsArray.length()) {
+                        val call = toolCallsArray.getJSONObject(i)
+                        val id = call.optString("id")
+                        val function = call.optJSONObject("function")
+                        val name = function?.optString("name").orEmpty()
+                        val args = runCatching {
+                            JSONObject(function?.optString("arguments", "{}") ?: "{}")
+                        }.getOrDefault(JSONObject())
+                        val overLimit = toolCalls >= limits.maxToolCalls
+                        if (!overLimit) toolCalls += 1
+                        add(
+                            PreparedCall(
+                                id = id,
+                                name = name,
+                                args = args,
+                                mode = modeFor(name, settings),
+                                overLimit = overLimit
+                            )
                         )
-                        continue
                     }
-                    toolCalls += 1
+                }
 
-                    val toolStarted = System.currentTimeMillis()
-                    val rawResult = runCatching {
-                        executeTool(name, args, mcpByAlias, mcpClient, allowAsk, settings, writtenFiles)
-                    }.getOrElse { "Ошибка: ${it.message}" }
-                    val (artifact, result) = HtmlArtifacts.parseMarker(rawResult)
+                // Независимые вызовы одного ответа идут параллельно, если это безопасно.
+                val parallel = prepared.size > 1 &&
+                    prepared.all { !it.overLimit && parallelEligible(it.name, it.mode) }
+
+                val outcomes = ToolBatch.run(prepared, parallel) { preparedCall ->
+                    if (preparedCall.overLimit) {
+                        ToolOutcome(
+                            call = preparedCall,
+                            rawResult = "Пропущено: исчерпан лимит вызовов инструментов.",
+                            durationMs = 0L
+                        )
+                    } else {
+                        val toolStarted = System.currentTimeMillis()
+                        val raw = runCatching {
+                            executeTool(
+                                preparedCall.name,
+                                preparedCall.args,
+                                mcpByAlias,
+                                mcpClient,
+                                allowAsk,
+                                settings,
+                                writtenFiles
+                            )
+                        }.getOrElse { "Ошибка: ${it.message}" }
+                        ToolOutcome(
+                            call = preparedCall,
+                            rawResult = raw,
+                            durationMs = System.currentTimeMillis() - toolStarted
+                        )
+                    }
+                }
+
+                for (outcome in outcomes) {
+                    val call = outcome.call
+                    val (artifact, result) = HtmlArtifacts.parseMarker(outcome.rawResult)
                     if (artifact != null) html = artifact
-                    val toolMs = System.currentTimeMillis() - toolStarted
 
                     val ok = !result.startsWith("Ошибка") &&
                         !result.startsWith("Инструмент отключён") &&
                         !result.startsWith("Требуется подтверждение") &&
                         !result.startsWith("Пользователь запретил")
 
-                    if (name == "speak" && ok) {
-                        val spoken = args.optString("text").trim()
+                    if (call.name == "speak" && ok) {
+                        val spoken = call.args.optString("text").trim()
                         if (spoken.isNotEmpty()) speech = spoken.take(1_000)
                     }
 
-                    Timber.i("Agent tool %s done: %d chars", name, result.length)
+                    Timber.i("Agent tool %s done: %d chars", call.name, result.length)
                     emit(
                         Step.Kind.TOOL,
-                        name,
+                        call.name,
                         result.take(500),
-                        args.toString(),
-                        toolMs,
+                        call.args.toString(),
+                        outcome.durationMs,
                         ok,
-                        links = linksFor(name, args, result)
+                        links = linksFor(call.name, call.args, result)
                     )
                     messages.put(
                         JSONObject()
                             .put("role", "tool")
-                            .put("tool_call_id", id)
+                            .put("tool_call_id", call.id)
                             .put("content", result)
                     )
                 }

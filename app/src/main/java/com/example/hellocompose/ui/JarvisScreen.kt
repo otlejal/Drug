@@ -118,6 +118,7 @@ import com.example.hellocompose.ui.components.OcListRow
 import com.example.hellocompose.ui.components.OcMenuButton
 import com.example.hellocompose.ui.theme.AccentPresets
 import com.example.hellocompose.ui.theme.accentColor
+import com.example.hellocompose.ui.theme.parseAccentHex
 import com.example.hellocompose.wake.WakeWordMatcher
 import com.example.hellocompose.widget.TasksWidget
 import kotlinx.coroutines.Dispatchers
@@ -1762,36 +1763,81 @@ private fun Section(
 
 @Composable
 private fun AccentRow(selected: String, onPick: (String) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        AccentPresets.forEach { (hex, _) ->
-            val color = accentColor(hex)
-            val isSelected = hex.equals(selected, ignoreCase = true)
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .background(color, CircleShape)
-                    .border(
-                        width = if (isSelected) 3.dp else 1.dp,
-                        color = if (isSelected) MaterialTheme.colorScheme.onSurface
-                        else MaterialTheme.colorScheme.outline,
-                        shape = CircleShape
-                    )
-                    .clickable { onPick(hex) },
-                contentAlignment = Alignment.Center
-            ) {
-                if (isSelected) {
-                    Text(
-                        "✓",
-                        color = if (color.luminance() > 0.5f) Color.Black else Color.White,
-                        fontSize = 14.sp
-                    )
+    val presetHexes = AccentPresets.map { it.first }
+    var custom by remember(selected) {
+        mutableStateOf(
+            if (selected.uppercase() in presetHexes) "" else selected.uppercase()
+        )
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            AccentPresets.forEach { (hex, _) ->
+                val color = accentColor(hex)
+                val isSelected = hex.equals(selected, ignoreCase = true)
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .background(color, CircleShape)
+                        .border(
+                            width = if (isSelected) 3.dp else 1.dp,
+                            color = if (isSelected) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.outline,
+                            shape = CircleShape
+                        )
+                        .clickable { onPick(hex) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSelected) {
+                        Text(
+                            "✓",
+                            color = if (color.luminance() > 0.5f) Color.Black else Color.White,
+                            fontSize = 14.sp
+                        )
+                    }
                 }
             }
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = custom,
+                onValueChange = { raw ->
+                    custom = accentHexInput(raw)
+                    parseAccentHex(custom)?.let(onPick)
+                },
+                label = { Text("Свой HEX") },
+                placeholder = { Text("#3B5CF6") },
+                singleLine = true,
+                isError = custom.isNotEmpty() && parseAccentHex(custom) == null,
+                supportingText = {
+                    if (custom.isNotEmpty() && parseAccentHex(custom) == null) {
+                        Text("Формат: #RRGGBB")
+                    }
+                },
+                modifier = Modifier.weight(1f).testTag("accent_hex")
+            )
+            val preview = parseAccentHex(custom)?.let { accentColor(it) }
+            if (preview != null) {
+                Box(
+                    Modifier
+                        .padding(start = 12.dp)
+                        .size(30.dp)
+                        .background(preview, CircleShape)
+                )
+            }
+        }
     }
+}
+
+/** Оставляет в поле HEX только допустимые символы и ставит решётку. */
+private fun accentHexInput(raw: String): String {
+    val digits = raw
+        .filter { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' }
+        .take(6)
+        .uppercase()
+    return if (digits.isEmpty()) "" else "#$digits"
 }
 
 /** Оставляет в поле тарифа только цифры и десятичный разделитель. */

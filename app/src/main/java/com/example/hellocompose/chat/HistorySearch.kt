@@ -7,11 +7,16 @@ import kotlin.math.ln
  * Поиск по прошлым диалогам без внешних эмбеддингов.
  *
  * Локальный гибрид: нормализация, лёгкий русский стемминг, синонимы предметной
- * области, IDF-взвешивание, бонус за точную фразу и свежесть. Этого достаточно,
- * чтобы агент находил «что я говорил про отпуск», даже если в сообщении было
- * «поездка» или «билеты».
+ * области, IDF-взвешивание, бонус за точную фразу, косинус локальных векторов
+ * ([HistoryVectors]) и свежесть. Этого достаточно, чтобы агент находил «что я
+ * говорил про отпуск», даже если в сообщении было «поездка», «билеты» или
+ * слово написано с опечаткой. Векторы считаются на хешах n-грамм, поэтому нет
+ * ни скачивания моделей, ни сетевых запросов.
  */
 object HistorySearch {
+
+    /** Вес векторной близости в итоговой оценке. */
+    private const val VECTOR_WEIGHT = 3.0
 
     data class Doc(
         val branchId: String,
@@ -135,6 +140,11 @@ object HistorySearch {
                     if (count > 0) {
                         score += weight * idf(term) * (1.0 + ln(1.0 + count))
                     }
+                }
+                // Локальные векторы: ловят словоформы и опечатки, которых нет в стемах.
+                val similarity = HistoryVectors.similarity(query, doc.text + " " + doc.branchTitle)
+                if (similarity >= HistoryVectors.MIN_SIMILARITY) {
+                    score += VECTOR_WEIGHT * similarity
                 }
                 val normalizedText = normalize(doc.text + " " + doc.branchTitle)
                 if (normalizedQuery.length >= 3 && normalizedText.contains(normalizedQuery)) {

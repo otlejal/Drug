@@ -115,4 +115,39 @@ class HistorySearchTest {
         )
         assertEquals("a", hits.first().branchId)
     }
+
+    @Test
+    fun vectorSimilarityFindsTypo() {
+        val hits = HistorySearch.search(
+            "атпуск",
+            listOf(
+                doc("a", "Планы", "Собираюсь в отпуск в июне"),
+                doc("b", "Кино", "Посмотреть новый фильм")
+            ),
+            now
+        )
+        assertTrue(hits.isNotEmpty())
+        assertEquals("a", hits.first().branchId)
+    }
+
+    @Test
+    fun vectorSimilarityIgnoresUnrelatedText() {
+        assertTrue(
+            HistoryVectors.similarity("квантовая физика", "помыть посуду и полить цветы") <
+                HistoryVectors.MIN_SIMILARITY
+        )
+    }
+
+    @Test
+    fun identicalTextsHaveFullSimilarity() {
+        assertEquals(1.0, HistoryVectors.similarity("отпуск в сочи", "отпуск в сочи"), 0.001)
+    }
+
+    @Test
+    fun vectorSimilarityHandlesWordForms() {
+        assertTrue(
+            HistoryVectors.similarity("отпускной сезон", "отпуск в июне") >=
+                HistoryVectors.MIN_SIMILARITY
+        )
+    }
 }
