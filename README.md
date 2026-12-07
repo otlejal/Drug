@@ -1,4 +1,4 @@
-> **⬇️ [Скачать последний APK — 3.7-drug](https://github.com/otlejal/Drug/raw/main/dist/Drug-3.7-drug.apk)**<br>
+> **⬇️ [Скачать последний APK — 3.7-drug](https://github.com/otlejal/Drug/raw/redesign/opencode-mobile/dist/Drug-3.7-drug.apk)**<br>
 > Android 7.0+ · 59,0 МБ · SHA256 `CA62066DFEBDD1EFAB0FA6D7E0797747C2023484F4D50B32D693033142248F77`
 
 # Друг (Jarvis)
