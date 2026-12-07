@@ -35,6 +35,7 @@ object TriggerRules {
     const val EVENT_WINDOW_MS = 15 * 60_000L
     const val TASK_COOLDOWN_MS = 24 * 60 * 60_000L
     const val EVENT_COOLDOWN_MS = 30 * 60_000L
+    const val PLACE_COOLDOWN_MS = 6 * 60 * 60_000L
 
     private val dateTime = object : ThreadLocal<SimpleDateFormat>() {
         override fun initialValue() = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault())
@@ -80,6 +81,34 @@ object TriggerRules {
                     at = event.begin,
                     openNotes = false,
                     cooldownMs = EVENT_COOLDOWN_MS
+                )
+            }
+            .toList()
+
+    fun nearbyPlaces(
+        places: List<GeoPlace>,
+        latitude: Double,
+        longitude: Double,
+        now: Long
+    ): List<TriggerCandidate> =
+        places.asSequence()
+            .filter { it.enabled }
+            .map { place ->
+                place to GeoDistance.meters(
+                    latitude, longitude, place.latitude, place.longitude
+                )
+            }
+            .filter { (place, distance) -> distance <= place.radiusMeters }
+            .sortedBy { it.second }
+            .map { (place, distance) ->
+                TriggerCandidate(
+                    key = "place:${place.id}",
+                    kind = "place",
+                    title = "Вы рядом: ${place.name}",
+                    body = "До места ${distance.toInt()} м · радиус ${place.radiusMeters} м",
+                    at = now,
+                    openNotes = false,
+                    cooldownMs = PLACE_COOLDOWN_MS
                 )
             }
             .toList()

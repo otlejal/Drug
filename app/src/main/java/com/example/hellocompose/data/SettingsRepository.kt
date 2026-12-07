@@ -41,6 +41,8 @@ data class JarvisSettings(
     val triggersEnabled: Boolean = true,
     val triggerOverdueTasks: Boolean = true,
     val triggerCalendarSoon: Boolean = true,
+    /** GPS: напоминать, когда пользователь рядом с сохранённым местом. */
+    val triggerNearbyPlaces: Boolean = false,
     /** Тихие часы для проактивных уведомлений (не для будильников/таймеров). */
     val quietHoursEnabled: Boolean = true,
     val quietStartMinute: Int = 23 * 60,
@@ -175,6 +177,7 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val triggersEnabled = booleanPreferencesKey("triggers_enabled")
         val triggerOverdueTasks = booleanPreferencesKey("trigger_overdue_tasks")
         val triggerCalendarSoon = booleanPreferencesKey("trigger_calendar_soon")
+        val triggerNearbyPlaces = booleanPreferencesKey("trigger_nearby_places")
         val quietHoursEnabled = booleanPreferencesKey("quiet_hours_enabled")
         val quietStartMinute = intPreferencesKey("quiet_start_minute")
         val quietEndMinute = intPreferencesKey("quiet_end_minute")
@@ -220,6 +223,7 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             triggersEnabled = p[Keys.triggersEnabled] ?: true,
             triggerOverdueTasks = p[Keys.triggerOverdueTasks] ?: true,
             triggerCalendarSoon = p[Keys.triggerCalendarSoon] ?: true,
+            triggerNearbyPlaces = p[Keys.triggerNearbyPlaces] ?: false,
             quietHoursEnabled = p[Keys.quietHoursEnabled] ?: true,
             quietStartMinute = (p[Keys.quietStartMinute] ?: (23 * 60)).coerceIn(0, 1439),
             quietEndMinute = (p[Keys.quietEndMinute] ?: (8 * 60)).coerceIn(0, 1439),
@@ -268,6 +272,7 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.triggersEnabled] = value.triggersEnabled
             p[Keys.triggerOverdueTasks] = value.triggerOverdueTasks
             p[Keys.triggerCalendarSoon] = value.triggerCalendarSoon
+            p[Keys.triggerNearbyPlaces] = value.triggerNearbyPlaces
             p[Keys.quietHoursEnabled] = value.quietHoursEnabled
             p[Keys.quietStartMinute] = value.quietStartMinute
             p[Keys.quietEndMinute] = value.quietEndMinute

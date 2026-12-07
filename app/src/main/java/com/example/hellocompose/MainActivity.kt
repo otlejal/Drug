@@ -56,6 +56,7 @@ import com.example.hellocompose.ui.OnboardingScreen
 import com.example.hellocompose.ui.ProvidersScreen
 import com.example.hellocompose.ui.RunsScreen
 import com.example.hellocompose.ui.SchedulesScreen
+import com.example.hellocompose.ui.TriggersScreen
 import com.example.hellocompose.ui.theme.JarvisTheme
 import com.example.hellocompose.ui.theme.accentColor
 import com.example.hellocompose.triggers.TriggerScheduler
@@ -372,6 +373,7 @@ fun JarvisApp(
     var showRuns by remember { mutableStateOf(false) }
     var showSchedules by remember { mutableStateOf(false) }
     var showProviders by remember { mutableStateOf(false) }
+    var showTriggers by remember { mutableStateOf(false) }
     var pendingNewTask by remember { mutableStateOf(false) }
     var pendingRemindersPage by remember { mutableStateOf(false) }
 
@@ -510,6 +512,15 @@ fun JarvisApp(
                 }
             )
 
+            showTriggers -> TriggersScreen(
+                settings = settings,
+                onSettingsChange = { editedSettings = it },
+                onBack = {
+                    showTriggers = false
+                    showSettings = true
+                }
+            )
+
             showRuns -> RunsScreen(
                 settings = settings,
                 onBack = {
@@ -605,6 +616,10 @@ fun JarvisApp(
                 onOpenProviders = {
                     showSettings = false
                     showProviders = true
+                },
+                onOpenTriggers = {
+                    showSettings = false
+                    showTriggers = true
                 },
                 torchPermissionGranted = cameraGranted,
                 onRequestTorchPermission = {

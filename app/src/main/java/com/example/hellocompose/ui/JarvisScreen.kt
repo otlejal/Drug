@@ -42,6 +42,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -99,8 +100,6 @@ import com.example.hellocompose.service.JarvisStatus
 import com.example.hellocompose.skills.SkillRegistry
 import com.example.hellocompose.speech.SpeechModel
 import com.example.hellocompose.speech.VoiceCatalog
-import com.example.hellocompose.triggers.QuietHours
-import com.example.hellocompose.triggers.TriggerScheduler
 import com.example.hellocompose.ui.components.OcCard
 import com.example.hellocompose.ui.components.OcListRow
 import com.example.hellocompose.ui.components.OcMenuButton
@@ -141,6 +140,7 @@ fun JarvisScreen(
     onOpenRuns: () -> Unit = {},
     onOpenSchedules: () -> Unit = {},
     onOpenProviders: () -> Unit = {},
+    onOpenTriggers: () -> Unit = {},
     torchPermissionGranted: Boolean = false,
     onRequestTorchPermission: () -> Unit = {},
     contactsCalendarGranted: Boolean = false,
@@ -236,6 +236,12 @@ fun JarvisScreen(
                 settings.proactiveEnabled -> "Сводка в ${formatMinute(settings.proactiveMinute)}"
                 else -> "Выключена"
             }),
+        SettingsCategory("Триггеры", Icons.Outlined.LocationOn,
+            when {
+                !settings.triggersEnabled -> "Выключены"
+                settings.triggerNearbyPlaces -> "Задачи, календарь и GPS"
+                else -> "Задачи и календарь"
+            }),
         SettingsCategory("Поведение", Icons.Outlined.Tune, "Характер и стиль"),
         SettingsCategory("Память", Icons.Outlined.Storage, "Факты и сводки"),
         SettingsCategory("Данные", Icons.Outlined.Storage, "Резервная копия"),
@@ -295,8 +301,12 @@ fun JarvisScreen(
                     OcCard(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
-                            currentCategory = category.title
-                            settingsQuery = ""
+                            if (category.title == "Триггеры") {
+                                onOpenTriggers()
+                            } else {
+                                currentCategory = category.title
+                                settingsQuery = ""
+                            }
                         }
                     ) {
                         OcListRow(
@@ -938,143 +948,17 @@ fun JarvisScreen(
                 }
 
                 Divider()
-                Text("Событийные триггеры", style = MaterialTheme.typography.titleSmall)
+                OutlinedButton(
+                    onClick = onOpenTriggers,
+                    modifier = Modifier.fillMaxWidth().testTag("open_triggers")
+                ) {
+                    Text("Триггеры: задачи, календарь и места")
+                }
                 Text(
-                    "Просроченные задачи и события календаря за 15 минут. Проверка идёт " +
-                        "примерно каждые 15 минут, уведомление можно открыть и разобрать. " +
-                        "Будильники и таймеры работают отдельно.",
+                    "Просроченные задачи, события за 15 минут и GPS-места. " +
+                        "Тихие часы и журнал срабатываний — на отдельной странице.",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("Включить триггеры", modifier = Modifier.weight(1f))
-                    Switch(
-                        checked = settings.triggersEnabled,
-                        onCheckedChange = { enabled ->
-                            onSettingsChange(settings.copy(triggersEnabled = enabled))
-                            TriggerScheduler.sync(context, enabled)
-                            if (enabled &&
-                                Build.VERSION.SDK_INT >= 33 &&
-                                !notificationsGranted
-                            ) {
-                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                        },
-                        modifier = Modifier.testTag("triggers_toggle")
-                    )
-                }
-                if (settings.triggersEnabled) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Просроченные задачи")
-                            Text(
-                                "Один раз в сутки на задачу, пока её не закрыть.",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        Switch(
-                            checked = settings.triggerOverdueTasks,
-                            onCheckedChange = {
-                                onSettingsChange(settings.copy(triggerOverdueTasks = it))
-                            },
-                            modifier = Modifier.testTag("trigger_overdue")
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Событие календаря за 15 минут")
-                            Text(
-                                if (contactsCalendarGranted) "Нужен доступ к календарю."
-                                else "Доступ к календарю не выдан.",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        Switch(
-                            checked = settings.triggerCalendarSoon,
-                            onCheckedChange = {
-                                onSettingsChange(settings.copy(triggerCalendarSoon = it))
-                                if (it && !contactsCalendarGranted) {
-                                    onRequestContactsCalendarPermission()
-                                }
-                            },
-                            modifier = Modifier.testTag("trigger_calendar")
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Тихие часы")
-                            Text(
-                                "В это время проактивные уведомления не приходят.",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        Switch(
-                            checked = settings.quietHoursEnabled,
-                            onCheckedChange = {
-                                onSettingsChange(settings.copy(quietHoursEnabled = it))
-                            },
-                            modifier = Modifier.testTag("quiet_toggle")
-                        )
-                    }
-                    if (settings.quietHoursEnabled) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = {
-                                    TimePickerDialog(
-                                        context,
-                                        { _, hour, minute ->
-                                            onSettingsChange(
-                                                settings.copy(quietStartMinute = hour * 60 + minute)
-                                            )
-                                        },
-                                        settings.quietStartMinute / 60,
-                                        settings.quietStartMinute % 60,
-                                        true
-                                    ).show()
-                                },
-                                modifier = Modifier.weight(1f).testTag("quiet_start")
-                            ) {
-                                Text("С ${formatMinute(settings.quietStartMinute)}")
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    TimePickerDialog(
-                                        context,
-                                        { _, hour, minute ->
-                                            onSettingsChange(
-                                                settings.copy(quietEndMinute = hour * 60 + minute)
-                                            )
-                                        },
-                                        settings.quietEndMinute / 60,
-                                        settings.quietEndMinute % 60,
-                                        true
-                                    ).show()
-                                },
-                                modifier = Modifier.weight(1f).testTag("quiet_end")
-                            ) {
-                                Text("До ${formatMinute(settings.quietEndMinute)}")
-                            }
-                        }
-                        Text(
-                            if (QuietHours.isQuiet(settings)) "Сейчас тихие часы."
-                            else "Сейчас уведомления разрешены.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = { TriggerScheduler.runNow(context) },
-                        modifier = Modifier.fillMaxWidth().testTag("triggers_test")
-                    ) {
-                        Text("Проверить триггеры")
-                    }
-                    if (!notificationsGranted) {
-                        Text(
-                            "Без разрешения на уведомления триггеры сработают, но ничего не покажут.",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
             }
 
             Section("Поведение", expanded["Поведение"] == true, { toggleSection(expanded, "Поведение") }, visible = currentCategory == "Поведение") {

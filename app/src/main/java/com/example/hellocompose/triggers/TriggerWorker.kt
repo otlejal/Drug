@@ -33,6 +33,8 @@ class TriggerWorker(
         }
 
         NotesRepository.init(app)
+        GeoPlaceRepository.init(app)
+        TriggerLog.init(app)
         val tasks = if (settings.triggerOverdueTasks) {
             TriggerRules.overdueTasks(NotesRepository.tasks.value, now)
         } else {
@@ -43,11 +45,27 @@ class TriggerWorker(
         } else {
             emptyList()
         }
+        val places = if (settings.triggerNearbyPlaces) {
+            val location = LocationTrigger.currentLocation(app)
+            if (location == null) {
+                emptyList()
+            } else {
+                TriggerRules.nearbyPlaces(
+                    GeoPlaceRepository.places.value,
+                    location.latitude,
+                    location.longitude,
+                    now
+                )
+            }
+        } else {
+            emptyList()
+        }
 
-        (tasks.take(3) + events.take(3)).take(5).forEach { candidate ->
+        (tasks.take(3) + events.take(3) + places.take(2)).take(5).forEach { candidate ->
             if (force || TriggerState.shouldFire(app, candidate.key, now, candidate.cooldownMs)) {
                 TriggerState.markFired(app, candidate.key, now)
                 TriggerNotifier.show(app, candidate)
+                TriggerLog.record(app, candidate, now)
                 Timber.i("Trigger fired: %s", candidate.key)
             }
         }

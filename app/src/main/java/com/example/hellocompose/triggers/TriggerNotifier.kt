@@ -61,7 +61,13 @@ object TriggerNotifier {
             .setContentTitle(candidate.title)
             .setContentText(candidate.body.lineSequence().firstOrNull().orEmpty())
             .setStyle(NotificationCompat.BigTextStyle().bigText(candidate.body))
-            .setSubText(if (candidate.kind == "event") "Календарь" else "Задачи")
+            .setSubText(
+                when (candidate.kind) {
+                    "event" -> "Календарь"
+                    "place" -> "Рядом"
+                    else -> "Задачи"
+                }
+            )
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(openPending)

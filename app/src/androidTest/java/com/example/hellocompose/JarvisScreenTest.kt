@@ -151,10 +151,7 @@ class JarvisScreenTest {
     fun showsTriggerSettings() {
         render()
         composeRule.onNodeWithText("Проактивность").performClick()
-        composeRule.onNodeWithText("Событийные триггеры")
-            .performScrollTo()
-            .assertIsDisplayed()
-        composeRule.onNodeWithText("Тихие часы")
+        composeRule.onNodeWithText("Триггеры: задачи, календарь и места")
             .performScrollTo()
             .assertIsDisplayed()
     }

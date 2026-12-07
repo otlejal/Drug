@@ -67,4 +67,22 @@ class TriggerRulesTest {
 
         assertTrue(first.key != moved.key)
     }
+
+    @Test
+    fun findsPlacesWithinRadius() {
+        val near = GeoPlace(id = "near", name = "Дом", latitude = 55.75, longitude = 37.61, radiusMeters = 300)
+        val far = GeoPlace(id = "far", name = "Работа", latitude = 55.76, longitude = 37.62, radiusMeters = 100)
+        val off = GeoPlace(id = "off", name = "Выкл", latitude = 55.75, longitude = 37.61, enabled = false)
+
+        val result = TriggerRules.nearbyPlaces(
+            listOf(near, far, off),
+            latitude = 55.7501,
+            longitude = 37.6101,
+            now = now
+        )
+
+        assertEquals(1, result.size)
+        assertEquals("place:near", result[0].key)
+        assertTrue(result[0].body.contains("радиус 300"))
+    }
 }

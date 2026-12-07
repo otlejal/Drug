@@ -11,9 +11,9 @@
 
 - **Название на устройстве:** Друг
 - **Пакет:** `com.example.hellocompose`
-- **versionName / versionCode:** `3.8-drug` / `20`
+- **versionName / versionCode:** `3.9-drug` / `21`
 - **Репозиторий:** https://github.com/otlejal/Drug
-- **Последний APK:** [`dist/Drug-3.8-drug.apk`](../dist/Drug-3.8-drug.apk)
+- **Последний APK:** [`dist/Drug-3.9-drug.apk`](../dist/Drug-3.9-drug.apk)
 - Внутренние имена классов и файлов остались историческими (`Jarvis*`) — это нормально,
   к переименованию не обязательно.
 
@@ -368,7 +368,7 @@ AudioRecord 16 кГц mono
 - При первом запуске без API-ключа показывается экран настройки: ключ, Base URL,
   выбор компактной/полной модели, скачивание, разрешения и проверка голоса.
 - «Настроить позже» закрывает экран; вернуться можно в настройках.
-- Release-сборка: `assembleRelease`, версия `3.8-drug`, подписана локальным
+- Release-сборка: `assembleRelease`, версия `3.9-drug`, подписана локальным
   debug-ключом (можно ставить поверх debug без потери данных).
 - Последний APK лежит в [`dist/`](../dist/) и в GitHub-репозитории
   https://github.com/otlejal/Drug; в README — прямая ссылка на скачивание.
