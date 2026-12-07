@@ -201,6 +201,7 @@ scripts/                           env / build / test / emulator
 | [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) | тулчейн, пути, воспроизведение, troubleshooting |
 | [docs/DEBUGGING.md](docs/DEBUGGING.md) | logcat, краши, ANR, Perfetto, LeakCanary |
 | [docs/TESTING.md](docs/TESTING.md) | unit- и UI-тесты, как писать |
+| [docs/SECURITY.md](docs/SECURITY.md) | безопасность: данные, разрешения, инструменты, риски, что менять |
 | [AGENTS.md](AGENTS.md) | правила для ИИ-агентов, стек, Definition of Done |
 
 ## Текущий релиз
