@@ -49,7 +49,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.hellocompose.data.AiModel
+import com.example.hellocompose.data.AiProvider
 import com.example.hellocompose.data.JarvisSettings
+import com.example.hellocompose.data.ProviderPresets
 import com.example.hellocompose.model.ModelDownloadState
 import com.example.hellocompose.reminders.ReminderPermissions
 import com.example.hellocompose.speech.SpeechModels
@@ -65,8 +68,11 @@ fun OnboardingScreen(
     onPreviewVoice: (String) -> Unit
 ) {
     val context = LocalContext.current
-    var apiKey by remember { mutableStateOf(settings.apiKey) }
-    var baseUrl by remember { mutableStateOf(settings.baseUrl) }
+    var apiKey by remember { mutableStateOf(settings.resolvedApiKey) }
+    var baseUrl by remember { mutableStateOf(settings.resolvedBaseUrl) }
+    var protocol by remember { mutableStateOf(settings.resolvedProvider.protocol) }
+    var providerName by remember { mutableStateOf(settings.resolvedProvider.name) }
+    var modelName by remember { mutableStateOf(settings.resolvedModelId) }
     var modelId by remember {
         mutableStateOf(settings.modelId.ifBlank { SpeechModels.DEFAULT_ID })
     }
@@ -127,6 +133,26 @@ fun OnboardingScreen(
         )
 
         OnboardingCard("1. Подключение к ИИ") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                ProviderPresets.all.take(3).forEach { preset ->
+                    androidx.compose.material3.FilterChip(
+                        selected = providerName == preset.name &&
+                            protocol == preset.protocol &&
+                            baseUrl == preset.baseUrl,
+                        onClick = {
+                            providerName = preset.name
+                            protocol = preset.protocol
+                            baseUrl = preset.baseUrl
+                            modelName = preset.models.firstOrNull()?.id.orEmpty()
+                            error = ""
+                        },
+                        label = { Text(preset.name) }
+                    )
+                }
+            }
             OutlinedTextField(
                 value = apiKey,
                 onValueChange = { apiKey = it; error = "" },
@@ -142,8 +168,16 @@ fun OnboardingScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            OutlinedTextField(
+                value = modelName,
+                onValueChange = { modelName = it },
+                label = { Text("Модель") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
             Text(
-                "Ключ DeepSeek или любого OpenAI-совместимого API. Хранится только на телефоне.",
+                "DeepSeek, OpenAI, Anthropic или любой OpenAI-совместимый API. " +
+                    "Ключ хранится только на телефоне.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -285,10 +319,24 @@ fun OnboardingScreen(
                     error = "Введи API key, иначе ИИ не сможет отвечать"
                     return@Button
                 }
+                val cleanUrl = baseUrl.trim().ifBlank { JarvisSettings.DEFAULT_BASE_URL }
+                val cleanModel = modelName.trim().ifBlank { JarvisSettings.DEFAULT_MODEL }
+                val provider = AiProvider(
+                    id = "onboarding",
+                    name = providerName.ifBlank { AiProvider.hostName(cleanUrl) },
+                    protocol = protocol,
+                    baseUrl = cleanUrl,
+                    apiKey = apiKey.trim(),
+                    models = listOf(AiModel(cleanModel, cleanModel))
+                )
                 onSave(
                     settings.copy(
                         apiKey = apiKey.trim(),
-                        baseUrl = baseUrl.trim().ifBlank { JarvisSettings.DEFAULT_BASE_URL },
+                        baseUrl = cleanUrl,
+                        model = cleanModel,
+                        providers = listOf(provider),
+                        activeProviderId = provider.id,
+                        activeModel = cleanModel,
                         modelId = if (modelId in installedModelIds) modelId
                         else SpeechModels.DEFAULT_ID,
                         onboardingDone = true
@@ -318,14 +366,18 @@ private fun OnboardingCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(10.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant
+        ),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
             Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             content()
         }
     }

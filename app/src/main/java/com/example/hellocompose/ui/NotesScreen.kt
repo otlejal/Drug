@@ -61,6 +61,7 @@ import com.example.hellocompose.R
 import com.example.hellocompose.notes.NoteItem
 import com.example.hellocompose.notes.NotesRepository
 import com.example.hellocompose.notes.TaskItem
+import com.example.hellocompose.ui.components.OcScreenHeader
 import com.example.hellocompose.widget.TasksWidget
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -172,25 +173,14 @@ fun NotesScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(onClick = { scope.launch { drawerState.open() } }) {
-                    Text("☰", color = MaterialTheme.colorScheme.onBackground, fontSize = 22.sp)
-                }
-                Text(
-                    when (page) {
-                        0 -> "Задачи"
-                        1 -> "Заметки"
-                        else -> "Напоминания"
-                    },
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            OcScreenHeader(
+                title = when (page) {
+                    0 -> "Задачи"
+                    1 -> "Заметки"
+                    else -> "Напоминания"
+                },
+                onMenu = { scope.launch { drawerState.open() } }
+            )
 
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 10.dp),

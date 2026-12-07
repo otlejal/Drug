@@ -53,6 +53,7 @@ import com.example.hellocompose.ui.ChatShell
 import com.example.hellocompose.ui.JarvisScreen
 import com.example.hellocompose.ui.NotesScreen
 import com.example.hellocompose.ui.OnboardingScreen
+import com.example.hellocompose.ui.ProvidersScreen
 import com.example.hellocompose.ui.RunsScreen
 import com.example.hellocompose.ui.SchedulesScreen
 import com.example.hellocompose.ui.theme.JarvisTheme
@@ -365,6 +366,7 @@ fun JarvisApp(
     var showNotes by remember { mutableStateOf(false) }
     var showRuns by remember { mutableStateOf(false) }
     var showSchedules by remember { mutableStateOf(false) }
+    var showProviders by remember { mutableStateOf(false) }
     var pendingNewTask by remember { mutableStateOf(false) }
     var pendingRemindersPage by remember { mutableStateOf(false) }
 
@@ -424,7 +426,7 @@ fun JarvisApp(
         }
     }
 
-    val showOnboarding = !savedSettings.onboardingDone && savedSettings.apiKey.isBlank()
+    val showOnboarding = !savedSettings.onboardingDone && savedSettings.resolvedApiKey.isBlank()
 
     JarvisTheme(darkTheme = darkTheme, accent = accent) {
         if (showOnboarding) {
@@ -475,6 +477,7 @@ fun JarvisApp(
             )
 
             showSchedules -> SchedulesScreen(
+                settings = settings,
                 onBack = {
                     showSchedules = false
                 },
@@ -489,6 +492,15 @@ fun JarvisApp(
                 },
                 onOpenSettings = {
                     showSchedules = false
+                    showSettings = true
+                }
+            )
+
+            showProviders -> ProvidersScreen(
+                settings = settings,
+                onSettingsChange = { editedSettings = it },
+                onBack = {
+                    showProviders = false
                     showSettings = true
                 }
             )
@@ -524,6 +536,10 @@ fun JarvisApp(
                 onOpenSettings = { showSettings = true },
                 onOpenNotes = { showNotes = true },
                 onOpenSchedules = { showSchedules = true },
+                onOpenProviders = {
+                    showSettings = false
+                    showProviders = true
+                },
                 onSaveToolModes = { json ->
                     scope.launch {
                         repository.save(settings.copy(toolModes = json))
@@ -581,6 +597,10 @@ fun JarvisApp(
                 },
                 onOpenRuns = { showRuns = true },
                 onOpenSchedules = { showSchedules = true },
+                onOpenProviders = {
+                    showSettings = false
+                    showProviders = true
+                },
                 torchPermissionGranted = cameraGranted,
                 onRequestTorchPermission = {
                     torchPermissionLauncher.launch(Manifest.permission.CAMERA)

@@ -53,8 +53,9 @@ class ScheduleWorker(
         var answer = ""
 
         try {
-            val settings = SettingsRepository(app).current()
-            if (settings.apiKey.isBlank()) {
+            val globalSettings = SettingsRepository(app).current()
+            val settings = globalSettings.forSelection(schedule.providerId, schedule.model)
+            if (settings.resolvedApiKey.isBlank()) {
                 answer = "Не задан API-ключ. Открой настройки приложения и добавь ключ."
             } else {
                 val history = ChatRepository.history(branchId)

@@ -4,8 +4,9 @@ import android.Manifest
 import android.app.TimePickerDialog
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,7 +36,23 @@ import androidx.compose.material3.Divider
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SmartToy
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -52,6 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -65,6 +83,7 @@ import com.example.hellocompose.ai.AgentPrompt
 import com.example.hellocompose.backup.BackupManager
 import com.example.hellocompose.data.AgentProfile
 import com.example.hellocompose.data.AgentProfileHistory
+import com.example.hellocompose.data.AiProtocol
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.data.agentProfile
 import com.example.hellocompose.data.withAgentProfile
@@ -80,6 +99,8 @@ import com.example.hellocompose.service.JarvisStatus
 import com.example.hellocompose.skills.SkillRegistry
 import com.example.hellocompose.speech.SpeechModel
 import com.example.hellocompose.speech.VoiceCatalog
+import com.example.hellocompose.ui.components.OcCard
+import com.example.hellocompose.ui.components.OcListRow
 import com.example.hellocompose.ui.theme.AccentPresets
 import com.example.hellocompose.ui.theme.accentColor
 import com.example.hellocompose.wake.WakeWordMatcher
@@ -116,6 +137,7 @@ fun JarvisScreen(
     onOpenNotes: () -> Unit = {},
     onOpenRuns: () -> Unit = {},
     onOpenSchedules: () -> Unit = {},
+    onOpenProviders: () -> Unit = {},
     torchPermissionGranted: Boolean = false,
     onRequestTorchPermission: () -> Unit = {},
     contactsCalendarGranted: Boolean = false,
@@ -178,6 +200,9 @@ fun JarvisScreen(
         }
     }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
+    var currentCategory by remember { mutableStateOf<String?>(null) }
+    var settingsQuery by remember { mutableStateOf("") }
+    BackHandler(enabled = currentCategory != null) { currentCategory = null }
     val expanded = remember {
         mutableStateMapOf(
             "Оформление" to false,
@@ -193,6 +218,25 @@ fun JarvisScreen(
             "Данные" to false,
             "Навыки и MCP" to false
         )
+    }
+    val categories = listOf(
+        SettingsCategory("Оформление", Icons.Outlined.Palette, if (settings.themeMode == "light") "Светлая тема" else "Тёмная тема"),
+        SettingsCategory("Состояние", Icons.Outlined.Speed, "Режим, CPU и память"),
+        SettingsCategory("Прослушивание", Icons.Outlined.Mic, "Кодовое слово: ${settings.wakeWord}"),
+        SettingsCategory("Модель", Icons.Outlined.Memory, settings.modelId),
+        SettingsCategory("Голос", Icons.Outlined.RecordVoiceOver, settings.voiceName.ifBlank { "Авто" }),
+        SettingsCategory("ИИ", Icons.Outlined.SmartToy, "${settings.resolvedProvider.name} · ${settings.resolvedModel.title}"),
+        SettingsCategory("Агент", Icons.Outlined.Psychology, autonomyLabel(settings.agentAutonomy)),
+        SettingsCategory("Проактивность", Icons.Outlined.NotificationsActive,
+            if (settings.proactiveEnabled) "Сводка в ${formatMinute(settings.proactiveMinute)}" else "Выключена"),
+        SettingsCategory("Поведение", Icons.Outlined.Tune, "Характер и стиль"),
+        SettingsCategory("Память", Icons.Outlined.Storage, "Факты и сводки"),
+        SettingsCategory("Данные", Icons.Outlined.Storage, "Резервная копия"),
+        SettingsCategory("Навыки и MCP", Icons.Outlined.Extension,
+            if (settings.mcpServers.isBlank()) "Локальные инструменты" else "MCP настроен")
+    )
+    val visibleCategories = if (settingsQuery.isBlank()) categories else categories.filter {
+        it.title.contains(settingsQuery, ignoreCase = true)
     }
 
     fun navigate(target: String) {
@@ -218,20 +262,67 @@ fun JarvisScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { scope.launch { drawerState.open() } }) {
-                    Text("☰", color = MaterialTheme.colorScheme.onBackground, fontSize = 22.sp)
+            if (currentCategory == null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { scope.launch { drawerState.open() } }) {
+                        Text("☰", color = MaterialTheme.colorScheme.onBackground, fontSize = 22.sp)
+                    }
+                    Text(
+                        text = "ДРУГ",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
                 }
-                Text(
-                    text = "ДРУГ",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold    ,
-                    modifier = Modifier.padding(start = 4.dp)
+                Text(text = phaseText(status), style = MaterialTheme.typography.bodyLarge)
+                OutlinedTextField(
+                    value = settingsQuery,
+                    onValueChange = { settingsQuery = it },
+                    placeholder = { Text("Поиск по настройкам") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
+                visibleCategories.forEach { category ->
+                    OcCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            currentCategory = category.title
+                            settingsQuery = ""
+                        }
+                    ) {
+                        OcListRow(
+                            title = category.title,
+                            subtitle = category.summary,
+                            icon = category.icon
+                        )
+                    }
+                }
+                if (visibleCategories.isEmpty()) {
+                    Text(
+                        "Ничего не найдено",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { currentCategory = null }) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Назад",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                    Text(
+                        text = currentCategory.orEmpty(),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
-            Text(text = phaseText(status), style = MaterialTheme.typography.bodyLarge)
 
-            Section("Оформление", expanded["Оформление"] == true, { toggleSection(expanded, "Оформление") }) {
+            Section("Оформление", expanded["Оформление"] == true, { toggleSection(expanded, "Оформление") }, visible = currentCategory == "Оформление") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Тёмная тема", modifier = Modifier.weight(1f))
                     Switch(
@@ -256,7 +347,7 @@ fun JarvisScreen(
                 )
             }
 
-            Section("Состояние", expanded["Состояние"] == true, { toggleSection(expanded, "Состояние") }) {
+            Section("Состояние", expanded["Состояние"] == true, { toggleSection(expanded, "Состояние") }, visible = currentCategory == "Состояние") {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
@@ -306,7 +397,24 @@ fun JarvisScreen(
                 }
             }
 
-            Section("Прослушивание", expanded["Прослушивание"] == true, { toggleSection(expanded, "Прослушивание") }) {
+            Section("Прослушивание", expanded["Прослушивание"] == true, { toggleSection(expanded, "Прослушивание") }, visible = currentCategory == "Прослушивание") {
+                OutlinedTextField(
+                    value = settings.wakeWord,
+                    onValueChange = { onSettingsChange(settings.copy(wakeWord = it)) },
+                    label = { Text("Кодовое слово") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("wake_word")
+                )
+                val wakeWarning = wakeWordWarning(settings.wakeWord)
+                Text(
+                    text = wakeWarning?.let {
+                        "$it Изменения применяются сразу."
+                    } ?: "Лучше одно слово от двух слогов: «Джарвис», «Друг», «Компьютер». " +
+                        "Изменения применяются сразу.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (wakeWarning != null) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Button(
                     onClick = onToggle,
                     modifier = Modifier.fillMaxWidth().testTag("toggle")
@@ -385,7 +493,7 @@ fun JarvisScreen(
                 )
             }
 
-            Section("Модель", expanded["Модель"] == true, { toggleSection(expanded, "Модель") }) {
+            Section("Модель", expanded["Модель"] == true, { toggleSection(expanded, "Модель") }, visible = currentCategory == "Модель") {
                 models.forEach { model ->
                     val installed = installedModelIds.contains(model.id)
                     Row(
@@ -449,7 +557,7 @@ fun JarvisScreen(
                 )
             }
 
-            Section("Голос", expanded["Голос"] == true, { toggleSection(expanded, "Голос") }) {
+            Section("Голос", expanded["Голос"] == true, { toggleSection(expanded, "Голос") }, visible = currentCategory == "Голос") {
                 Text("Когда озвучивать ответ", style = MaterialTheme.typography.titleSmall)
                 listOf(
                     "auto" to "Авто: голосовой запрос — говорит, текст — молчит",
@@ -535,45 +643,41 @@ fun JarvisScreen(
                 }
             }
 
-            Section("ИИ", expanded["ИИ"] == true, { toggleSection(expanded, "ИИ") }) {
-                OutlinedTextField(
-                    value = settings.apiKey,
-                    onValueChange = { onSettingsChange(settings.copy(apiKey = it)) },
-                    label = { Text("API key") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("apiKey")
-                )
-                OutlinedTextField(
-                    value = settings.baseUrl,
-                    onValueChange = { onSettingsChange(settings.copy(baseUrl = it)) },
-                    label = { Text("Base URL") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = settings.model,
-                    onValueChange = { onSettingsChange(settings.copy(model = it)) },
-                    label = { Text("Модель ИИ") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = settings.wakeWord,
-                    onValueChange = { onSettingsChange(settings.copy(wakeWord = it)) },
-                    label = { Text("Кодовое слово") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("wake_word")
-                )
-                val wakeWarning = wakeWordWarning(settings.wakeWord)
-                Text(
-                    text = wakeWarning?.let {
-                        "$it Изменения применяются сразу."
-                    } ?: "Лучше одно слово от двух слогов: «Джарвис», «Друг», «Компьютер». " +
-                        "Изменения применяются сразу.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (wakeWarning != null) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Section("ИИ", expanded["ИИ"] == true, { toggleSection(expanded, "ИИ") }, visible = currentCategory == "ИИ") {
+                val provider = settings.resolvedProvider
+                val model = settings.resolvedModel
+                OcCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = provider.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = AiProtocol.title(provider.protocol),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(model.title, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            text = "${provider.models.size} моделей · " +
+                                if (provider.apiKey.isBlank()) "ключ не задан" else "ключ сохранён",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = onOpenProviders,
+                    modifier = Modifier.fillMaxWidth().testTag("providers")
+                ) {
+                    Text("Провайдеры и модели")
+                }
                 OutlinedTextField(
                     value = settings.systemPrompt,
                     onValueChange = { onSettingsChange(settings.copy(systemPrompt = it)) },
@@ -604,7 +708,7 @@ fun JarvisScreen(
                 }
             }
 
-            Section("Агент", expanded["Агент"] == true, { toggleSection(expanded, "Агент") }) {
+            Section("Агент", expanded["Агент"] == true, { toggleSection(expanded, "Агент") }, visible = currentCategory == "Агент") {
                 val runs by com.example.hellocompose.runs.RunRepository.runs.collectAsStateWithLifecycle()
                 val schedules by AgentScheduleRepository.schedules.collectAsStateWithLifecycle()
                 val activeSchedules = schedules.count { it.enabled }
@@ -750,7 +854,7 @@ fun JarvisScreen(
                 )
             }
 
-            Section("Проактивность", expanded["Проактивность"] == true, { toggleSection(expanded, "Проактивность") }) {
+            Section("Проактивность", expanded["Проактивность"] == true, { toggleSection(expanded, "Проактивность") }, visible = currentCategory == "Проактивность") {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
                         Text("Утренняя сводка")
@@ -817,7 +921,7 @@ fun JarvisScreen(
                 }
             }
 
-            Section("Поведение", expanded["Поведение"] == true, { toggleSection(expanded, "Поведение") }) {
+            Section("Поведение", expanded["Поведение"] == true, { toggleSection(expanded, "Поведение") }, visible = currentCategory == "Поведение") {
                 val profile = settings.agentProfile()
                 val profileChanges by AgentProfileHistory.changes.collectAsStateWithLifecycle()
 
@@ -948,7 +1052,7 @@ fun JarvisScreen(
                 }
             }
 
-            Section("Память", expanded["Память"] == true, { toggleSection(expanded, "Память") }) {
+            Section("Память", expanded["Память"] == true, { toggleSection(expanded, "Память") }, visible = currentCategory == "Память") {
                 val facts by MemoryRepository.facts.collectAsStateWithLifecycle()
                 Text(
                     "Факты, которые агент помнит между диалогами. Скажи: «запомни, что …».",
@@ -976,7 +1080,7 @@ fun JarvisScreen(
                 }
             }
 
-            Section("Данные", expanded["Данные"] == true, { toggleSection(expanded, "Данные") }) {
+            Section("Данные", expanded["Данные"] == true, { toggleSection(expanded, "Данные") }, visible = currentCategory == "Данные") {
                 Text(
                     "Резервная копия заметок, задач, диалогов и журнала запусков. " +
                         "Импорт заменит текущие данные после подтверждения.",
@@ -1005,7 +1109,7 @@ fun JarvisScreen(
                 }
             }
 
-            Section("Навыки и MCP", expanded["Навыки и MCP"] == true, { toggleSection(expanded, "Навыки и MCP") }) {
+            Section("Навыки и MCP", expanded["Навыки и MCP"] == true, { toggleSection(expanded, "Навыки и MCP") }, visible = currentCategory == "Навыки и MCP") {
                 Text(
                     "Встроенные навыки: " + SkillRegistry.all().joinToString(", ") { it.name },
                     style = MaterialTheme.typography.bodySmall
@@ -1101,36 +1205,21 @@ private fun Section(
     title: String,
     expanded: Boolean,
     onToggle: () -> Unit,
+    visible: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    if (!visible) return
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().clickable { onToggle() }.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                title,
-                fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                if (expanded) "−" else "+",
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 22.sp
-            )
-        }
-        AnimatedVisibility(visible = expanded) {
-            Column(
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                content = content
-            )
-        }
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = content
+        )
     }
 }
 
@@ -1191,6 +1280,21 @@ private fun wakeWordWarning(raw: String): String? {
     }
     return null
 }
+
+private data class SettingsCategory(
+    val title: String,
+    val icon: ImageVector,
+    val summary: String
+)
+
+private fun autonomyLabel(value: String): String = when (value) {
+    "ask_all" -> "Спрашивать всё"
+    "changes" -> "Только изменения"
+    else -> "Автономно"
+}
+
+private fun formatMinute(minute: Int): String =
+    "%02d:%02d".format(minute / 60, minute % 60)
 
 private fun phaseText(status: JarvisStatus): String = when {
     status.error != null -> "Остановлен: ${status.error}"

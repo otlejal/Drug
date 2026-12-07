@@ -29,7 +29,10 @@ data class AgentSchedule(
     /** DONE | BUDGET | FAILED | CANCELLED. */
     val lastStatus: String = "",
     val lastAnswer: String = "",
-    val branchId: String = ""
+    val branchId: String = "",
+    /** Своя модель для этого расписания; пусто — глобальная. */
+    val providerId: String = "",
+    val model: String = ""
 ) {
     val minuteOfDay: Int get() = hour.coerceIn(0, 23) * 60 + minute.coerceIn(0, 59)
 

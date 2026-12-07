@@ -1,21 +1,35 @@
 package com.example.hellocompose.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Divider
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DrawerState
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,12 +38,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hellocompose.chat.Branch
 import com.example.hellocompose.chat.ChatRepository
+import com.example.hellocompose.ui.theme.OcSpacing
+import com.example.hellocompose.ui.theme.OcTheme
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -51,40 +70,52 @@ fun JarvisDrawerContent(
     onSelectBranch: (String) -> Unit,
     onDeleteBranch: (String) -> Unit
 ) {
+    val colors = OcTheme.colors
     val formatter = remember { SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()) }
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = OcSpacing.lg, end = OcSpacing.sm, top = OcSpacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            "Друг",
+            "ДРУГ",
             style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.textBase,
             modifier = Modifier.weight(1f)
         )
-        TextButton(onClick = onOpenSettings) { Text("Настройки") }
+        IconButton(
+            onClick = onOpenSettings,
+            modifier = Modifier.testTag("open_settings")
+        ) {
+            Icon(Icons.Outlined.Settings, contentDescription = "Настройки", tint = colors.iconMuted)
+        }
     }
-    Divider()
-    TextButton(
-        onClick = onNewBranch,
-        modifier = Modifier.fillMaxWidth().testTag("new_branch")
-    ) { Text("＋ Новая ветка") }
-    TextButton(
-        onClick = onOpenNotes,
-        modifier = Modifier.fillMaxWidth().testTag("open_notes")
-    ) { Text("Заметки и задачи") }
-    TextButton(
-        onClick = onOpenSchedules,
-        modifier = Modifier.fillMaxWidth().testTag("open_schedules")
-    ) { Text("Расписание агента") }
-    OutlinedTextField(
+
+    DrawerAction(Icons.Outlined.Add, "Новая ветка", "new_branch", onNewBranch)
+    DrawerAction(Icons.Outlined.EditNote, "Заметки и задачи", "open_notes", onOpenNotes)
+    DrawerAction(Icons.Outlined.Schedule, "Расписание агента", "open_schedules", onOpenSchedules)
+
+    TextField(
         value = search,
         onValueChange = onSearchChange,
-        label = { Text("Поиск") },
+        placeholder = { Text("Поиск по веткам") },
+        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = colors.iconMuted) },
         singleLine = true,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = colors.layer02,
+            unfocusedContainerColor = colors.layer02,
+            disabledContainerColor = colors.layer02,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent
+        ),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = OcSpacing.md, vertical = OcSpacing.sm)
     )
-    Divider()
+    HorizontalDivider(thickness = 1.dp, color = colors.borderBase)
 
     val filtered = if (search.isBlank()) branches else branches.filter { item ->
         item.title.contains(search, ignoreCase = true) ||
@@ -92,28 +123,64 @@ fun JarvisDrawerContent(
     }
     LazyColumn(Modifier.fillMaxSize()) {
         items(filtered, key = { it.id }) { item ->
+            val selected = item.id == selectedId
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = OcSpacing.sm, vertical = 1.dp)
+                    .background(
+                        if (selected) colors.accentSoft else Color.Transparent,
+                        RoundedCornerShape(8.dp)
+                    )
                     .clickable { onSelectBranch(item.id) }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(start = OcSpacing.md, end = OcSpacing.xs, top = OcSpacing.sm, bottom = OcSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         item.title,
-                        fontWeight = if (item.id == selectedId) FontWeight.Bold
-                        else FontWeight.Normal,
-                        maxLines = 2
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (selected) colors.textAccent else colors.textBase,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        formatter.format(Date(item.createdAt)) + " · ${item.messages.size}",
-                        style = MaterialTheme.typography.bodySmall
+                        "${formatter.format(Date(item.createdAt))} · ${item.messages.size}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textFaint
                     )
                 }
-                TextButton(onClick = { onDeleteBranch(item.id) }) { Text("✕") }
+                IconButton(onClick = { onDeleteBranch(item.id) }, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        Icons.Outlined.Delete,
+                        contentDescription = "Удалить",
+                        tint = colors.iconMuted,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun DrawerAction(
+    icon: ImageVector,
+    title: String,
+    tag: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = OcSpacing.lg, vertical = OcSpacing.md)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = OcTheme.colors.iconMuted, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(OcSpacing.md))
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = OcTheme.colors.textBase)
     }
 }
 
@@ -141,7 +208,10 @@ fun JarvisNavDrawer(
         drawerState = drawerState,
         gesturesEnabled = gesturesEnabled,
         drawerContent = {
-            ModalDrawerSheet {
+            ModalDrawerSheet(
+                drawerContainerColor = OcTheme.colors.bgBase,
+                drawerContentColor = OcTheme.colors.textBase
+            ) {
                 JarvisDrawerContent(
                     branches = branches,
                     selectedId = null,

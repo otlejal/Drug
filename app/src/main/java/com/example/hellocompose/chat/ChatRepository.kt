@@ -48,7 +48,10 @@ data class Branch(
     /** Сводка старой части диалога (для длинной памяти агента). */
     val summary: String = "",
     /** Всё до этого времени уже вошло в сводку. */
-    val summaryUpToTs: Long = 0L
+    val summaryUpToTs: Long = 0L,
+    /** Своя модель для этой ветки; пусто — глобальная из настроек. */
+    val providerId: String = "",
+    val model: String = ""
 )
 
 /**
@@ -126,6 +129,20 @@ object ChatRepository {
             _branches.value = _branches.value.map { branch ->
                 if (branch.id == branchId) {
                     branch.copy(summary = summary, summaryUpToTs = upToTs)
+                } else {
+                    branch
+                }
+            }
+            persist()
+        }
+    }
+
+    /** Выбор модели для конкретной ветки; пустые значения — глобальная модель. */
+    fun setModel(branchId: String, providerId: String, model: String) {
+        synchronized(lock) {
+            _branches.value = _branches.value.map { branch ->
+                if (branch.id == branchId) {
+                    branch.copy(providerId = providerId, model = model)
                 } else {
                     branch
                 }
@@ -327,6 +344,8 @@ object ChatRepository {
                         .put("messages", messages)
                         .put("summary", branch.summary)
                         .put("summaryUpTo", branch.summaryUpToTs)
+                        .put("providerId", branch.providerId)
+                        .put("model", branch.model)
                 )
             }
             file.writeText(array.toString())
@@ -391,7 +410,9 @@ object ChatRepository {
                             createdAt = obj.optLong("createdAt", 0),
                             messages = messages,
                             summary = obj.optString("summary", ""),
-                            summaryUpToTs = obj.optLong("summaryUpTo", 0L)
+                            summaryUpToTs = obj.optLong("summaryUpTo", 0L),
+                            providerId = obj.optString("providerId"),
+                            model = obj.optString("model")
                         )
                     )
                 }

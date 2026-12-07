@@ -16,6 +16,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,6 +51,8 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -103,6 +106,7 @@ import com.example.hellocompose.chat.ChatRepository
 import com.example.hellocompose.chat.HtmlArtifacts
 import com.example.hellocompose.chat.MessageStep
 import com.example.hellocompose.data.JarvisSettings
+import com.example.hellocompose.ui.theme.OcTheme
 import com.example.hellocompose.documents.DocumentAttachment
 import com.example.hellocompose.documents.DocumentImporter
 import com.example.hellocompose.mcp.McpClient
@@ -130,6 +134,7 @@ fun ChatShell(
     onOpenSettings: () -> Unit,
     onOpenNotes: () -> Unit,
     onOpenSchedules: () -> Unit,
+    onOpenProviders: () -> Unit = {},
     onSaveToolModes: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -148,6 +153,7 @@ fun ChatShell(
     var renameTarget by remember { mutableStateOf<Branch?>(null) }
     var renameText by remember { mutableStateOf("") }
     var toolsDialog by remember { mutableStateOf(false) }
+    var showModelPicker by remember { mutableStateOf(false) }
     val approval by ToolApproval.current.collectAsStateWithLifecycle()
 
     DisposableEffect(selectedId) {
@@ -161,7 +167,10 @@ fun ChatShell(
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet {
+            ModalDrawerSheet(
+                drawerContainerColor = com.example.hellocompose.ui.theme.OcTheme.colors.bgBase,
+                drawerContentColor = com.example.hellocompose.ui.theme.OcTheme.colors.textBase
+            ) {
                 JarvisDrawerContent(
                     branches = branches,
                     selectedId = selectedId,
@@ -211,12 +220,29 @@ fun ChatShell(
                     onClick = { scope.launch { drawerState.open() } },
                     modifier = Modifier.testTag("open_drawer")
                 ) { Text("☰") }
-                Text(
-                    branch?.title ?: "Ветки диалога",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = branch?.title ?: "Ветки диалога",
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1
+                    )
+                    if (branch != null) {
+                        val provider = settings.providerById(branch.providerId)
+                        val model = provider?.model(branch.model)
+                        val label = if (branch.providerId.isBlank() && branch.model.isBlank()) {
+                            "${settings.resolvedProvider.name} · ${settings.resolvedModel.title}"
+                        } else {
+                            "${provider?.name ?: "Провайдер"} · ${model?.title ?: branch.model}"
+                        }
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.clickable { showModelPicker = true }
+                        )
+                    }
+                }
                 if (branch != null) {
                     var menuExpanded by remember { mutableStateOf(false) }
                     TextButton(onClick = {
@@ -314,6 +340,22 @@ fun ChatShell(
             },
             dismissButton = {
                 TextButton(onClick = { renameTarget = null }) { Text("Отмена") }
+            }
+        )
+    }
+    if (showModelPicker && branch != null) {
+        ModelPickerDialog(
+            settings = settings,
+            selectedProviderId = branch.providerId,
+            selectedModel = branch.model,
+            onDismiss = { showModelPicker = false },
+            onPick = { providerId, modelId ->
+                ChatRepository.setModel(branch.id, providerId, modelId)
+                showModelPicker = false
+            },
+            onManageProviders = {
+                showModelPicker = false
+                onOpenProviders()
             }
         )
     }
@@ -457,9 +499,10 @@ private fun BranchChat(
                 val base64 = image?.let {
                     withContext(Dispatchers.IO) { ChatImages.base64(context, it) }
                 }
+                val runSettings = settings.forSelection(branch.providerId, branch.model)
                 val result = AgentRunner.run(
                     client = AiClient(),
-                    settings = settings,
+                    settings = runSettings,
                     question = modelQuestion,
                     imageBase64 = base64,
                     history = history.messages,
@@ -475,7 +518,7 @@ private fun BranchChat(
                     AgentTrace.clear(branch.id)
                 }
                 scope.launch(Dispatchers.IO) {
-                    runCatching { ConversationCompactor.maybeCompact(AiClient(), settings, branch.id) }
+                    runCatching { ConversationCompactor.maybeCompact(AiClient(), runSettings, branch.id) }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -734,50 +777,67 @@ private fun BranchChat(
             Text("Читаю документ…", style = MaterialTheme.typography.bodySmall)
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = input,
-                onValueChange = {
-                    input = it
-                    ChatDrafts.set(branch.id, it)
-                },
-                modifier = Modifier.weight(1f).testTag("chat_input"),
-                placeholder = { Text("Вопрос…") },
-                maxLines = 4
-            )
-            Box {
-                TextButton(
-                    onClick = { attachMenuOpen = true },
-                    enabled = !sending && !importingDocument,
-                    modifier = Modifier.testTag("chat_attach")
-                ) { Text("📎", style = MaterialTheme.typography.titleLarge) }
-                DropdownMenu(
-                    expanded = attachMenuOpen,
-                    onDismissRequest = { attachMenuOpen = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("📷 Фото") },
-                        onClick = {
-                            attachMenuOpen = false
-                            picker.launch(
-                                PickVisualMediaRequest(
-                                    ActivityResultContracts.PickVisualMedia.ImageOnly
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = OcTheme.colors.bgBase,
+            border = BorderStroke(1.dp, OcTheme.colors.borderBase)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box {
+                    TextButton(
+                        onClick = { attachMenuOpen = true },
+                        enabled = !sending && !importingDocument,
+                        modifier = Modifier.testTag("chat_attach")
+                    ) { Text("📎", style = MaterialTheme.typography.titleLarge) }
+                    DropdownMenu(
+                        expanded = attachMenuOpen,
+                        onDismissRequest = { attachMenuOpen = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("📷 Фото") },
+                            onClick = {
+                                attachMenuOpen = false
+                                picker.launch(
+                                    PickVisualMediaRequest(
+                                        ActivityResultContracts.PickVisualMedia.ImageOnly
+                                    )
                                 )
-                            )
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("📄 Документ") },
-                        onClick = {
-                            attachMenuOpen = false
-                            documentPicker.launch(
-                                arrayOf("application/pdf", "text/plain", "text/*")
-                            )
-                        }
-                    )
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("📄 Документ") },
+                            onClick = {
+                                attachMenuOpen = false
+                                documentPicker.launch(
+                                    arrayOf("application/pdf", "text/plain", "text/*")
+                                )
+                            }
+                        )
+                    }
                 }
-            }
-            SendButton(
+                TextField(
+                    value = input,
+                    onValueChange = {
+                        input = it
+                        ChatDrafts.set(branch.id, it)
+                    },
+                    modifier = Modifier.weight(1f).testTag("chat_input"),
+                    placeholder = { Text("Вопрос…") },
+                    maxLines = 4,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent
+                    )
+                )
+                SendButton(
                 enabled = !sending && !importingDocument,
                 onClick = {
                     val text = input.trim()
@@ -835,6 +895,7 @@ private fun BranchChat(
                     JarvisService.requestCommand(context.applicationContext)
                 }
             )
+            }
         }
     }
 }
@@ -1202,21 +1263,21 @@ private fun SendButton(
 
 @Composable
 private fun LiveAnswerBubble(text: String) {
-    Card(
-        modifier = Modifier.fillMaxWidth(0.92f),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Друг", style = MaterialTheme.typography.labelSmall)
-            MarkdownText(text, modifier = Modifier.fillMaxWidth())
-            Text(
-                "▍",
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.bodyLarge
-            )
-        }
+        Text(
+            "Друг",
+            style = MaterialTheme.typography.labelSmall,
+            color = OcTheme.colors.textFaint
+        )
+        MarkdownText(text, modifier = Modifier.fillMaxWidth())
+        Text(
+            "▍",
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.bodyLarge
+        )
     }
 }
 
@@ -1229,57 +1290,83 @@ private fun MessageBubble(
     onSpeak: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val colors = OcTheme.colors
     val isUser = message.role == "user"
-    Card(
-        modifier = Modifier
-            .fillMaxWidth(0.92f)
-            .combinedClickable(onClick = {}, onLongClick = onLongPress),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isUser) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surfaceVariant
-        )
-    ) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                if (isUser) "Вы" else "Друг",
-                style = MaterialTheme.typography.labelSmall
-            )
-            if (message.text.isNotBlank()) {
-                MarkdownText(message.text, modifier = Modifier.fillMaxWidth())
-            }
-            message.imagePath?.let {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "📎 ${it.substringAfterLast('/')}",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = { shareAttachment(context, it) }) {
-                        Text("Переслать")
-                    }
+    val body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+        if (message.text.isNotBlank()) {
+            MarkdownText(message.text, modifier = Modifier.fillMaxWidth())
+        }
+        message.imagePath?.let {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "📎 ${it.substringAfterLast('/')}",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { shareAttachment(context, it) }) {
+                    Text("Переслать")
                 }
             }
-            if (message.documentName.isNotBlank()) {
+        }
+        if (message.documentName.isNotBlank()) {
+            Text(
+                "📄 ${message.documentName}",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textAccent
+            )
+        }
+        if (message.htmlPath != null) {
+            HtmlCard(message)
+        }
+        if (!isUser && onSpeak != null && message.text.isNotBlank()) {
+            TextButton(
+                onClick = onSpeak,
+                modifier = Modifier.testTag("message_speak_${message.ts}")
+            ) {
                 Text(
-                    "📄 ${message.documentName}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
+                    if (speaking) "⏹ Остановить" else "🔊 Озвучить",
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
-            if (message.htmlPath != null) {
-                HtmlCard(message)
-            }
-            if (!isUser && onSpeak != null && message.text.isNotBlank()) {
-                TextButton(
-                    onClick = onSpeak,
-                    modifier = Modifier.testTag("message_speak_${message.ts}")
+        }
+    }
+
+    if (isUser) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.86f)
+                    .combinedClickable(onClick = {}, onLongClick = onLongPress),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = colors.userBubbleBg
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        if (speaking) "⏹ Остановить" else "🔊 Озвучить",
-                        style = MaterialTheme.typography.bodySmall
+                        "Вы",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.userBubbleText.copy(alpha = 0.7f)
                     )
+                    body()
                 }
             }
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = {}, onLongClick = onLongPress)
+                .padding(vertical = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                "Друг",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textFaint
+            )
+            body()
         }
     }
 }

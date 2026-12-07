@@ -56,7 +56,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.hellocompose.ui.components.OcScreenHeader
 import com.example.hellocompose.reminders.ReminderPermissions
+import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.schedule.AgentSchedule
 import com.example.hellocompose.schedule.AgentScheduleRepository
 import com.example.hellocompose.schedule.ScheduleNotifier
@@ -74,6 +76,7 @@ import java.util.Locale
  */
 @Composable
 fun SchedulesScreen(
+    settings: JarvisSettings,
     onBack: () -> Unit,
     onOpenChat: () -> Unit,
     onOpenNotes: () -> Unit,
@@ -126,28 +129,20 @@ fun SchedulesScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    onClick = { scope.launch { drawerState.open() } },
-                    modifier = Modifier.testTag("schedules_drawer")
-                ) { Text("☰", fontSize = 22.sp) }
-                Text(
-                    "РАСПИСАНИЕ",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f).padding(start = 4.dp)
-                )
-                TextButton(
-                    onClick = {
-                        editorTarget = null
-                        editorOpen = true
-                    },
-                    modifier = Modifier.testTag("add_schedule")
-                ) { Text("＋", fontSize = 26.sp) }
-            }
+            OcScreenHeader(
+                title = "Расписание",
+                subtitle = "Задачи агента по времени",
+                onMenu = { scope.launch { drawerState.open() } },
+                actions = {
+                    TextButton(
+                        onClick = {
+                            editorTarget = null
+                            editorOpen = true
+                        },
+                        modifier = Modifier.testTag("add_schedule")
+                    ) { Text("＋", fontSize = 22.sp) }
+                }
+            )
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -262,6 +257,7 @@ fun SchedulesScreen(
     if (editorOpen) {
         ScheduleEditor(
             initial = editorTarget,
+            settings = settings,
             onDismiss = { editorOpen = false },
             onSave = { item ->
                 val saved = if (editorTarget == null) {
@@ -419,6 +415,7 @@ private fun ScheduleCard(
 @Composable
 private fun ScheduleEditor(
     initial: AgentSchedule?,
+    settings: JarvisSettings,
     onDismiss: () -> Unit,
     onSave: (AgentSchedule) -> Unit
 ) {
@@ -441,6 +438,9 @@ private fun ScheduleEditor(
         mutableStateOf(initial?.days ?: emptySet<Int>())
     }
     var error by remember { mutableStateOf("") }
+    var providerId by remember(initial) { mutableStateOf(initial?.providerId.orEmpty()) }
+    var model by remember(initial) { mutableStateOf(initial?.model.orEmpty()) }
+    var showModelPicker by remember { mutableStateOf(false) }
 
     fun pickTime() {
         TimePickerDialog(
@@ -520,6 +520,21 @@ private fun ScheduleEditor(
                     }
                 }
 
+                val selectedProvider = settings.providerById(providerId)
+                val selectedModel = selectedProvider?.model(model)
+                OutlinedButton(
+                    onClick = { showModelPicker = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "Модель: " + if (providerId.isBlank() && model.isBlank()) {
+                            "как в настройках"
+                        } else {
+                            "${selectedProvider?.name ?: "Провайдер"} · ${selectedModel?.title ?: model}"
+                        }
+                    )
+                }
+
                 if (error.isNotBlank()) {
                     Text(error, color = MaterialTheme.colorScheme.error)
                 }
@@ -550,7 +565,9 @@ private fun ScheduleEditor(
                     hour = hour,
                     minute = minute,
                     repeat = repeat,
-                    days = if (repeat == ScheduleRepeat.CUSTOM) days else emptySet()
+                    days = if (repeat == ScheduleRepeat.CUSTOM) days else emptySet(),
+                    providerId = providerId,
+                    model = model
                 )
                 onSave(item)
             }) { Text("Сохранить") }
@@ -559,6 +576,20 @@ private fun ScheduleEditor(
             TextButton(onClick = onDismiss) { Text("Отмена") }
         }
     )
+
+    if (showModelPicker) {
+        ModelPickerDialog(
+            settings = settings,
+            selectedProviderId = providerId,
+            selectedModel = model,
+            onDismiss = { showModelPicker = false },
+            onPick = { provider, chosen ->
+                providerId = provider
+                model = chosen
+                showModelPicker = false
+            }
+        )
+    }
 }
 
 private fun formatRunTime(ts: Long): String =

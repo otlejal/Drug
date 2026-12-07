@@ -1,5 +1,8 @@
 package com.example.hellocompose.ai
 
+import com.example.hellocompose.data.AiModel
+import com.example.hellocompose.data.AiProtocol
+import com.example.hellocompose.data.AiProvider
 import com.example.hellocompose.data.JarvisSettings
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
@@ -134,5 +137,138 @@ class AiClientTest {
         runBlocking {
             AiClient(FakeRepository(settings().copy(apiKey = ""))).ask("привет")
         }
+    }
+
+    private fun anthropicSettings() = JarvisSettings(
+        providers = listOf(
+            AiProvider(
+                id = "anthropic",
+                name = "Anthropic",
+                protocol = AiProtocol.ANTHROPIC,
+                baseUrl = server.url("/").toString().trimEnd('/'),
+                apiKey = "anthropic-key",
+                models = listOf(AiModel("claude-sonnet-4-5", "Sonnet", "3.00", "15.00"))
+            )
+        ),
+        activeProviderId = "anthropic",
+        activeModel = "claude-sonnet-4-5"
+    )
+
+    @Test
+    fun anthropicSendsMessagesApiRequest() = runBlocking {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"content":[{"type":"text","text":"Готов."}],
+                   "usage":{"input_tokens":5,"output_tokens":2}}"""
+            )
+        )
+
+        val answer = AiClient(FakeRepository(anthropicSettings())).ask("проверка")
+
+        assertEquals("Готов.", answer)
+        val request = server.takeRequest()
+        assertEquals("/v1/messages", request.path)
+        assertEquals("anthropic-key", request.getHeader("x-api-key"))
+        assertEquals("2023-06-01", request.getHeader("anthropic-version"))
+        val body = request.body.readUtf8()
+        assertTrue(body.contains("\"model\":\"claude-sonnet-4-5\""))
+        assertTrue(body.contains("\"system\""))
+        assertTrue(body.contains("\"messages\""))
+    }
+
+    @Test
+    fun anthropicParsesToolUse() = runBlocking {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"content":[{"type":"tool_use","id":"toolu_1","name":"web_search",
+                   "input":{"query":"android"}}],
+                   "usage":{"input_tokens":8,"output_tokens":4}}"""
+            )
+        )
+
+        val client = AiClient(FakeRepository(anthropicSettings()))
+        val result = client.chat(anthropicSettings(), messages())
+        val call = client.firstMessage(result).optJSONArray("tool_calls")?.getJSONObject(0)
+
+        assertEquals("toolu_1", call?.optString("id"))
+        assertEquals("web_search", call?.optJSONObject("function")?.optString("name"))
+        assertEquals(
+            "{\"query\":\"android\"}",
+            call?.optJSONObject("function")?.optString("arguments")
+        )
+        assertEquals(12, result.optJSONObject("usage")?.optInt("total_tokens"))
+    }
+
+    @Test
+    fun anthropicStreamsTextAndUsage() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(
+                    """
+                    event: message_start
+                    data: {"type":"message_start","message":{"usage":{"input_tokens":9}}}
+
+                    event: content_block_start
+                    data: {"type":"content_block_start","index":0,"content_block":{"type":"text"}}
+
+                    event: content_block_delta
+                    data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"При"}}
+
+                    event: content_block_delta
+                    data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"вет"}}
+
+                    event: message_delta
+                    data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":2}}
+
+                    event: message_stop
+                    data: {"type":"message_stop"}
+
+                    """.trimIndent()
+                )
+        )
+
+        val client = AiClient(FakeRepository(anthropicSettings()))
+        val deltas = mutableListOf<String>()
+        val result = client.chatStream(anthropicSettings(), messages()) { deltas += it }
+
+        assertEquals(listOf("При", "вет"), deltas)
+        assertEquals("Привет", client.firstMessage(result).optString("content"))
+        assertEquals(11, result.optJSONObject("usage")?.optInt("total_tokens"))
+    }
+
+    @Test
+    fun anthropicStreamAssemblesToolInput() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(
+                    """
+                    data: {"type":"message_start","message":{"usage":{"input_tokens":3}}}
+
+                    data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_2","name":"web_search"}}
+
+                    data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"query\":"}}
+
+                    data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"\"android\"}"}}
+
+                    data: {"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":6}}
+
+                    data: {"type":"message_stop"}
+
+                    """.trimIndent()
+                )
+        )
+
+        val client = AiClient(FakeRepository(anthropicSettings()))
+        val result = client.chatStream(anthropicSettings(), messages()) { }
+        val call = client.firstMessage(result).optJSONArray("tool_calls")?.getJSONObject(0)
+
+        assertEquals("toolu_2", call?.optString("id"))
+        assertEquals("web_search", call?.optJSONObject("function")?.optString("name"))
+        assertEquals(
+            "{\"query\":\"android\"}",
+            call?.optJSONObject("function")?.optString("arguments")
+        )
     }
 }

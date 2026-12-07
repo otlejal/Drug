@@ -39,6 +39,10 @@ data class RunRecord(
     /** false, если провайдер не вернул usage. */
     val usageReported: Boolean = false,
     val model: String = "",
+    val provider: String = "",
+    /** Тариф на момент запуска, $ за 1 млн токенов. */
+    val inputPricePerMillion: String = "",
+    val outputPricePerMillion: String = "",
     /** "chat" | "voice" | "schedule". */
     val source: String = "chat",
     val error: String = "",
@@ -50,11 +54,13 @@ data class RunRecord(
 
     val failedSteps: Int get() = steps.count { !it.ok }
 
-    /** Оценка стоимости по тарифам за 1 млн токенов (вход/выход). */
+    /** Оценка стоимости: цена модели, иначе общий тариф из настроек. */
     fun costUsd(inputPerMillion: Double, outputPerMillion: Double): Double {
         if (!usageReported) return 0.0
-        return promptTokens / 1_000_000.0 * inputPerMillion +
-            completionTokens / 1_000_000.0 * outputPerMillion
+        val input = this.inputPricePerMillion.toDoubleOrNull() ?: inputPerMillion
+        val output = this.outputPricePerMillion.toDoubleOrNull() ?: outputPerMillion
+        return promptTokens / 1_000_000.0 * input +
+            completionTokens / 1_000_000.0 * output
     }
 }
 
@@ -155,6 +161,9 @@ object RunRepository {
                         .put("totalTokens", run.totalTokens)
                         .put("usageReported", run.usageReported)
                         .put("model", run.model)
+                        .put("provider", run.provider)
+                        .put("inputPricePerMillion", run.inputPricePerMillion)
+                        .put("outputPricePerMillion", run.outputPricePerMillion)
                         .put("source", run.source)
                         .put("error", run.error)
                         .put(
@@ -211,6 +220,9 @@ object RunRepository {
                             totalTokens = obj.optInt("totalTokens", 0),
                             usageReported = obj.optBoolean("usageReported", false),
                             model = obj.optString("model"),
+                            provider = obj.optString("provider"),
+                            inputPricePerMillion = obj.optString("inputPricePerMillion"),
+                            outputPricePerMillion = obj.optString("outputPricePerMillion"),
                             source = obj.optString("source", "chat"),
                             error = obj.optString("error"),
                             steps = readSteps(obj.optJSONArray("steps"))

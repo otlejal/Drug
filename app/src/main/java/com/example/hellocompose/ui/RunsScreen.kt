@@ -50,6 +50,7 @@ import com.example.hellocompose.runs.RunRecord
 import com.example.hellocompose.runs.RunRepository
 import com.example.hellocompose.runs.RunStep
 import kotlinx.coroutines.launch
+import com.example.hellocompose.ui.components.OcScreenHeader
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -96,21 +97,11 @@ fun RunsScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    onClick = { scope.launch { drawerState.open() } },
-                    modifier = Modifier.testTag("runs_drawer")
-                ) { Text("☰", fontSize = 22.sp) }
-                Text(
-                    "ЗАПУСКИ",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f).padding(start = 4.dp)
-                )
-            }
+            OcScreenHeader(
+                title = "Запуски",
+                subtitle = "Журнал агента: шаги, токены и стоимость",
+                onMenu = { scope.launch { drawerState.open() } }
+            )
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -311,6 +302,7 @@ private fun RunCard(
                     } else {
                         append("Токены: нет данных")
                     }
+                    if (run.provider.isNotBlank()) append(" · ${run.provider}")
                     if (run.model.isNotBlank()) append(" · ${run.model}")
                 },
                 style = MaterialTheme.typography.bodySmall,

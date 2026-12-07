@@ -55,12 +55,70 @@ data class JarvisSettings(
     /** "dark" | "light". */
     val themeMode: String = "dark",
     /** Акцентный цвет тёмной темы, #RRGGBB. */
-    val accentDark: String = "#FFA000",
+    val accentDark: String = "#3B5CF6",
     /** Акцентный цвет светлой темы, #RRGGBB. */
-    val accentLight: String = "#FFA000",
+    val accentLight: String = "#3B5CF6",
     /** JSON с настройками поведения AgentProfile. */
-    val agentProfile: String = ""
+    val agentProfile: String = "",
+    /** Несколько провайдеров; пустой список означает «взять legacy-поля». */
+    val providers: List<AiProvider> = emptyList(),
+    val activeProviderId: String = "",
+    val activeModel: String = ""
 ) {
+    /** Все провайдеры: сохранённые или один из старых полей. */
+    val allProviders: List<AiProvider>
+        get() = providers.ifEmpty {
+            listOf(
+                ProviderPresets.legacy(
+                    baseUrl = baseUrl,
+                    apiKey = apiKey,
+                    model = model,
+                    inputPrice = inputPricePerMillion,
+                    outputPrice = outputPricePerMillion
+                )
+            )
+        }
+
+    val resolvedProvider: AiProvider
+        get() {
+            val all = allProviders
+            return all.firstOrNull { it.id == activeProviderId } ?: all.first()
+        }
+
+    val resolvedModel: AiModel
+        get() {
+            val provider = resolvedProvider
+            return provider.model(activeModel)
+                ?: provider.models.firstOrNull()
+                ?: AiModel(model, model, inputPricePerMillion, outputPricePerMillion)
+        }
+
+    val resolvedBaseUrl: String get() = resolvedProvider.baseUrl
+    val resolvedApiKey: String get() = resolvedProvider.apiKey
+    val resolvedModelId: String get() = resolvedModel.id
+    val resolvedProviderId: String get() = resolvedProvider.id
+
+    /** Ветка или расписание может работать своей моделью, не меняя глобальную. */
+    fun forSelection(providerId: String?, model: String?): JarvisSettings {
+        val all = allProviders
+        val provider = providerId?.takeIf { id -> all.any { it.id == id } }
+            ?.let { id -> all.first { it.id == id } }
+            ?: resolvedProvider
+        val targetModel = model?.takeIf { id -> provider.models.any { it.id == id } }
+            ?: provider.models.firstOrNull()?.id
+            ?: resolvedModelId
+        return copy(
+            activeProviderId = provider.id,
+            activeModel = targetModel,
+            baseUrl = provider.baseUrl,
+            apiKey = provider.apiKey,
+            model = targetModel
+        )
+    }
+
+    fun providerById(id: String?): AiProvider? =
+        id?.let { wanted -> allProviders.firstOrNull { it.id == wanted } }
+
     companion object {
         const val DEFAULT_BASE_URL = "https://api.deepseek.com"
         const val DEFAULT_MODEL = "deepseek-chat"
@@ -83,6 +141,8 @@ interface SettingsSource {
 }
 
 class SettingsRepository(private val context: Context) : SettingsSource {
+
+    private val secrets = SecretStore(context)
 
     object Keys {
         val baseUrl = stringPreferencesKey("base_url")
@@ -117,12 +177,16 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val accentDark = stringPreferencesKey("accent_dark")
         val accentLight = stringPreferencesKey("accent_light")
         val agentProfile = stringPreferencesKey("agent_profile")
+        val providers = stringPreferencesKey("ai_providers")
+        val activeProviderId = stringPreferencesKey("active_provider_id")
+        val activeModel = stringPreferencesKey("active_model")
+        val themeRedesign = booleanPreferencesKey("theme_redesign_applied")
     }
 
     val settings: Flow<JarvisSettings> = context.dataStore.data.map { p ->
         JarvisSettings(
             baseUrl = p[Keys.baseUrl] ?: JarvisSettings.DEFAULT_BASE_URL,
-            apiKey = p[Keys.apiKey] ?: "",
+            apiKey = secrets.decrypt(p[Keys.apiKey] ?: ""),
             model = p[Keys.model] ?: JarvisSettings.DEFAULT_MODEL,
             systemPrompt = p[Keys.systemPrompt] ?: JarvisSettings.DEFAULT_SYSTEM_PROMPT,
             agentAutonomy = p[Keys.agentAutonomy] ?: "auto",
@@ -149,9 +213,14 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             inputDeviceKey = p[Keys.inputDeviceKey] ?: "",
             onboardingDone = p[Keys.onboardingDone] ?: false,
             themeMode = p[Keys.themeMode] ?: "dark",
-            accentDark = p[Keys.accentDark] ?: "#FFA000",
-            accentLight = p[Keys.accentLight] ?: "#FFA000",
-            agentProfile = p[Keys.agentProfile] ?: ""
+            accentDark = p[Keys.accentDark] ?: "#3B5CF6",
+            accentLight = p[Keys.accentLight] ?: "#3B5CF6",
+            agentProfile = p[Keys.agentProfile] ?: "",
+            providers = AiProviderCodec.decode(p[Keys.providers] ?: "").map {
+                it.copy(apiKey = secrets.decrypt(it.apiKey))
+            },
+            activeProviderId = p[Keys.activeProviderId] ?: "",
+            activeModel = p[Keys.activeModel] ?: ""
         )
     }
 
@@ -159,9 +228,9 @@ class SettingsRepository(private val context: Context) : SettingsSource {
 
     suspend fun save(value: JarvisSettings) {
         context.dataStore.edit { p ->
-            p[Keys.baseUrl] = value.baseUrl
-            p[Keys.apiKey] = value.apiKey
-            p[Keys.model] = value.model
+            p[Keys.baseUrl] = value.resolvedBaseUrl
+            p[Keys.apiKey] = secrets.encrypt(value.resolvedApiKey)
+            p[Keys.model] = value.resolvedModelId
             p[Keys.systemPrompt] = value.systemPrompt
             p[Keys.agentAutonomy] = value.agentAutonomy
             p[Keys.agentMaxSteps] = value.agentMaxSteps
@@ -190,16 +259,36 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.accentDark] = value.accentDark
             p[Keys.accentLight] = value.accentLight
             p[Keys.agentProfile] = value.agentProfile
+            p[Keys.providers] = AiProviderCodec.encode(
+                value.allProviders.map { provider ->
+                    provider.copy(apiKey = secrets.encrypt(provider.apiKey))
+                }
+            )
+            p[Keys.activeProviderId] = value.resolvedProviderId
+            p[Keys.activeModel] = value.resolvedModelId
+            p[Keys.themeRedesign] = true
         }
     }
 
-    /** Одноразовая замена старого заводского характера на новый. */
+    /** Одноразовые миграции: старый характер и старый оранжевый акцент. */
     suspend fun migrateDefaults() {
+        val prefs = context.dataStore.data.first()
         val current = current()
+        var next = current
         val legacyFormat = current.systemPrompt.contains("1–3 предложения") &&
             current.systemPrompt.contains("без markdown")
         if (current.systemPrompt == JarvisSettings.LEGACY_SYSTEM_PROMPT || legacyFormat) {
-            save(current.copy(systemPrompt = JarvisSettings.DEFAULT_SYSTEM_PROMPT))
+            next = next.copy(systemPrompt = JarvisSettings.DEFAULT_SYSTEM_PROMPT)
+        }
+        if (prefs[Keys.themeRedesign] != true) {
+            // Старый заводской акцент был оранжевым; новый дизайн — синий.
+            if (next.accentDark.equals("#FFA000", ignoreCase = true)) next = next.copy(accentDark = "#3B5CF6")
+            if (next.accentLight.equals("#FFA000", ignoreCase = true)) next = next.copy(accentLight = "#3B5CF6")
+        }
+        if (next != current) {
+            save(next)
+        } else if (prefs[Keys.themeRedesign] != true) {
+            context.dataStore.edit { it[Keys.themeRedesign] = true }
         }
     }
 }

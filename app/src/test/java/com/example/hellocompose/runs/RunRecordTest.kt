@@ -35,6 +35,15 @@ class RunRecordTest {
     }
 
     @Test
+    fun usesModelPriceStoredInRun() {
+        val run = record(prompt = 1_000_000, completion = 1_000_000).copy(
+            inputPricePerMillion = "3.00",
+            outputPricePerMillion = "15.00"
+        )
+        assertEquals(18.0, run.costUsd(0.30, 1.20), 0.000001)
+    }
+
+    @Test
     fun countsToolCallsAndFailedSteps() {
         val run = record(
             steps = listOf(

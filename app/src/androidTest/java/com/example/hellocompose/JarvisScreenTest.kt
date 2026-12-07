@@ -3,6 +3,7 @@ package com.example.hellocompose
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -72,13 +73,14 @@ class JarvisScreenTest {
     @Test
     fun showsTitleAndListeningState() {
         render()
-        composeRule.onNodeWithText("ДРУГ").assertIsDisplayed()
+        composeRule.onAllNodesWithText("ДРУГ")[0].assertIsDisplayed()
         composeRule.onNodeWithText("Слушаю кодовое слово").assertIsDisplayed()
     }
 
     @Test
     fun showsMetrics() {
         render()
+        composeRule.onNodeWithText("Состояние").performClick()
         composeRule.onNodeWithText("CPU приложения: 42% (1 ядро = 100%, ядер 8)").assertIsDisplayed()
         composeRule.onNodeWithText("GPU: 31% (MTK sysfs)").assertIsDisplayed()
         composeRule.onNodeWithText("RAM: 210 МБ · heap 45 МБ · потоков 23").assertIsDisplayed()
@@ -116,6 +118,7 @@ class JarvisScreenTest {
                 error = "Нет разрешения на микрофон"
             )
         )
+        composeRule.onNodeWithText("Состояние").performClick()
         composeRule.onNodeWithText("Ошибка: Нет разрешения на микрофон").assertIsDisplayed()
     }
 
@@ -129,6 +132,7 @@ class JarvisScreenTest {
                 lastAnswer = "Сейчас три часа дня."
             )
         )
+        composeRule.onNodeWithText("Состояние").performClick()
         composeRule.onNodeWithText("Вопрос: сколько времени").assertIsDisplayed()
         composeRule.onNodeWithText("Ответ: Сейчас три часа дня.").assertIsDisplayed()
     }
@@ -136,7 +140,7 @@ class JarvisScreenTest {
     @Test
     fun warnsAboutShortWakePhrase() {
         render(settings = JarvisSettings(apiKey = "sk-test", wakeWord = "ух ты ж"))
-        composeRule.onNodeWithText("ИИ").performClick()
+        composeRule.onNodeWithText("Прослушивание").performClick()
         composeRule.onNodeWithText("Слишком много слов", substring = true)
             .performScrollTo()
             .assertIsDisplayed()

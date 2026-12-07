@@ -9,7 +9,7 @@
 | **JVM (unit)** | `app/src/test/java/…` | секунды | логику без Android: промпты, цикл агента, парсинг, планировщики, HTML, документы |
 | **Instrumented** | `app/src/androidTest/java/…` | ~1 мин | реальный Compose-UI и Vosk на эмуляторе |
 
-Текущее состояние: **131 JVM-тест, 0 падений** и **13 instrumented-тестов, 0 падений**
+Текущее состояние: **143 JVM-теста, 0 падений** и **13 instrumented-тестов, 0 падений**
 на эмуляторе `Pixel_API35`. На Xiaomi/HyperOS instrumented-тесты блокируются системой —
 гонять на эмуляторе.
 
@@ -19,17 +19,18 @@
 |---|---:|---|
 | `wake/WakeWordMatcherTest` | 17 | кодовое слово: регистр, пунктуация, «ё», ослышки, латиница, многословные фразы, склейка коротких слов, пропуск слова, ложные срабатывания |
 | `wake/WakeWordTrackerTest` | 10 | пауза между сегментами Vosk, окно 3 с, порядок слов, сброс, пустой final |
-| `ai/AiClientTest` | 6 | OpenAI-совместимый ответ, SSE-стриминг, tool_calls, ошибки HTTP, отсутствие ключа |
+| `ai/AiClientTest` | 10 | OpenAI-совместимый ответ, SSE-стриминг, tool_calls, ошибки HTTP, отсутствие ключа, Anthropic `/v1/messages`, tool_use и SSE |
 | `ai/AgentRunnerTest` | 4 | вызов инструмента, финальный отчёт при бюджете, отмена HTTP, память и правила в промпте |
 | `ai/AgentPromptTest` | 3 | профиль поведения, примеры, порядок слоёв промпта |
 | `ai/AgentTraceTest` | 2 | накопление стрима и очистка после финала |
 | `chat/HtmlArtifactsTest` | 6 | маркеры HTML, запрет небезопасных путей, CSP, санитайзер, тема |
 | `data/AgentProfileTest` | 4 | значения по умолчанию, JSON, миграция, настройки |
+| `data/ProviderTest` | 7 | JSON провайдеров, миграция legacy, выбор модели ветки, цены, пресеты |
 | `documents/DocumentTextTest` | 4 | UTF-8, UTF-16, CP1251, очистка и обрезка текста |
 | `mcp/McpClientTest` | 3 | discovery, вызов инструмента, ошибка сервера |
 | `metrics/MetricsSamplerTest` | 7 | CPU/RAM/GPU-парсинг, проценты, мусор |
 | `reminders/ReminderScheduleTest` | 6 | ежедневные, будни, свои дни, интервал, перенос после «Готово» |
-| `runs/RunRecordTest` | 3 | стоимость по тарифу, отсутствие usage, подсчёт шагов |
+| `runs/RunRecordTest` | 4 | стоимость по тарифу, тариф модели из запуска, отсутствие usage, подсчёт шагов |
 | `schedule/ScheduleTimeTest` | 5 | следующий запуск, будни, свои дни, описание |
 | `skills/FetchUrlSkillTest` | 3 | извлечение текста, блокировка локальных адресов, схемы |
 | `skills/ScheduleSkillsTest` | 3 | разбор времени, повторов и дней |
@@ -42,7 +43,7 @@
 | `proactive/ProactiveSummaryTest` | 4 | просроченные/сегодняшние задачи и напоминания, пустая сводка |
 | `skills/CommunicationRoutesTest` | 5 | номер/имя, нормализация, tel/sms URI, совпадение по номеру, конец события |
 | `backup/BackupManagerTest` | 6 | разбор бэкапа, версия, обязательные секции, счётчики, пустой бэкап |
-| **Итого** | **131** | |
+| **Итого** | **143** | |
 
 Вспомогательный файл `ai/FakeRepository.kt` — фейковый источник настроек для
 `AgentRunnerTest`.

@@ -116,7 +116,10 @@ object AgentRunner {
                         completionTokens = usage.completionTokens,
                         totalTokens = usage.totalTokens,
                         usageReported = usage.reported,
-                        model = settings.model,
+                        model = settings.resolvedModelId,
+                        provider = settings.resolvedProvider.name,
+                        inputPricePerMillion = settings.resolvedModel.inputPrice,
+                        outputPricePerMillion = settings.resolvedModel.outputPrice,
                         source = source,
                         error = error,
                         steps = snapshot.map {

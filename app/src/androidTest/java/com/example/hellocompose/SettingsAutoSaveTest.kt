@@ -2,7 +2,7 @@ package com.example.hellocompose
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -51,13 +51,13 @@ class SettingsAutoSaveTest {
     @Test
     fun wakeWordPersistsWithoutSaveButton() {
         composeRule.setContent { JarvisApp(repository) }
-        composeRule.waitUntil(10_000) {
-            composeRule.onAllNodesWithText("Ветки диалога").fetchSemanticsNodes().isNotEmpty()
+        composeRule.waitUntil(20_000) {
+            composeRule.onAllNodesWithTag("open_drawer").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithText("☰").performClick()
-        composeRule.onNodeWithText("Настройки").performClick()
-        composeRule.onNodeWithText("ИИ").performScrollTo().performClick()
+        composeRule.onNodeWithTag("open_drawer").performClick()
+        composeRule.onNodeWithTag("open_settings").performClick()
+        composeRule.onNodeWithText("Прослушивание").performScrollTo().performClick()
         composeRule.onNodeWithTag("wake_word")
             .performScrollTo()
             .performTextReplacement("робот")

@@ -124,6 +124,8 @@ object AgentScheduleRepository {
                         .put("lastStatus", schedule.lastStatus)
                         .put("lastAnswer", schedule.lastAnswer)
                         .put("branchId", schedule.branchId)
+                        .put("providerId", schedule.providerId)
+                        .put("model", schedule.model)
                 )
             }
             file.writeText(array.toString())
@@ -160,7 +162,9 @@ object AgentScheduleRepository {
                             lastRunAt = o.optLong("lastRunAt", 0L),
                             lastStatus = o.optString("lastStatus"),
                             lastAnswer = o.optString("lastAnswer"),
-                            branchId = o.optString("branchId")
+                            branchId = o.optString("branchId"),
+                            providerId = o.optString("providerId"),
+                            model = o.optString("model")
                         )
                     )
                 }
