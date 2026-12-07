@@ -1,5 +1,5 @@
-> **⬇️ [Скачать последний APK — 3.10-drug](https://github.com/otlejal/Drug/raw/redesign/opencode-mobile/dist/Drug-3.10-drug.apk)**<br>
-> Android 7.0+ · 59,1 МБ · SHA256 `CCA60D51F09BA30D558E0B18C44DE2E21BD45E2F1871E831CBC4EF4BEA017C06`
+> **⬇️ [Скачать последний APK — 3.11-drug](https://github.com/otlejal/Drug/raw/redesign/opencode-mobile/dist/Drug-3.11-drug.apk)**<br>
+> Android 7.0+ · 59,3 МБ · SHA256 `795B880ADC6292329364E66426C331EAA55D5FAA7A071EA770DCFAD4A585F803`
 
 # Друг (Jarvis)
 
@@ -44,6 +44,10 @@
   откроет набор номера или SMS-приложение с готовым текстом.
 - HTML-карточки `show_html` с inline CSS/JS в песочнице, кнопка «Развернуть».
 - PDF/TXT-документы: импорт, извлечение текста, чтение порциями через `read_document`.
+- **SSH-серверы:** добавьте VPS, домашний сервер или NAS с паролем или ключом
+  (RSA/ECDSA/Ed25519). Пароли, ключи и парольные фразы шифруются Android Keystore,
+  отпечаток ключа сервера закрепляется при первом подключении. Агент умеет
+  `ssh_exec` (команды), `ssh_upload` и `ssh_download` (SFTP, до 5 МБ).
 - Докачка моделей: обрыв сети или перезапуск приложения не начинают загрузку с нуля —
   она продолжается с места обрыва.
 - Поиск в интернете без API-ключа (DuckDuckGo) и чтение страниц.
@@ -192,11 +196,11 @@ scripts/                           env / build / test / emulator
 
 ## Текущий релиз
 
-- **Версия:** `3.10-drug` (`versionCode 22`)
-- **Файл:** [`dist/Drug-3.10-drug.apk`](dist/Drug-3.10-drug.apk)
+- **Версия:** `3.11-drug` (`versionCode 23`)
+- **Файл:** [`dist/Drug-3.11-drug.apk`](dist/Drug-3.11-drug.apk)
 - **Размер:** 54,2 МБ
-- **SHA256:** `CCA60D51F09BA30D558E0B18C44DE2E21BD45E2F1871E831CBC4EF4BEA017C06`
-- **Тесты:** 180 JVM-тестов и 22 instrumented-теста, падений нет.
+- **SHA256:** `795B880ADC6292329364E66426C331EAA55D5FAA7A071EA770DCFAD4A585F803`
+- **Тесты:** 200 JVM-тестов и 28 instrumented-тестов, падений нет.
 
 ## Ограничения
 

@@ -12,8 +12,8 @@ android {
         applicationId = "com.example.hellocompose"
         minSdk = 24
         targetSdk = 35
-        versionCode = 22
-        versionName = "3.10-drug"
+        versionCode = 23
+        versionName = "3.11-drug"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -53,7 +53,8 @@ android {
         resources.excludes += setOf(
             "META-INF/AL2.0",
             "META-INF/LGPL2.1",
-            "META-INF/DEPENDENCIES"
+            "META-INF/DEPENDENCIES",
+            "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
         )
     }
 }
@@ -100,6 +101,11 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.26.2")
     implementation("org.tukaani:xz:1.10")
 
+    // SSH servers: pure-Java client with modern algorithms.
+    // BouncyCastle (already used by PDFBox) enables curve25519 kex and ed25519 keys.
+    implementation("com.github.mwiede:jsch:0.2.26")
+    implementation("org.bouncycastle:bcprov-jdk15to18:1.72")
+
     // Logging
     implementation("com.jakewharton.timber:timber:5.0.1")
 
@@ -112,6 +118,10 @@ dependencies {
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     // Real org.json for JVM tests (the android.jar stub returns null)
     testImplementation("org.json:json:20240303")
+    // In-process SSH server for SshClient integration tests
+    testImplementation("org.apache.sshd:sshd-core:2.20.1")
+    testImplementation("org.apache.sshd:sshd-sftp:2.20.1")
+    testImplementation("org.slf4j:slf4j-nop:2.0.13")
 
     // Instrumented (on-device) tests
     androidTestImplementation(composeBom)

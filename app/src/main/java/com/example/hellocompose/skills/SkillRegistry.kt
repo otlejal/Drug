@@ -53,7 +53,11 @@ object SkillRegistry {
         DeviceInfoSkill(),
         WriteFileSkill(),
         ListFilesSkill(),
-        ReadFileSkill()
+        ReadFileSkill(),
+        SshListSkill(),
+        SshExecSkill(),
+        SshUploadSkill(),
+        SshDownloadSkill()
     )
 
     fun all(): List<Skill> = skills

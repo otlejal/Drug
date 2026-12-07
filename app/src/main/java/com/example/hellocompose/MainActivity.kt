@@ -56,6 +56,7 @@ import com.example.hellocompose.ui.OnboardingScreen
 import com.example.hellocompose.ui.ProvidersScreen
 import com.example.hellocompose.ui.RunsScreen
 import com.example.hellocompose.ui.SchedulesScreen
+import com.example.hellocompose.ui.SshServersScreen
 import com.example.hellocompose.ui.TriggersScreen
 import com.example.hellocompose.ui.theme.JarvisTheme
 import com.example.hellocompose.ui.theme.accentColor
@@ -374,6 +375,7 @@ fun JarvisApp(
     var showSchedules by remember { mutableStateOf(false) }
     var showProviders by remember { mutableStateOf(false) }
     var showTriggers by remember { mutableStateOf(false) }
+    var showSsh by remember { mutableStateOf(false) }
     var pendingNewTask by remember { mutableStateOf(false) }
     var pendingRemindersPage by remember { mutableStateOf(false) }
 
@@ -521,6 +523,13 @@ fun JarvisApp(
                 }
             )
 
+            showSsh -> SshServersScreen(
+                onBack = {
+                    showSsh = false
+                    showSettings = true
+                }
+            )
+
             showRuns -> RunsScreen(
                 settings = settings,
                 onBack = {
@@ -620,6 +629,10 @@ fun JarvisApp(
                 onOpenTriggers = {
                     showSettings = false
                     showTriggers = true
+                },
+                onOpenSsh = {
+                    showSettings = false
+                    showSsh = true
                 },
                 torchPermissionGranted = cameraGranted,
                 onRequestTorchPermission = {

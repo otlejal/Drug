@@ -38,7 +38,8 @@ object AgentRunner {
         "update_agent_profile", "reset_agent_profile",
         "open_app", "open_url", "set_alarm", "set_volume", "torch",
         "create_event", "call_contact", "send_sms",
-        "share_text", "copy_clipboard", "media_control"
+        "share_text", "copy_clipboard", "media_control",
+        "ssh_exec", "ssh_upload", "ssh_download"
     )
 
     /** Безопасные инструменты, которым подтверждение только мешает. */

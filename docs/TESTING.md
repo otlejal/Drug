@@ -9,7 +9,7 @@
 | **JVM (unit)** | `app/src/test/java/…` | секунды | логику без Android: промпты, цикл агента, парсинг, планировщики, HTML, документы |
 | **Instrumented** | `app/src/androidTest/java/…` | ~1 мин | реальный Compose-UI и Vosk на эмуляторе |
 
-Текущее состояние: **180 JVM-тестов, 0 падений** и **22 instrumented-теста, 0 падений**
+Текущее состояние: **200 JVM-тестов, 0 падений** и **28 instrumented-тестов, 0 падений**
 на эмуляторе `Pixel_API35`. На Xiaomi/HyperOS instrumented-тесты блокируются системой —
 гонять на эмуляторе.
 
@@ -47,9 +47,12 @@
 | `triggers/BluetoothTriggerRulesTest` | 7 | фильтр имени, включение правил, кулдауны, тихие часы, «в машине» |
 | `memory/FactAutoCaptureTest` | 9 | разбор JSON и списка, секреты, дедуп, MockWebServer-запрос |
 | `runs/PendingRunTest` | 4 | снимок запуска, шаги, null-ветка, битый JSON |
+| `ssh/SshServerTest` | 9 | валидация, адрес, шифрование секретов в JSON, битые записи |
+| `ssh/SshFormatTest` | 6 | усечение вывода, формат результата, SHA-256 отпечатка |
+| `ssh/SshClientIntegrationTest` | 5 | живой SSH-сервер: команда, код выхода, пароль, SFTP, пути |
 | `skills/CommunicationRoutesTest` | 5 | номер/имя, нормализация, tel/sms URI, совпадение по номеру, конец события |
 | `backup/BackupManagerTest` | 6 | разбор бэкапа, версия, обязательные секции, счётчики, пустой бэкап |
-| **Итого** | **180** | |
+| **Итого** | **200** | |
 
 Вспомогательный файл `ai/FakeRepository.kt` — фейковый источник настроек для
 `AgentRunnerTest`.
@@ -62,6 +65,10 @@
 | `OnboardingScreenTest` | на первом экране есть провайдеры и кнопка «Загрузить модели» |
 | `TriggersScreenTest` | отдельная страница: правила, GPS, Bluetooth и «В машине», места |
 | `BluetoothTriggerTest` | уведомление «Вы в машине» и запись в журнал; тихие часы подавляют |
+| `SshScreenTest` | страница SSH, диалог добавления, переключение на ключ |
+| `SshStoreTest` | секреты в `ssh_servers.json` зашифрованы, отпечаток ключа сохраняется |
+| `SshRuntimeTest` | JSch и BouncyCastle Ed25519/X25519 загружаются на Android; отказ без краха |
+| `SshSkillLiveTest` | живой `ssh_exec` против внешнего сервера (включается флагами) |
 | `ModelResumeTest` | докачка модели: `.part` + `Range: bytes=N-` |
 | `NotesEditTest` | долгий тап по задаче и заметке открывает редактирование текста |
 | `SettingsAutoSaveTest` | смена кодового слова сохраняется сама, без кнопки «Сохранить» |
@@ -89,6 +96,20 @@
 ```powershell
 .\gradlew.bat testDebugUnitTest --tests "com.example.hellocompose.ai.AgentRunnerTest"
 ```
+
+Живой SSH-тест (нужен доступный сервер; на эмуляторе хост — `10.0.2.2`):
+
+```powershell
+.\gradlew.bat connectedDebugAndroidTest `
+  "-Pandroid.testInstrumentationRunnerArguments.class=com.example.hellocompose.SshSkillLiveTest" `
+  "-Pandroid.testInstrumentationRunnerArguments.sshHost=10.0.2.2" `
+  "-Pandroid.testInstrumentationRunnerArguments.sshPort=2222" `
+  "-Pandroid.testInstrumentationRunnerArguments.sshUser=test" `
+  "-Pandroid.testInstrumentationRunnerArguments.sshPassword=test"
+```
+
+Без флагов `SshSkillLiveTest` ничего не делает, поэтому обычный прогон не зависит
+от внешнего сервера.
 
 Отчёты:
 - JVM: `app\build\reports\tests\testDebugUnitTest\index.html`

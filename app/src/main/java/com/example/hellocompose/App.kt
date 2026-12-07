@@ -19,6 +19,7 @@ import com.example.hellocompose.schedule.AgentScheduleRepository
 import com.example.hellocompose.schedule.ScheduleNotifier
 import com.example.hellocompose.schedule.ScheduleScheduler
 import com.example.hellocompose.skills.Sandbox
+import com.example.hellocompose.ssh.SshServerStore
 import com.example.hellocompose.ai.ToolPolicy
 import com.example.hellocompose.service.UiPrefs
 import androidx.glance.appwidget.updateAll
@@ -55,6 +56,7 @@ class App : Application() {
         DeviceControl.init(this)
         TorchController.init(this)
         Sandbox.init(this)
+        SshServerStore.init(this)
         ToolPolicy.load(UiPrefs.toolModes(this))
         kotlinx.coroutines.CoroutineScope(
             kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default

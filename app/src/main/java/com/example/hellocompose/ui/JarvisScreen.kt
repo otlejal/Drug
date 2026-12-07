@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -141,6 +142,7 @@ fun JarvisScreen(
     onOpenSchedules: () -> Unit = {},
     onOpenProviders: () -> Unit = {},
     onOpenTriggers: () -> Unit = {},
+    onOpenSsh: () -> Unit = {},
     torchPermissionGranted: Boolean = false,
     onRequestTorchPermission: () -> Unit = {},
     contactsCalendarGranted: Boolean = false,
@@ -246,6 +248,7 @@ fun JarvisScreen(
         SettingsCategory("Поведение", Icons.Outlined.Tune, "Характер и стиль"),
         SettingsCategory("Память", Icons.Outlined.Storage, "Факты и сводки"),
         SettingsCategory("Данные", Icons.Outlined.Storage, "Резервная копия"),
+        SettingsCategory("SSH-серверы", Icons.Outlined.Terminal, "Команды и файлы"),
         SettingsCategory("Навыки и MCP", Icons.Outlined.Extension,
             if (settings.mcpServers.isBlank()) "Локальные инструменты" else "MCP настроен")
     )
@@ -304,6 +307,8 @@ fun JarvisScreen(
                         onClick = {
                             if (category.title == "Триггеры") {
                                 onOpenTriggers()
+                            } else if (category.title == "SSH-серверы") {
+                                onOpenSsh()
                             } else {
                                 currentCategory = category.title
                                 settingsQuery = ""
