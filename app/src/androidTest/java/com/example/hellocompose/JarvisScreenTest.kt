@@ -108,6 +108,40 @@ class JarvisScreenTest {
     }
 
     @Test
+    fun backupPasswordDialogValidates() {
+        render()
+        composeRule.onNodeWithText("Данные").performScrollTo().performClick()
+        composeRule.onNodeWithText("Экспорт с паролем").performScrollTo().performClick()
+        composeRule.onNodeWithText("Пароль для резервной копии").assertIsDisplayed()
+        composeRule.onNodeWithText("Экспортировать").performClick()
+        composeRule.onNodeWithText("Пароль должен быть не короче 8 символов")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Отмена").performClick()
+    }
+
+    @Test
+    fun showsProactiveSettings() {
+        render(settings = JarvisSettings(apiKey = "sk-test", proactiveEnabled = true))
+        composeRule.onNodeWithText("Проактивность").performScrollTo().performClick()
+        composeRule.onNodeWithText("Утренняя сводка").assertIsDisplayed()
+        composeRule.onNodeWithText("Время сводки: 09:00").assertIsDisplayed()
+        composeRule.onNodeWithText("Проверить сейчас")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun showsBehaviorSettings() {
+        render()
+        composeRule.onNodeWithText("Поведение").performScrollTo().performClick()
+        composeRule.onNodeWithText("Обращение").assertIsDisplayed()
+        composeRule.onNodeWithText("Длина ответа").assertIsDisplayed()
+        composeRule.onNodeWithText("Мастер-промпт")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun showsMetrics() {
         render()
         composeRule.onNodeWithText("Состояние").performClick()

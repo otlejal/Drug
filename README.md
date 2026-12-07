@@ -218,7 +218,7 @@ scripts/                           env / build / test / emulator
 - **Файл:** [`dist/Drug-3.13-drug.apk`](dist/Drug-3.13-drug.apk)
 - **Размер:** 54,2 МБ
 - **SHA256:** `329B4267E67E2119FDF999A9DD79604FDC21DD094091803ED1E91ED5F2FB2E05`
-- **Тесты:** 222 JVM-теста и 33 instrumented-теста, падений нет.
+- **Тесты:** 222 JVM-теста и 42 instrumented-теста, падений нет.
 - **Подпись:** собственный ключ `CN=Drug` (SHA-256 сертификата
   `a82a8f7934d3314f9b2922b9d7a4e27f3ef194af2351a1a2fc334ca80491c2ef`).
 
