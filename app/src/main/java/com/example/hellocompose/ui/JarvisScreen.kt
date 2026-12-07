@@ -113,6 +113,8 @@ fun JarvisScreen(
     onOpenSchedules: () -> Unit = {},
     torchPermissionGranted: Boolean = false,
     onRequestTorchPermission: () -> Unit = {},
+    contactsCalendarGranted: Boolean = false,
+    onRequestContactsCalendarPermission: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val selectedModelReady = installedModelIds.contains(settings.modelId)
@@ -582,6 +584,21 @@ fun JarvisScreen(
                         else "Разрешить фонарик (камера)"
                     )
                 }
+
+                OutlinedButton(
+                    onClick = onRequestContactsCalendarPermission,
+                    enabled = !contactsCalendarGranted,
+                    modifier = Modifier.fillMaxWidth().testTag("contacts_calendar_permission")
+                ) {
+                    Text(
+                        if (contactsCalendarGranted) "Контакты, звонки, SMS и календарь: доступ есть"
+                        else "Разрешить контакты, звонки, SMS и календарь"
+                    )
+                }
+                Text(
+                    "Нужно для поиска контактов, прямых звонков, SMS и событий календаря.",
+                    style = MaterialTheme.typography.bodySmall
+                )
 
                 Text("Автономность", style = MaterialTheme.typography.titleSmall)
                 listOf(

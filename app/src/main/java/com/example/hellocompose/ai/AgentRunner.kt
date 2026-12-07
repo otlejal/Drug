@@ -35,6 +35,7 @@ object AgentRunner {
         "create_schedule", "update_schedule", "delete_schedule", "run_schedule_now",
         "update_agent_profile", "reset_agent_profile",
         "open_app", "open_url", "set_alarm", "set_volume", "torch",
+        "create_event", "call_contact", "send_sms",
         "share_text", "copy_clipboard", "media_control"
     )
 

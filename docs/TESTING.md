@@ -9,7 +9,7 @@
 | **JVM (unit)** | `app/src/test/java/…` | секунды | логику без Android: промпты, цикл агента, парсинг, планировщики, HTML, документы |
 | **Instrumented** | `app/src/androidTest/java/…` | ~1 мин | реальный Compose-UI и Vosk на эмуляторе |
 
-Текущее состояние: **103 JVM-теста, 0 падений**. Instrumented-тесты есть, но на
+Текущее состояние: **108 JVM-тестов, 0 падений**. Instrumented-тесты есть, но на
 Xiaomi/HyperOS блокируются системой — гонять на эмуляторе.
 
 ## JVM-тесты
@@ -38,7 +38,8 @@ Xiaomi/HyperOS блокируются системой — гонять на э�
 | `skills/DateTimeParsingTest` | 6 | epoch, ISO со смещением, дата/время, срок до конца дня |
 | `proactive/ProactiveTimeTest` | 4 | следующее время сводки и границы дня |
 | `proactive/ProactiveSummaryTest` | 4 | просроченные/сегодняшние задачи и напоминания, пустая сводка |
-| **Итого** | **103** | |
+| `skills/CommunicationRoutesTest` | 5 | номер/имя, нормализация, tel/sms URI, совпадение по номеру, конец события |
+| **Итого** | **108** | |
 
 Вспомогательный файл `ai/FakeRepository.kt` — фейковый источник настроек для
 `AgentRunnerTest`.
@@ -154,7 +155,7 @@ I ActivityTaskManager: START ... cmp=com.example.hellocompose/.MainActivity ... 
 
 ```powershell
 .\scripts\test.ps1 -All
-# ожидаемо: ALL GREEN, unit tests=103 failures=0
+# ожидаемо: ALL GREEN, unit tests=108 failures=0
 ```
 
 Если менялись только доки или ресурсы — достаточно `testDebugUnitTest`, но перед
