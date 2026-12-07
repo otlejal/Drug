@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +26,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -37,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -53,9 +59,13 @@ import com.example.hellocompose.data.AiModel
 import com.example.hellocompose.data.AiProvider
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.data.ProviderPresets
+import com.example.hellocompose.ai.AiClient
 import com.example.hellocompose.model.ModelDownloadState
 import com.example.hellocompose.reminders.ReminderPermissions
 import com.example.hellocompose.speech.SpeechModels
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun OnboardingScreen(
@@ -73,6 +83,11 @@ fun OnboardingScreen(
     var protocol by remember { mutableStateOf(settings.resolvedProvider.protocol) }
     var providerName by remember { mutableStateOf(settings.resolvedProvider.name) }
     var modelName by remember { mutableStateOf(settings.resolvedModelId) }
+    var models by remember { mutableStateOf(settings.resolvedProvider.models) }
+    var modelsExpanded by remember { mutableStateOf(false) }
+    var loadingModels by remember { mutableStateOf(false) }
+    var modelsMessage by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
     var modelId by remember {
         mutableStateOf(settings.modelId.ifBlank { SpeechModels.DEFAULT_ID })
     }
@@ -146,7 +161,9 @@ fun OnboardingScreen(
                             providerName = preset.name
                             protocol = preset.protocol
                             baseUrl = preset.baseUrl
+                            models = preset.models
                             modelName = preset.models.firstOrNull()?.id.orEmpty()
+                            modelsMessage = ""
                             error = ""
                         },
                         label = { Text(preset.name) }
@@ -168,6 +185,96 @@ fun OnboardingScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        loadingModels = true
+                        modelsMessage = ""
+                        val cleanUrl = baseUrl.trim().ifBlank { JarvisSettings.DEFAULT_BASE_URL }
+                        val provider = AiProvider(
+                            id = "onboarding",
+                            name = providerName.ifBlank { AiProvider.hostName(cleanUrl) },
+                            protocol = protocol,
+                            baseUrl = cleanUrl,
+                            apiKey = apiKey.trim(),
+                            models = models
+                        )
+                        scope.launch {
+                            runCatching {
+                                withContext(Dispatchers.IO) { AiClient().listModels(provider) }
+                            }.onSuccess { fetched ->
+                                val known = models.associateBy { it.id }
+                                val merged = fetched.map { fresh ->
+                                    val old = known[fresh.id]
+                                    if (old == null) fresh else fresh.copy(
+                                        name = old.name.ifBlank { fresh.name },
+                                        inputPrice = old.inputPrice,
+                                        outputPrice = old.outputPrice
+                                    )
+                                }
+                                models = merged
+                                if (merged.isNotEmpty() && merged.none { it.id == modelName }) {
+                                    modelName = merged.first().id
+                                }
+                                modelsMessage = "Загружено моделей: ${merged.size}"
+                            }.onFailure {
+                                modelsMessage = "Не удалось загрузить: ${it.message}"
+                            }
+                            loadingModels = false
+                        }
+                    },
+                    enabled = !loadingModels && apiKey.isNotBlank() && baseUrl.isNotBlank(),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (loadingModels) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text("Загрузить модели")
+                    }
+                }
+                Box {
+                    OutlinedButton(
+                        onClick = { modelsExpanded = true },
+                        enabled = models.isNotEmpty()
+                    ) { Text("Выбрать") }
+                    DropdownMenu(
+                        expanded = modelsExpanded,
+                        onDismissRequest = { modelsExpanded = false }
+                    ) {
+                        models.forEach { item ->
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text(item.title)
+                                        Text(
+                                            item.id,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    modelName = item.id
+                                    modelsExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            if (modelsMessage.isNotBlank()) {
+                Text(
+                    text = modelsMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             OutlinedTextField(
                 value = modelName,
                 onValueChange = { modelName = it },
@@ -320,14 +427,21 @@ fun OnboardingScreen(
                     return@Button
                 }
                 val cleanUrl = baseUrl.trim().ifBlank { JarvisSettings.DEFAULT_BASE_URL }
-                val cleanModel = modelName.trim().ifBlank { JarvisSettings.DEFAULT_MODEL }
+                val cleanModel = modelName.trim()
+                    .ifBlank { models.firstOrNull()?.id ?: JarvisSettings.DEFAULT_MODEL }
+                val finalModels = buildList {
+                    addAll(models)
+                    if (none { it.id == cleanModel }) {
+                        add(AiModel(cleanModel, cleanModel))
+                    }
+                }
                 val provider = AiProvider(
                     id = "onboarding",
                     name = providerName.ifBlank { AiProvider.hostName(cleanUrl) },
                     protocol = protocol,
                     baseUrl = cleanUrl,
                     apiKey = apiKey.trim(),
-                    models = listOf(AiModel(cleanModel, cleanModel))
+                    models = finalModels
                 )
                 onSave(
                     settings.copy(

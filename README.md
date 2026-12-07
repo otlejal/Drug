@@ -1,5 +1,5 @@
 > **⬇️ [Скачать последний APK — 3.7-drug](https://github.com/otlejal/Drug/raw/redesign/opencode-mobile/dist/Drug-3.7-drug.apk)**<br>
-> Android 7.0+ · 59,0 МБ · SHA256 `CA62066DFEBDD1EFAB0FA6D7E0797747C2023484F4D50B32D693033142248F77`
+> Android 7.0+ · 59,0 МБ · SHA256 `887702BB5AA385B7EAAA17DED90069BF40233324F470E0FEBF295256EE5498B4`
 
 # Друг (Jarvis)
 
@@ -44,6 +44,8 @@
   откроет набор номера или SMS-приложение с готовым текстом.
 - HTML-карточки `show_html` с inline CSS/JS в песочнице, кнопка «Развернуть».
 - PDF/TXT-документы: импорт, извлечение текста, чтение порциями через `read_document`.
+- Докачка моделей: обрыв сети или перезапуск приложения не начинают загрузку с нуля —
+  она продолжается с места обрыва.
 - Поиск в интернете без API-ключа (DuckDuckGo) и чтение страниц.
 - Журнал запусков: шаги, ошибки, источник, токены и оценка стоимости.
 - **Несколько провайдеров:** DeepSeek, OpenAI, Anthropic, OpenRouter, Groq и
@@ -179,8 +181,8 @@ scripts/                           env / build / test / emulator
 - **Версия:** `3.7-drug` (`versionCode 19`)
 - **Файл:** [`dist/Drug-3.7-drug.apk`](dist/Drug-3.7-drug.apk)
 - **Размер:** 54,2 МБ
-- **SHA256:** `CA62066DFEBDD1EFAB0FA6D7E0797747C2023484F4D50B32D693033142248F77`
-- **Тесты:** 131 JVM-тест, падений нет.
+- **SHA256:** `887702BB5AA385B7EAAA17DED90069BF40233324F470E0FEBF295256EE5498B4`
+- **Тесты:** 143 JVM-теста и 16 instrumented-тестов, падений нет.
 
 ## Ограничения
 

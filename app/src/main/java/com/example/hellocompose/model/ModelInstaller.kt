@@ -16,7 +16,11 @@ import java.util.zip.ZipInputStream
 
 /**
  * Downloads and unpacks Vosk models into filesDir/models/<id>.
- * Supports .zip and .7z archives; each archive must contain one top-level folder.
+ *
+ * Загрузка возобновляемая: недокачанный файл лежит в filesDir/downloads с
+ * расширением `.part`, при следующем запуске запрос идёт с `Range: bytes=N-`.
+ * Внутри одной попытки есть несколько ретраев, поэтому короткий обрыв сети не
+ * роняет загрузку.
  */
 class ModelInstaller(private val context: Context) {
 
@@ -28,6 +32,16 @@ class ModelInstaller(private val context: Context) {
     fun modelsRoot(): File = File(context.filesDir, "models")
 
     fun modelDir(id: String): File = File(modelsRoot(), id)
+
+    private fun downloadsRoot(): File = File(context.filesDir, "downloads").apply { mkdirs() }
+
+    private fun archiveFile(model: SpeechModel): File {
+        val extension = if (model.isSevenZip) ".7z" else ".zip"
+        return File(downloadsRoot(), "${model.id}$extension")
+    }
+
+    private fun unpackDir(model: SpeechModel): File =
+        File(downloadsRoot(), "${model.id}-files")
 
     fun isReady(id: String): Boolean {
         val dir = modelDir(id)
@@ -41,7 +55,7 @@ class ModelInstaller(private val context: Context) {
     fun installedIds(): Set<String> =
         SpeechModels.ALL.map { it.id }.filter { isReady(it) }.toSet()
 
-    /** Old single-model layout: files/vosk-model-ru -> files/models/small-ru-0.22 */
+    /** Старый single-model layout: files/vosk-model-ru -> files/models/small-ru-0.22 */
     fun migrateLegacy() {
         val legacy = File(context.filesDir, "vosk-model-ru")
         val target = modelDir(SpeechModels.DEFAULT_ID)
@@ -67,17 +81,21 @@ class ModelInstaller(private val context: Context) {
         }
 
     private fun installFromFiles(model: SpeechModel, onProgress: (Int) -> Unit): File {
-        val unpackDir = File(context.cacheDir, "model-files")
-        unpackDir.deleteRecursively()
-        unpackDir.mkdirs()
+        val unpackDir = unpackDir(model).apply { mkdirs() }
+        var installed = false
         try {
             val base = model.fileBaseUrl!!.trimEnd('/')
+            var completed = model.files.count { File(unpackDir, it).isFile }
+            onProgress((completed * 100) / model.files.size.coerceAtLeast(1))
             model.files.forEachIndexed { index, path ->
                 val target = File(unpackDir, path)
-                target.parentFile?.mkdirs()
-                downloadTo("$base/$path", target)
-                Timber.d("Downloaded %s (%d/%d)", path, index + 1, model.files.size)
-                onProgress(((index + 1) * 100) / model.files.size)
+                if (!target.isFile) {
+                    target.parentFile?.mkdirs()
+                    downloadFile("$base/$path", target) { }
+                    completed++
+                    Timber.d("Downloaded %s (%d/%d)", path, completed, model.files.size)
+                    onProgress((completed * 100) / model.files.size.coerceAtLeast(1))
+                }
             }
             val target = modelDir(model.id)
             target.deleteRecursively()
@@ -85,27 +103,45 @@ class ModelInstaller(private val context: Context) {
             if (!unpackDir.renameTo(target)) {
                 unpackDir.copyRecursively(target, overwrite = true)
             }
+            installed = true
             Timber.i("Model %s installed to %s", model.id, target.absolutePath)
             onProgress(100)
             return target
         } finally {
-            unpackDir.deleteRecursively()
+            // Успешную папку уже перенесли; недокачанную оставляем для продолжения.
+            if (installed) unpackDir.deleteRecursively()
         }
     }
 
     private fun installFromArchive(model: SpeechModel, onProgress: (Int) -> Unit): File {
-        val extension = if (model.isSevenZip) ".7z" else ".zip"
-        val archive = File(context.cacheDir, "model-download$extension")
-        val unpackDir = File(context.cacheDir, "model-unpack")
+        val archive = archiveFile(model)
+        val part = File(archive.parentFile, archive.name + ".part")
+        val unpackDir = File(downloadsRoot(), "${model.id}-unpack")
         unpackDir.deleteRecursively()
         unpackDir.mkdirs()
+        var installed = false
 
         try {
-            downloadFile(model.url, archive, onProgress)
-            if (model.isSevenZip) extract7z(archive, unpackDir) else extractZip(archive, unpackDir)
+            if (!archive.isFile) {
+                if (part.isFile && part.length() > 0) {
+                    Timber.i("Resuming model %s from %d bytes", model.id, part.length())
+                }
+                downloadFile(model.url, archive, onProgress)
+            }
+            onProgress(99)
+            try {
+                if (model.isSevenZip) extract7z(archive, unpackDir) else extractZip(archive, unpackDir)
+            } catch (e: Exception) {
+                // Битая или недокачанная версия архива: следующий раз скачаем заново.
+                archive.delete()
+                throw e
+            }
 
             val root = unpackDir.listFiles()?.firstOrNull { it.isDirectory }
-                ?: throw IOException("В архиве нет папки модели")
+                ?: run {
+                    archive.delete()
+                    throw IOException("В архиве нет папки модели")
+                }
 
             val target = modelDir(model.id)
             target.deleteRecursively()
@@ -113,36 +149,78 @@ class ModelInstaller(private val context: Context) {
             if (!root.renameTo(target)) {
                 root.copyRecursively(target, overwrite = true)
             }
+            installed = true
             Timber.i("Model %s installed to %s", model.id, target.absolutePath)
+            archive.delete()
             onProgress(100)
             return target
         } finally {
-            archive.delete()
-            unpackDir.deleteRecursively()
+            // Битой архив хранить смысла нет; недокачанный .part остаётся.
+            if (unpackDir.exists()) unpackDir.deleteRecursively()
+            if (installed) archive.delete()
         }
     }
 
-    private fun downloadTo(url: String, target: File) {
-        val request = Request.Builder().url(url).build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code} для $url")
-            val body = response.body ?: throw IOException("Пустое тело ответа")
-            body.byteStream().use { input ->
-                target.outputStream().use { output -> input.copyTo(output, 128 * 1024) }
+    /**
+     * Скачивает файл в [target], продолжая с `.part`, если он уже есть.
+     * Повторяет попытку при сетевой ошибке; при фатальной — оставляет `.part`.
+     */
+    private fun downloadFile(url: String, target: File, onProgress: (Int) -> Unit) {
+        target.parentFile?.mkdirs()
+        val part = File(target.parentFile, target.name + ".part")
+        if (target.isFile && target.length() > 0) return
+        if (target.isFile) target.delete()
+
+        var lastError: IOException? = null
+        repeat(MAX_ATTEMPTS) { attempt ->
+            try {
+                downloadOnce(url, part, onProgress)
+                if (part.isFile) {
+                    if (target.exists()) target.delete()
+                    if (!part.renameTo(target)) {
+                        part.copyTo(target, overwrite = true)
+                        part.delete()
+                    }
+                }
+                return
+            } catch (e: IOException) {
+                lastError = e
+                Timber.w(e, "Download attempt %d failed for %s", attempt + 1, url)
+                if (attempt < MAX_ATTEMPTS - 1) {
+                    Thread.sleep(RETRY_DELAYS_MS[attempt])
+                }
             }
         }
+        throw lastError ?: IOException("Не удалось скачать $url")
     }
 
-    private fun downloadFile(url: String, target: File, onProgress: (Int) -> Unit) {
-        val request = Request.Builder().url(url).build()
+    private fun downloadOnce(url: String, part: File, onProgress: (Int) -> Unit) {
+        val existing = if (part.isFile) part.length() else 0L
+        val request = Request.Builder()
+            .url(url)
+            .apply { if (existing > 0) header("Range", "bytes=$existing-") }
+            .build()
+
         http.newCall(request).execute().use { response ->
+            if (response.code == 416 && existing > 0) {
+                // Сервер больше не отдаёт этот диапазон: начинаем файл заново.
+                part.delete()
+                throw IOException("Диапазон не совпал, скачиваю заново")
+            }
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} при скачивании модели")
             val body = response.body ?: throw IOException("Пустое тело ответа")
-            val total = body.contentLength()
+
+            val append = response.code == 206 && existing > 0
+            if (!append && part.exists()) part.delete()
+            val already = if (append) existing else 0L
+            val total = when {
+                body.contentLength() > 0 -> already + body.contentLength()
+                else -> -1L
+            }
             body.byteStream().use { input ->
-                target.outputStream().use { output ->
-                    val buffer = ByteArray(128 * 1024)
-                    var written = 0L
+                part.outputStream(append = append).use { output ->
+                    val buffer = ByteArray(BUFFER_SIZE)
+                    var written = already
                     var lastPercent = -1
                     while (true) {
                         val read = input.read(buffer)
@@ -150,7 +228,7 @@ class ModelInstaller(private val context: Context) {
                         output.write(buffer, 0, read)
                         written += read
                         if (total > 0) {
-                            val percent = ((written * 100) / total).toInt()
+                            val percent = ((written * 100) / total).toInt().coerceIn(0, 100)
                             if (percent != lastPercent) {
                                 lastPercent = percent
                                 onProgress(percent)
@@ -161,6 +239,9 @@ class ModelInstaller(private val context: Context) {
             }
         }
     }
+
+    private fun File.outputStream(append: Boolean): java.io.OutputStream =
+        java.io.FileOutputStream(this, append)
 
     private fun extractZip(archive: File, dest: File) {
         ZipInputStream(archive.inputStream().buffered()).use { input ->
@@ -191,7 +272,7 @@ class ModelInstaller(private val context: Context) {
                 } else {
                     target.parentFile?.mkdirs()
                     target.outputStream().use { out ->
-                        val buffer = ByteArray(128 * 1024)
+                        val buffer = ByteArray(BUFFER_SIZE)
                         while (true) {
                             val read = sevenZ.read(buffer)
                             if (read < 0) break
@@ -210,5 +291,11 @@ class ModelInstaller(private val context: Context) {
             throw IOException("Небезопасный путь в архиве: $name")
         }
         return target
+    }
+
+    companion object {
+        private const val BUFFER_SIZE = 128 * 1024
+        private const val MAX_ATTEMPTS = 4
+        private val RETRY_DELAYS_MS = longArrayOf(1_000, 3_000, 8_000)
     }
 }

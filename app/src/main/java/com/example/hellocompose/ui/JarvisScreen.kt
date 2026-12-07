@@ -706,6 +706,15 @@ fun JarvisScreen(
                         modifier = Modifier.testTag("open_ui_voice_command")
                     )
                 }
+                OutlinedButton(
+                    onClick = onTestAi,
+                    modifier = Modifier.fillMaxWidth().testTag("test_ai")
+                ) {
+                    Text("Проверить ИИ")
+                }
+                if (testResult.isNotBlank()) {
+                    Text(testResult, style = MaterialTheme.typography.bodySmall)
+                }
             }
 
             Section("Агент", expanded["Агент"] == true, { toggleSection(expanded, "Агент") }, visible = currentCategory == "Агент") {
@@ -1127,16 +1136,12 @@ fun JarvisScreen(
                 )
             }
 
-            Text(
-                "Изменения сохраняются автоматически",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            OutlinedButton(onClick = onTestAi, modifier = Modifier.fillMaxWidth()) {
-                Text("Проверить ИИ")
-            }
-            if (testResult.isNotBlank()) {
-                Text(testResult, style = MaterialTheme.typography.bodySmall)
+            if (currentCategory == null) {
+                Text(
+                    "Изменения сохраняются автоматически",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

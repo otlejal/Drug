@@ -138,6 +138,16 @@ class JarvisScreenTest {
     }
 
     @Test
+    fun testAiButtonOnlyOnAiPage() {
+        render()
+        composeRule.onNodeWithText("Проверить ИИ").assertDoesNotExist()
+        composeRule.onNodeWithText("ИИ").performClick()
+        composeRule.onNodeWithText("Проверить ИИ")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun warnsAboutShortWakePhrase() {
         render(settings = JarvisSettings(apiKey = "sk-test", wakeWord = "ух ты ж"))
         composeRule.onNodeWithText("Прослушивание").performClick()
