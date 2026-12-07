@@ -59,8 +59,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hellocompose.ai.AgentPrompt
+import com.example.hellocompose.backup.BackupManager
 import com.example.hellocompose.data.AgentProfile
 import com.example.hellocompose.data.AgentProfileHistory
 import com.example.hellocompose.data.JarvisSettings
@@ -80,7 +82,10 @@ import com.example.hellocompose.speech.SpeechModel
 import com.example.hellocompose.speech.VoiceCatalog
 import com.example.hellocompose.ui.theme.AccentPresets
 import com.example.hellocompose.ui.theme.accentColor
+import com.example.hellocompose.widget.TasksWidget
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Stateless UI so it can be rendered in Compose tests without Android services.
@@ -127,8 +132,52 @@ fun JarvisScreen(
     val notificationsGranted = remember(notificationTick) {
         ReminderPermissions.notificationsGranted(context)
     }
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    var backupStatus by remember { mutableStateOf("") }
+    var pendingImport by remember { mutableStateOf<BackupManager.Backup?>(null) }
     val scope = rememberCoroutineScope()
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching {
+                    val text = withContext(Dispatchers.IO) { BackupManager.export(context) }
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use {
+                            it.write(text.toByteArray(Charsets.UTF_8))
+                        } ?: error("не удалось открыть файл")
+                    }
+                }.onSuccess {
+                    backupStatus = "Резервная копия сохранена"
+                }.onFailure {
+                    backupStatus = "Ошибка экспорта: ${it.message}"
+                }
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching {
+                    val raw = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use {
+                            it.readText()
+                        }
+                    } ?: error("не удалось прочитать файл")
+                    if (raw.length > 20_000_000) error("файл слишком большой")
+                    BackupManager.parse(raw) ?: error("это не резервная копия «Друга»")
+                }.onSuccess {
+                    pendingImport = it
+                    backupStatus = ""
+                }.onFailure {
+                    backupStatus = "Ошибка импорта: ${it.message}"
+                }
+            }
+        }
+    }
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
     val expanded = remember {
         mutableStateMapOf(
             "Оформление" to false,
@@ -141,6 +190,7 @@ fun JarvisScreen(
             "Проактивность" to false,
             "Поведение" to false,
             "Память" to false,
+            "Данные" to false,
             "Навыки и MCP" to false
         )
     }
@@ -916,6 +966,35 @@ fun JarvisScreen(
                 }
             }
 
+            Section("Данные", expanded["Данные"] == true, { toggleSection(expanded, "Данные") }) {
+                Text(
+                    "Резервная копия заметок, задач, диалогов и журнала запусков. " +
+                        "Импорт заменит текущие данные после подтверждения.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedButton(
+                    onClick = {
+                        exportLauncher.launch("Drug-backup-${System.currentTimeMillis()}.json")
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("backup_export")
+                ) {
+                    Text("Экспорт в файл")
+                }
+                OutlinedButton(
+                    onClick = {
+                        importLauncher.launch(
+                            arrayOf("application/json", "text/plain", "application/octet-stream")
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("backup_import")
+                ) {
+                    Text("Импорт из файла")
+                }
+                if (backupStatus.isNotBlank()) {
+                    Text(backupStatus, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
             Section("Навыки и MCP", expanded["Навыки и MCP"] == true, { toggleSection(expanded, "Навыки и MCP") }) {
                 Text(
                     "Встроенные навыки: " + SkillRegistry.all().joinToString(", ") { it.name },
@@ -942,6 +1021,38 @@ fun JarvisScreen(
                 Text(testResult, style = MaterialTheme.typography.bodySmall)
             }
         }
+    }
+
+    pendingImport?.let { backup ->
+        AlertDialog(
+            onDismissRequest = { pendingImport = null },
+            title = { Text("Импорт резервной копии") },
+            text = {
+                Text(
+                    BackupManager.describe(backup.counts) +
+                        "\n\nТекущие заметки, задачи, диалоги и журнал будут заменены."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val chosen = backup
+                    pendingImport = null
+                    scope.launch {
+                        runCatching {
+                            withContext(Dispatchers.IO) { BackupManager.restore(context, chosen) }
+                        }.onSuccess {
+                            runCatching { TasksWidget().updateAll(context) }
+                            backupStatus = "Данные импортированы"
+                        }.onFailure {
+                            backupStatus = "Ошибка импорта: ${it.message}"
+                        }
+                    }
+                }) { Text("Заменить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingImport = null }) { Text("Отмена") }
+            }
+        )
     }
 
     if (showPromptPreview) {

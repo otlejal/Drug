@@ -81,6 +81,20 @@ object ChatRepository {
         }
     }
 
+    /** Перечитать ветки после импорта резервной копии. */
+    fun reload(context: Context) {
+        synchronized(lock) {
+            file = File(context.filesDir, FILE_NAME)
+            val reloaded = load()
+            _branches.value = reloaded
+            initialized = true
+            val active = activeBranchId.value
+            if (reloaded.none { it.id == active }) {
+                activeBranchId.value = reloaded.firstOrNull()?.id
+            }
+        }
+    }
+
     fun branch(id: String): Branch? = _branches.value.firstOrNull { it.id == id }
 
     /**

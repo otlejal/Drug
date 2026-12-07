@@ -54,6 +54,15 @@ object NotesRepository {
         }
     }
 
+    /** Перечитать файл после импорта резервной копии. */
+    fun reload(context: Context) {
+        synchronized(lock) {
+            file = File(context.filesDir, FILE_NAME)
+            load()
+            initialized = true
+        }
+    }
+
     fun addTask(text: String, dueAt: Long = 0L): TaskItem {
         val item = TaskItem(
             id = UUID.randomUUID().toString(),

@@ -92,6 +92,15 @@ object RunRepository {
         }
     }
 
+    /** Перечитать журнал после импорта резервной копии. */
+    fun reload(context: Context) {
+        synchronized(lock) {
+            file = File(context.filesDir, FILE_NAME)
+            _runs.value = load()
+            initialized = true
+        }
+    }
+
     fun record(run: RunRecord) {
         if (!initialized) return
         val clean = run.copy(

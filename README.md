@@ -1,5 +1,5 @@
-> **⬇️ [Скачать последний APK — 3.3-drug](https://github.com/otlejal/Drug/raw/main/dist/Drug-3.3-drug.apk)**<br>
-> Android 7.0+ · 54,2 МБ · SHA256 `085A889590F1F653768543267F4CF0DDA846097510428B8D199688765B1108EA`
+> **⬇️ [Скачать последний APK — 3.4-drug](https://github.com/otlejal/Drug/raw/main/dist/Drug-3.4-drug.apk)**<br>
+> Android 7.0+ · 54,2 МБ · SHA256 `700E9D175DEBEA2DB2428E0658ABB1CC11D6E3DE48B9F5EFFA95B9A65D2041C8`
 
 # Друг (Jarvis)
 
@@ -57,6 +57,11 @@
 - Агент ищет по прошлым диалогам инструментом `search_history`: нормализация,
   русский стемминг и синонимы, без внешних эмбеддингов.
 - Факты о пользователе сохраняются между ветками и попадают в промпт.
+
+### Данные
+- Экспорт и импорт заметок, задач, диалогов и журнала запусков в один JSON-файл.
+- Импорт заменяет текущие данные после подтверждения и показывает количество
+  заметок, задач, веток, сообщений и запусков.
 
 ## Установка
 
@@ -123,6 +128,7 @@ app/src/main/java/com/example/hellocompose/
 ├── notes/                         заметки и задачи
 ├── schedule/                      расписания агента и WorkManager
 ├── proactive/                     утренняя сводка и просроченные задачи
+├── backup/                        экспорт/импорт заметок, диалогов и журнала
 ├── reminders/                     напоминания, привычки, таймеры
 ├── documents/                     импорт PDF/TXT
 ├── memory/                        факты о пользователе
@@ -148,7 +154,7 @@ scripts/                           env / build / test / emulator
 |---|---|
 | [docs/JARVIS.md](docs/JARVIS.md) | что умеет приложение, архитектура, данные, ограничения |
 | [docs/AGENT.md](docs/AGENT.md) | «Друг» как ИИ-агент: что есть, чего не хватает, план развития |
-| [docs/TZ.md](docs/TZ.md) | формальное ТЗ агента, требования AG-01…AG-26, критерии приёмки |
+| [docs/TZ.md](docs/TZ.md) | формальное ТЗ агента, требования AG-01…AG-27, критерии приёмки |
 | [docs/REMINDERS.md](docs/REMINDERS.md) | напоминания, привычки и таймеры: требования, модель, ограничения Android |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | что сделано, что отложено, идеи на будущее |
 | [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) | тулчейн, пути, воспроизведение, troubleshooting |
@@ -158,11 +164,11 @@ scripts/                           env / build / test / emulator
 
 ## Текущий релиз
 
-- **Версия:** `3.3-drug` (`versionCode 15`)
-- **Файл:** [`dist/Drug-3.3-drug.apk`](dist/Drug-3.3-drug.apk)
+- **Версия:** `3.4-drug` (`versionCode 16`)
+- **Файл:** [`dist/Drug-3.4-drug.apk`](dist/Drug-3.4-drug.apk)
 - **Размер:** 54,2 МБ
-- **SHA256:** `085A889590F1F653768543267F4CF0DDA846097510428B8D199688765B1108EA`
-- **Тесты:** 108 JVM-тестов, падений нет.
+- **SHA256:** `700E9D175DEBEA2DB2428E0658ABB1CC11D6E3DE48B9F5EFFA95B9A65D2041C8`
+- **Тесты:** 114 JVM-тестов, падений нет.
 
 ## Ограничения
 
