@@ -37,6 +37,9 @@ data class JarvisSettings(
     val proactiveEnabled: Boolean = false,
     /** Время утренней сводки в минутах от полуночи. */
     val proactiveMinute: Int = 9 * 60,
+    /** Вечерний дайджест: итоги дня и планы на завтра. */
+    val eveningDigestEnabled: Boolean = false,
+    val eveningDigestMinute: Int = 20 * 60,
     /** Событийные триггеры: просроченные задачи и календарь. */
     val triggersEnabled: Boolean = true,
     val triggerOverdueTasks: Boolean = true,
@@ -196,6 +199,8 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val followUpEnabled = booleanPreferencesKey("follow_up_enabled")
         val proactiveEnabled = booleanPreferencesKey("proactive_enabled")
         val proactiveMinute = intPreferencesKey("proactive_minute")
+        val eveningDigestEnabled = booleanPreferencesKey("evening_digest_enabled")
+        val eveningDigestMinute = intPreferencesKey("evening_digest_minute")
         val triggersEnabled = booleanPreferencesKey("triggers_enabled")
         val triggerOverdueTasks = booleanPreferencesKey("trigger_overdue_tasks")
         val triggerCalendarSoon = booleanPreferencesKey("trigger_calendar_soon")
@@ -253,6 +258,8 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             followUpEnabled = p[Keys.followUpEnabled] ?: true,
             proactiveEnabled = p[Keys.proactiveEnabled] ?: false,
             proactiveMinute = (p[Keys.proactiveMinute] ?: (9 * 60)).coerceIn(0, 1439),
+            eveningDigestEnabled = p[Keys.eveningDigestEnabled] ?: false,
+            eveningDigestMinute = (p[Keys.eveningDigestMinute] ?: (20 * 60)).coerceIn(0, 1439),
             triggersEnabled = p[Keys.triggersEnabled] ?: true,
             triggerOverdueTasks = p[Keys.triggerOverdueTasks] ?: true,
             triggerCalendarSoon = p[Keys.triggerCalendarSoon] ?: true,
@@ -313,6 +320,8 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.followUpEnabled] = value.followUpEnabled
             p[Keys.proactiveEnabled] = value.proactiveEnabled
             p[Keys.proactiveMinute] = value.proactiveMinute
+            p[Keys.eveningDigestEnabled] = value.eveningDigestEnabled
+            p[Keys.eveningDigestMinute] = value.eveningDigestMinute
             p[Keys.triggersEnabled] = value.triggersEnabled
             p[Keys.triggerOverdueTasks] = value.triggerOverdueTasks
             p[Keys.triggerCalendarSoon] = value.triggerCalendarSoon

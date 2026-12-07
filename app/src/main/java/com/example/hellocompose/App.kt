@@ -9,6 +9,7 @@ import com.example.hellocompose.device.DeviceControl
 import com.example.hellocompose.device.TorchController
 import com.example.hellocompose.documents.DocumentRepository
 import com.example.hellocompose.memory.MemoryRepository
+import com.example.hellocompose.memory.EntityRepository
 import com.example.hellocompose.notes.NotesRepository
 import com.example.hellocompose.phone.PhoneFiles
 import com.example.hellocompose.proactive.ProactiveScheduler
@@ -44,6 +45,7 @@ class App : Application() {
         ChatDrafts.init(this)
         NotesRepository.init(this)
         MemoryRepository.init(this)
+        EntityRepository.init(this)
         ReminderRepository.init(this)
         RunRepository.init(this)
         RunRecovery.recover(this)

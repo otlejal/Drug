@@ -1,7 +1,7 @@
 # Безопасность «Друга»
 
-**Версия документа:** 1.2  
-**Актуально для:** `3.14-drug` (`versionCode 26`)  
+**Версия документа:** 1.3  
+**Актуально для:** `3.15-drug` (`versionCode 27`)  
 **Код:** `app/src/main/java/com/example/hellocompose`  
 **Назначение:** единая карта того, что уже защищено, где границы, какие есть
 риски и что менять, если добавляешь новую возможность.
@@ -61,6 +61,7 @@
 | API-ключи провайдеров | DataStore (внутри JSON) | Android Keystore, AES-GCM | Нет |
 | SSH-серверы | `filesDir/ssh_servers.json` | Пароль, ключ, passphrase — `enc:v1:` | Нет |
 | Память (факты) | `filesDir/facts.json` | Нет | Нет |
+| Память (сущности) | `filesDir/entities.json` | Нет | Нет |
 | Заметки и задачи | `filesDir/notes.json` | Нет | **Да** |
 | Диалоги, сводки, шаги | `filesDir/conversations.json` | Нет | **Да** |
 | Журнал запусков | `filesDir/runs.json` | Нет | **Да** |
@@ -499,7 +500,7 @@ debug-ключом.
   ```powershell
   $bt = Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\build-tools" -Directory |
       Sort-Object Name -Descending | Select-Object -First 1
-  & "$($bt.FullName)\apksigner.bat" verify --print-certs dist\Drug-3.14-drug.apk
+  & "$($bt.FullName)\apksigner.bat" verify --print-certs dist\Drug-3.15-drug.apk
   ```
   Ожидается `CN=Drug` и SHA-256 сертификата
   `a82a8f7934d3314f9b2922b9d7a4e27f3ef194af2351a1a2fc334ca80491c2ef`.
@@ -557,7 +558,7 @@ debug-ключом.
 | Файлы телефона вживую | `PhoneFilesLiveTest` (нужен выданный доступ) |
 | Безопасность, FLAG_SECURE, шифрованный бэкап в UI | `JarvisScreenTest`, `FilesScreenTest` |
 
-Всего: **222 JVM-теста** и **43 instrumented-теста** (плюс 4 Vosk-теста,
+Всего: **232 JVM-теста** и **45 instrumented-тестов** (плюс 4 Vosk-теста,
 пропускаемые без модели).
 
 ---
@@ -627,6 +628,7 @@ debug-ключом.
 |---|---|
 | `data/SecretStore.kt` | AES-GCM через Keystore, `enc:v1:` |
 | `data/SettingsRepository.kt` | настройки, ключи `security_*` |
+| `memory/EntityRepository.kt` | сущности и связи (открытым текстом, как факты) |
 | `ai/AgentPrompt.kt` | фиксированные правила безопасности |
 | `ai/ToolPolicy.kt` | `off/ask/allow`, MCP `ask` |
 | `ai/ToolApproval.kt` | подтверждение, таймаут |

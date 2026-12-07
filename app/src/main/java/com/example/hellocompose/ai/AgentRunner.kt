@@ -4,6 +4,7 @@ import com.example.hellocompose.chat.HtmlArtifact
 import com.example.hellocompose.chat.HtmlArtifacts
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.mcp.McpClient
+import com.example.hellocompose.memory.EntityRepository
 import com.example.hellocompose.memory.MemoryRepository
 import com.example.hellocompose.runs.PendingRun
 import com.example.hellocompose.runs.PendingRunStore
@@ -34,6 +35,7 @@ object AgentRunner {
     private val WRITE_TOOLS = setOf(
         "add_note", "add_task", "complete_task", "write_file",
         "remember_fact", "forget_fact",
+        "remember_entity", "link_entities", "forget_entity",
         "set_reminder", "set_timer", "cancel_reminder", "snooze_reminder",
         "create_schedule", "update_schedule", "delete_schedule", "run_schedule_now",
         "update_agent_profile", "reset_agent_profile",
@@ -374,10 +376,14 @@ object AgentRunner {
         channel: String
     ): String {
         val facts = runCatching { MemoryRepository.promptBlock() }.getOrDefault("")
+        val entities = runCatching { EntityRepository.promptBlock() }.getOrDefault("")
+        val memory = listOf(facts, entities)
+            .filter { it.isNotBlank() }
+            .joinToString("\n\n")
         return AgentPrompt.build(
             settings = settings,
             channel = channel,
-            memory = facts,
+            memory = memory,
             summary = summary
         )
     }

@@ -1,8 +1,8 @@
 # ТЗ: ИИ-агент «Друг»
 
-- **Версия:** 2.4
-- **Статус:** P0, P1 и P2 реализованы полностью. Готовы аудит, стриминг, расписание, HTML-карточки, настройка поведения, документы, Markdown, голос как инструмент, утренняя сводка, поиск по истории, календарь, контакты, звонки, SMS, резервные копии, устойчивое кодовое слово, живые настройки, несколько провайдеров, новый дизайн, докачка моделей, редактирование заметок, событийные триггеры, GPS-места, Bluetooth и «в машине», тихие часы, ретраи 429/5xx, автоматическое запоминание фактов, восстановление прерванных запусков, SSH-серверы, доступ к файлам телефона, настройки безопасности, шифрованные бэкапы, тема виджетов и собственная подпись release.
-- **Версия приложения:** `3.14-drug` (`versionCode 26`).
+- **Версия:** 2.5
+- **Статус:** P0, P1 и P2 реализованы полностью. Готовы аудит, стриминг, расписание, HTML-карточки, настройка поведения, документы, Markdown, голос как инструмент, утренняя и вечерняя сводки, поиск по истории, календарь, контакты, звонки, SMS, резервные копии, устойчивое кодовое слово, живые настройки, несколько провайдеров, новый дизайн, докачка моделей, редактирование заметок, событийные триггеры, GPS-места, Bluetooth и «в машине», тихие часы, ретраи 429/5xx, автоматическое запоминание фактов, память по сущностям, восстановление прерванных запусков, SSH-серверы, доступ к файлам телефона, настройки безопасности, шифрованные бэкапы, тема виджетов и собственная подпись release.
+- **Версия приложения:** `3.15-drug` (`versionCode 27`).
 - **Основание:** [`AGENT.md`](AGENT.md) — разбор текущего состояния и пробелов.
 - **Напоминания и таймеры:** отдельное ТЗ — [`REMINDERS.md`](REMINDERS.md).
 
@@ -138,6 +138,8 @@
 | AG-45 | Настройки безопасности (**готово**) | отдельная страница: сетевые инструменты агента, подтверждение `ssh_upload`, подтверждение записи/удаления файлов телефона, HTML-загрузка из интернета и JavaScript в карточках; песочница с квотами (5 МБ файл, 20 МБ всего, 200 файлов), защита от молчаливой перезаписи, SSRF-проверка `fetch_url` по всем DNS-адресам с ручными редиректами, `allowBackup=false` |
 | AG-46 | Дополнительная защита (**готово**) | MCP-инструменты по умолчанию `ask`; редакция ключей/паролей/токенов в трассе, ответах и журнале; опция `FLAG_SECURE` от скриншотов и recent apps; парольное шифрование бэкапа (PBKDF2 + AES-256-GCM, пароль не хранится); `FileProvider` ограничен `sandbox/`, `images/`, `documents/`; release подписан собственным keystore (не debug) |
 | AG-47 | Тема виджетов (**готово**) | «Настройки → Виджет»: только светлая или тёмная тема для виджетов «Друг» и «Задачи»; применяется сразу через `updateAll`, без прозрачности, размеров и выбора задач |
+| AG-48 | Вечерний дайджест (**готово**) | отдельное время (по умолчанию 20:00), переключатель в «Проактивность»; локально считает остаток на сегодня, просроченное и планы на завтра; свой канал `proactive_evening`, тихие часы, отдельное состояние «раз в день», «Проверить вечерний сейчас» |
+| AG-49 | Память по сущностям (**готово**) | `memory/EntityRepository.kt`: люди, проекты, места, привычки с описанием и связями; инструменты `remember_entity`, `list_entities`, `link_entities`, `forget_entity`; связи чистятся при удалении; блок сущностей добавляется в промпт и отображается в «Память» |
 
 ### P3 — потом
 
@@ -180,11 +182,12 @@ ChatScreen / JarvisService / ScheduleWorker
 | `data/AgentProfile.kt` | настраиваемое поведение |
 | `data/AgentProfileHistory.kt` | история самоизменений и отмена |
 | `memory/MemoryRepository.kt` | факты о пользователе |
+| `memory/EntityRepository.kt` | сущности (люди, проекты, места, привычки) и связи |
 | `memory/FactAutoCapture.kt` | автоизвлечение фактов после ответа агента |
 | `runs/RunRepository.kt` | журнал запусков и стоимость |
 | `runs/RunRecovery.kt` | снимок незавершённого запуска и его восстановление |
 | `schedule/` | AlarmManager + WorkManager + CRUD-инструменты |
-| `proactive/` | утренняя сводка: AlarmManager, Worker, локальный summary и уведомление |
+| `proactive/` | утренняя сводка и вечерний дайджест: AlarmManager, Worker, локальный summary и уведомления |
 | `triggers/` | события: задачи/календарь, кулдаун, тихие часы, уведомления и WorkManager |
 | `triggers/GeoPlace.kt`, `LocationTrigger.kt` | GPS-места, расстояние и геолокация |
 | `triggers/BluetoothTrigger.kt` | Bluetooth-подключение и автомобильный док |
@@ -229,6 +232,7 @@ ChatScreen / JarvisService / ScheduleWorker
 | Что | Где | Формат |
 |---|---|---|
 | Факты памяти | `filesDir/facts.json` | `[{id,text,createdAt}]` |
+| Сущности памяти | `filesDir/entities.json` | `[{id,type,name,summary,relations:[{target,label}],…}]` |
 | Заметки и задачи | `filesDir/notes.json` | у задачи есть `dueAt` (epoch ms, 0 = без срока) |
 | Состояние утренней сводки | `SharedPreferences` `proactive_state` | последний день отправки |
 | Сводка и сообщения ветки | `filesDir/conversations.json` | `summary`, `summaryUpTo`, `messages[]`; у ответа есть `voiceText` |
@@ -255,6 +259,7 @@ ChatScreen / JarvisService / ScheduleWorker
 | GPS-места | `filesDir/places.json` | `[{id,name,latitude,longitude,radiusMeters,enabled}]` |
 | Журнал триггеров | `filesDir/trigger_log.json` | последние 50 срабатываний |
 | Тихие часы и триггеры | DataStore `triggers_enabled`, `quiet_start_minute`, `quiet_end_minute` | настройки проактивности |
+| Вечерний дайджест | DataStore `evening_digest_enabled`, `evening_digest_minute`; SharedPreferences `proactive_state` → `last_day_evening` | отдельное время и состояние «раз в день» |
 | Bluetooth-триггеры | DataStore `trigger_bluetooth`, `trigger_bluetooth_name`, `trigger_car` | правила и фильтр имени |
 | Автопамять | DataStore `memory_auto_capture` | флаг автоматического запоминания |
 | Снимок запуска | `filesDir/run_pending.json` | `{id,goal,branchId,startedAt,source,provider,model,steps[]}`; удаляется на любом финале |
@@ -315,7 +320,7 @@ ChatScreen / JarvisService / ScheduleWorker
 ## 9. Критерии приёмки
 
 - [x] Сборка `assembleDebug` проходит.
-- [x] JVM-тесты проходят: **222 теста, 0 падений**, включая `AgentRunnerTest` (5 тестов), `ProviderTest`, `TriggerRulesTest`, `BluetoothTriggerRulesTest`, `FactAutoCaptureTest`, `PendingRunTest`, `GeoDistanceTest`, `QuietHoursTest`, `SshServerTest`, `SshFormatTest`, `SshClientIntegrationTest` (живой SSH-сервер), `FetchUrlGuardTest`, `PhoneFilesPathTest`, `BackupCryptoTest`, `SecretRedactorTest`, `ToolPolicyTest` и ретраи Anthropic/OpenAI.
+- [x] JVM-тесты проходят: **232 теста, 0 падений**, включая `AgentRunnerTest` (5 тестов), `ProviderTest`, `TriggerRulesTest`, `BluetoothTriggerRulesTest`, `FactAutoCaptureTest`, `EntityRepositoryTest`, `EveningSummaryTest`, `PendingRunTest`, `GeoDistanceTest`, `QuietHoursTest`, `SshServerTest`, `SshFormatTest`, `SshClientIntegrationTest` (живой SSH-сервер), `FetchUrlGuardTest`, `PhoneFilesPathTest`, `BackupCryptoTest`, `SecretRedactorTest`, `ToolPolicyTest` и ретраи Anthropic/OpenAI.
 - [x] Инструмент вызывается, результат возвращается модели, ответ сохраняется.
 - [x] При исчерпании шагов возвращается отчёт, а не ошибка.
 - [x] Память и правила агента попадают в системный промпт.
@@ -404,6 +409,13 @@ ChatScreen / JarvisService / ScheduleWorker
       шифрованного бэкапа.
 - [x] На эмуляторе: `JarvisScreenTest` переключает тему виджета на светлую и
       проверяет, что настройка уходит в состояние.
+- [x] На эмуляторе: включён вечерний дайджест, «Проверить вечерний сейчас» показал
+      уведомление в канале `proactive_evening` с заголовком «Вечерний дайджест».
+- [x] JVM: `EveningSummaryTest` проверяет остаток, просрочку, завтрашние задачи и
+      напоминания, пустой день; `ProactiveTimeTest` — границы завтрашнего дня.
+- [x] JVM: `EntityRepositoryTest` проверяет создание/обновление сущностей, связи,
+      очистку ссылок при удалении, промпт и JSON; UI-тест показывает сущности в
+      «Память».
 - [x] Release подписан собственным сертификатом `CN=Drug` (не debug), проверено
       `apksigner verify --print-certs`.
 - [ ] На устройстве: голосовой запрос проходит через агента. Код `handleQuery`
@@ -424,11 +436,13 @@ ChatScreen / JarvisService / ScheduleWorker
 
 Вопросы ниже закрыты по решению пользователя от 07.12.2026.
 
-1. **Память — автоизвлечение фактов.** Реализовано в `memory/FactAutoCapture.kt`:
-   после успешного ответа отдельный короткий запрос выделяет до 3 устойчивых фактов,
-   секреты и разовые поручения отбрасываются. Управляется переключателем
-   «Память → Запоминать автоматически» (по умолчанию включён). Память остаётся
-   списком фактов; векторные эмбеддинги не вводим, поиск по истории — локальный.
+1. **Память — автоизвлечение фактов и сущности.** Автоизвлечение реализовано в
+   `memory/FactAutoCapture.kt`: после успешного ответа отдельный короткий запрос
+   выделяет до 3 устойчивых фактов, секреты и разовые поручения отбрасываются.
+   Управляется переключателем «Память → Запоминать автоматически» (по умолчанию
+   включён). Отдельно ведётся память по сущностям — люди, проекты, места, привычки
+   и связи (`EntityRepository`). Векторные эмбеддинги не вводим, поиск по истории
+   остаётся локальным.
 2. **Надёжность — восстановление запуска.** Реализовано в `runs/RunRecovery.kt`:
    снимок пишется в `run_pending.json`, после падения процесса запуск помечается
    `INTERRUPTED`, а в ветке появляется баннер «Продолжить» с уже выполненными шагами.

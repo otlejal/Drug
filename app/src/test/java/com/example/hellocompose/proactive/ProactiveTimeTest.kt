@@ -46,4 +46,16 @@ class ProactiveTimeTest {
         assertEquals(59, endCal.get(Calendar.MINUTE))
         assertEquals(startCal.get(Calendar.DAY_OF_MONTH), endCal.get(Calendar.DAY_OF_MONTH))
     }
+
+    @Test
+    fun tomorrowRangeStartsNextDay() {
+        val (start, end) = ProactiveTime.tomorrowRange(at(20, 0))
+        val startCal = Calendar.getInstance().apply { timeInMillis = start }
+        val endCal = Calendar.getInstance().apply { timeInMillis = end }
+        assertEquals(8, startCal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(0, startCal.get(Calendar.HOUR_OF_DAY))
+        assertEquals(8, endCal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(23, endCal.get(Calendar.HOUR_OF_DAY))
+        assertTrue(end > start)
+    }
 }

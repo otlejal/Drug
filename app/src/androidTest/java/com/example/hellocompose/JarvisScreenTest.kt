@@ -10,11 +10,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.hellocompose.data.JarvisSettings
+import com.example.hellocompose.memory.EntityRepository
 import com.example.hellocompose.metrics.MetricsSnapshot
 import com.example.hellocompose.service.JarvisPhase
 import com.example.hellocompose.service.JarvisStatus
 import com.example.hellocompose.speech.SpeechModels
 import com.example.hellocompose.ui.JarvisScreen
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -25,6 +27,11 @@ class JarvisScreenTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @After
+    fun tearDown() {
+        EntityRepository.clear()
+    }
 
     private val metrics = MetricsSnapshot(
         cpuAppPercent = 42.0,
@@ -128,6 +135,29 @@ class JarvisScreenTest {
         composeRule.onNodeWithText("Проверить сейчас")
             .performScrollTo()
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun showsEveningDigestSettings() {
+        render(settings = JarvisSettings(apiKey = "sk-test", eveningDigestEnabled = true))
+        composeRule.onNodeWithText("Проактивность").performScrollTo().performClick()
+        composeRule.onNodeWithText("Вечерний дайджест")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Время дайджеста: 20:00").assertIsDisplayed()
+        composeRule.onNodeWithText("Проверить вечерний сейчас")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun showsEntityMemory() {
+        EntityRepository.upsert("project", "Проект UI", "тестовый проект")
+        render()
+        composeRule.onNodeWithText("Память").performScrollTo().performClick()
+        composeRule.onNodeWithText("Сущности").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("проект · Проект UI").assertIsDisplayed()
+        composeRule.onNodeWithText("тестовый проект").assertIsDisplayed()
     }
 
     @Test

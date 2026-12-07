@@ -14,48 +14,90 @@ import com.example.hellocompose.reminders.ReminderPermissions
 
 object ProactiveNotifier {
 
-    private const val CHANNEL_ID = "proactive_digest"
-    private const val NOTIFICATION_ID = 7101
+    private const val CHANNEL_MORNING = "proactive_digest"
+    private const val CHANNEL_EVENING = "proactive_evening"
+    private const val NOTIFICATION_MORNING = 7101
+    private const val NOTIFICATION_EVENING = 7102
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Утренняя сводка",
-            NotificationManager.IMPORTANCE_DEFAULT
-        ).apply {
-            description = "Просроченные задачи и напоминания, план на день"
-        }
-        manager.createNotificationChannel(channel)
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_MORNING,
+                "Утренняя сводка",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Просроченные задачи и напоминания, план на день"
+            }
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_EVENING,
+                "Вечерний дайджест",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Что осталось на сегодня и что запланировано на завтра"
+            }
+        )
     }
 
     fun show(context: Context, summary: ProactiveSummary) {
+        notify(
+            context = context,
+            channel = CHANNEL_MORNING,
+            notificationId = NOTIFICATION_MORNING,
+            title = summary.title(),
+            body = summary.body().ifBlank {
+                "На сегодня нет просроченных задач и напоминаний."
+            },
+            subtext = "Утренняя сводка"
+        )
+    }
+
+    fun showEvening(context: Context, summary: EveningSummary) {
+        notify(
+            context = context,
+            channel = CHANNEL_EVENING,
+            notificationId = NOTIFICATION_EVENING,
+            title = summary.title(),
+            body = summary.body().ifBlank { "На завтра ничего не запланировано." },
+            subtext = "Вечерний дайджест"
+        )
+    }
+
+    private fun notify(
+        context: Context,
+        channel: String,
+        notificationId: Int,
+        title: String,
+        body: String,
+        subtext: String
+    ) {
         if (!ReminderPermissions.notificationsGranted(context)) return
         ensureChannel(context)
-        val body = summary.body().ifBlank { "На сегодня нет просроченных задач и напоминаний." }
         val intent = Intent(context, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra(MainActivity.EXTRA_OPEN_NOTES, true)
         }
         val pending = PendingIntent.getActivity(
             context,
-            7101,
+            notificationId,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_reminder)
-            .setContentTitle(summary.title())
+            .setContentTitle(title)
             .setContentText(body.lineSequence().firstOrNull().orEmpty())
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setSubText("Утренняя сводка")
+            .setSubText(subtext)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()
         runCatching {
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
         }
     }
 }

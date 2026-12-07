@@ -3,17 +3,17 @@ package com.example.hellocompose.proactive
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.example.hellocompose.data.SettingsRepository
 import com.example.hellocompose.notes.NotesRepository
 import com.example.hellocompose.reminders.ReminderPermissions
 import com.example.hellocompose.reminders.ReminderRepository
 import com.example.hellocompose.service.UiPrefs
-import com.example.hellocompose.data.SettingsRepository
 import com.example.hellocompose.triggers.QuietHours
 import timber.log.Timber
 
 /**
- * Локальная утренняя сводка: без ИИ, без токенов и без сети.
- * Просроченные задачи/напоминания + то, что запланировано на сегодня.
+ * Локальная сводка: без ИИ, без токенов и без сети.
+ * Утром — просроченные задачи и план на день; вечером — остаток и планы на завтра.
  */
 class ProactiveWorker(
     context: Context,
@@ -26,8 +26,14 @@ class ProactiveWorker(
         ReminderRepository.init(app)
         ProactiveNotifier.ensureChannel(app)
 
+        val kind = inputData.getString(KEY_KIND) ?: ProactiveState.KIND_MORNING
         val force = inputData.getBoolean(KEY_FORCE, false)
-        if (!UiPrefs.proactiveEnabled(app) && !force) {
+        val enabled = if (kind == ProactiveState.KIND_EVENING) {
+            UiPrefs.eveningDigestEnabled(app)
+        } else {
+            UiPrefs.proactiveEnabled(app)
+        }
+        if (!enabled && !force) {
             ProactiveScheduler.reschedule(app)
             return Result.success()
         }
@@ -44,22 +50,37 @@ class ProactiveWorker(
             ProactiveScheduler.reschedule(app)
             return Result.success()
         }
-        if (!ProactiveState.shouldSend(app, now, force)) {
+        if (!ProactiveState.shouldSend(app, kind, now, force)) {
             ProactiveScheduler.reschedule(app)
             return Result.success()
         }
 
-        val (dayStart, dayEnd) = ProactiveTime.dayRange(now)
-        val summary = ProactiveSummaryBuilder.build(
-            tasks = NotesRepository.tasks.value,
-            reminders = ReminderRepository.reminders.value,
-            now = now,
-            dayStart = dayStart,
-            dayEnd = dayEnd
-        )
-        if (summary.hasContent || force) {
-            ProactiveNotifier.show(app, summary)
-            if (!force) ProactiveState.markSent(app, now)
+        if (kind == ProactiveState.KIND_EVENING) {
+            val (start, end) = ProactiveTime.tomorrowRange(now)
+            val summary = EveningSummaryBuilder.build(
+                tasks = NotesRepository.tasks.value,
+                reminders = ReminderRepository.reminders.value,
+                now = now,
+                tomorrowStart = start,
+                tomorrowEnd = end
+            )
+            if (summary.hasContent || force) {
+                ProactiveNotifier.showEvening(app, summary)
+                if (!force) ProactiveState.markSent(app, kind, now)
+            }
+        } else {
+            val (dayStart, dayEnd) = ProactiveTime.dayRange(now)
+            val summary = ProactiveSummaryBuilder.build(
+                tasks = NotesRepository.tasks.value,
+                reminders = ReminderRepository.reminders.value,
+                now = now,
+                dayStart = dayStart,
+                dayEnd = dayEnd
+            )
+            if (summary.hasContent || force) {
+                ProactiveNotifier.show(app, summary)
+                if (!force) ProactiveState.markSent(app, kind, now)
+            }
         }
         ProactiveScheduler.reschedule(app)
         return Result.success()
@@ -67,5 +88,6 @@ class ProactiveWorker(
 
     companion object {
         const val KEY_FORCE = "force"
+        const val KEY_KIND = "kind"
     }
 }

@@ -14,6 +14,8 @@ object UiPrefs {
     private const val KEY_TOOL_MODES = "tool_modes"
     private const val KEY_PROACTIVE_ENABLED = "proactive_enabled"
     private const val KEY_PROACTIVE_MINUTE = "proactive_minute"
+    private const val KEY_EVENING_ENABLED = "evening_digest_enabled"
+    private const val KEY_EVENING_MINUTE = "evening_digest_minute"
 
     fun openUiOnVoiceCommand(context: Context): Boolean =
         context.applicationContext
@@ -70,6 +72,25 @@ object UiPrefs {
             .edit()
             .putBoolean(KEY_PROACTIVE_ENABLED, enabled)
             .putInt(KEY_PROACTIVE_MINUTE, minute.coerceIn(0, 1439))
+            .apply()
+    }
+
+    fun eveningDigestEnabled(context: Context): Boolean =
+        context.applicationContext
+            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getBoolean(KEY_EVENING_ENABLED, false)
+
+    fun eveningDigestMinute(context: Context): Int =
+        context.applicationContext
+            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getInt(KEY_EVENING_MINUTE, 20 * 60)
+
+    fun setEveningDigest(context: Context, enabled: Boolean, minute: Int) {
+        context.applicationContext
+            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_EVENING_ENABLED, enabled)
+            .putInt(KEY_EVENING_MINUTE, minute.coerceIn(0, 1439))
             .apply()
     }
 }

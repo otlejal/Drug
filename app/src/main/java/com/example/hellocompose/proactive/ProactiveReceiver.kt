@@ -8,7 +8,9 @@ import timber.log.Timber
 /** Получает ежедневный alarm и передаёт работу WorkManager. */
 class ProactiveReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        runCatching { ProactiveScheduler.enqueue(context, force = false) }
+        val kind = intent.getStringExtra(ProactiveScheduler.EXTRA_KIND)
+            ?: ProactiveState.KIND_MORNING
+        runCatching { ProactiveScheduler.enqueue(context, force = false, kind = kind) }
             .onFailure { Timber.e(it, "Cannot enqueue proactive digest") }
     }
 }

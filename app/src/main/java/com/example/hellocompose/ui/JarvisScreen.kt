@@ -97,12 +97,15 @@ import com.example.hellocompose.data.AiProtocol
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.data.agentProfile
 import com.example.hellocompose.data.withAgentProfile
+import com.example.hellocompose.memory.EntityRepository
+import com.example.hellocompose.memory.EntityTypes
 import com.example.hellocompose.memory.MemoryRepository
 import com.example.hellocompose.phone.PhoneFiles
 import com.example.hellocompose.metrics.MetricsSampler
 import com.example.hellocompose.metrics.MetricsSnapshot
 import com.example.hellocompose.mic.MicDevices
 import com.example.hellocompose.proactive.ProactiveScheduler
+import com.example.hellocompose.proactive.ProactiveState
 import com.example.hellocompose.reminders.ReminderPermissions
 import com.example.hellocompose.schedule.AgentScheduleRepository
 import com.example.hellocompose.service.JarvisPhase
@@ -287,8 +290,18 @@ fun JarvisScreen(
         SettingsCategory("Агент", Icons.Outlined.Psychology, autonomyLabel(settings.agentAutonomy)),
         SettingsCategory("Проактивность", Icons.Outlined.NotificationsActive,
             when {
-                settings.triggersEnabled -> "Триггеры и тихие часы"
-                settings.proactiveEnabled -> "Сводка в ${formatMinute(settings.proactiveMinute)}"
+                settings.proactiveEnabled || settings.eveningDigestEnabled ||
+                    settings.triggersEnabled -> {
+                    buildList {
+                        if (settings.proactiveEnabled) {
+                            add("утро ${formatMinute(settings.proactiveMinute)}")
+                        }
+                        if (settings.eveningDigestEnabled) {
+                            add("вечер ${formatMinute(settings.eveningDigestMinute)}")
+                        }
+                        if (settings.triggersEnabled) add("триггеры")
+                    }.joinToString(" · ")
+                }
                 else -> "Выключена"
             }),
         SettingsCategory("Триггеры", Icons.Outlined.LocationOn,
@@ -1035,6 +1048,71 @@ fun JarvisScreen(
                 }
 
                 Divider()
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Вечерний дайджест")
+                        Text(
+                            "Что осталось на сегодня и что запланировано на завтра. " +
+                                "Только локальные данные, без ИИ.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = settings.eveningDigestEnabled,
+                        onCheckedChange = { enabled ->
+                            onSettingsChange(settings.copy(eveningDigestEnabled = enabled))
+                            if (enabled &&
+                                Build.VERSION.SDK_INT >= 33 &&
+                                !notificationsGranted
+                            ) {
+                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
+                        modifier = Modifier.testTag("evening_toggle")
+                    )
+                }
+                if (settings.eveningDigestEnabled) {
+                    TextButton(
+                        onClick = {
+                            TimePickerDialog(
+                                context,
+                                { _, hour, minute ->
+                                    onSettingsChange(
+                                        settings.copy(eveningDigestMinute = hour * 60 + minute)
+                                    )
+                                },
+                                settings.eveningDigestMinute / 60,
+                                settings.eveningDigestMinute % 60,
+                                true
+                            ).show()
+                        },
+                        modifier = Modifier.testTag("evening_time")
+                    ) {
+                        Text(
+                            "Время дайджеста: %02d:%02d".format(
+                                settings.eveningDigestMinute / 60,
+                                settings.eveningDigestMinute % 60
+                            )
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            ProactiveScheduler.runNow(context, ProactiveState.KIND_EVENING)
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("evening_test")
+                    ) {
+                        Text("Проверить вечерний сейчас")
+                    }
+                    if (!notificationsGranted) {
+                        Text(
+                            "Уведомления выключены — дайджест не сможет появиться.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+
+                Divider()
                 OutlinedButton(
                     onClick = onOpenTriggers,
                     modifier = Modifier.fillMaxWidth().testTag("open_triggers")
@@ -1221,6 +1299,51 @@ fun JarvisScreen(
                         onClick = { MemoryRepository.clear() },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Очистить память") }
+                }
+
+                Divider()
+                val entities by EntityRepository.entities.collectAsStateWithLifecycle()
+                Text("Сущности", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Люди, проекты, места и привычки со связями. Скажи: «Запомни, что " +
+                        "Аня работает над проектом X».",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                if (entities.isEmpty()) {
+                    Text("Пока пусто.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    entities.take(20).forEach { entity ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "${EntityTypes.label(entity.type)} · ${entity.name}",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                if (entity.summary.isNotBlank()) {
+                                    Text(
+                                        entity.summary,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                if (entity.relations.isNotEmpty()) {
+                                    Text(
+                                        "Связи: " + entity.relations.joinToString("; ") {
+                                            it.target + if (it.label.isBlank()) "" else " (${it.label})"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            TextButton(onClick = { EntityRepository.remove(entity.id) }) {
+                                Text("✕")
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { EntityRepository.clear() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Очистить сущности") }
                 }
             }
 

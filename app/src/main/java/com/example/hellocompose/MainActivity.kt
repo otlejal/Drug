@@ -436,11 +436,21 @@ fun JarvisApp(
         ToolPolicy.load(savedSettings.toolModes)
         UiPrefs.setToolModes(context, savedSettings.toolModes)
     }
-    LaunchedEffect(savedSettings.proactiveEnabled, savedSettings.proactiveMinute) {
+    LaunchedEffect(
+        savedSettings.proactiveEnabled,
+        savedSettings.proactiveMinute,
+        savedSettings.eveningDigestEnabled,
+        savedSettings.eveningDigestMinute
+    ) {
         UiPrefs.setProactive(
             context,
             savedSettings.proactiveEnabled,
             savedSettings.proactiveMinute
+        )
+        UiPrefs.setEveningDigest(
+            context,
+            savedSettings.eveningDigestEnabled,
+            savedSettings.eveningDigestMinute
         )
         ProactiveScheduler.reschedule(context)
     }

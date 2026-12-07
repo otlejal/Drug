@@ -33,4 +33,19 @@ object ProactiveTime {
         }.timeInMillis
         return start to end
     }
+
+    /** Границы завтрашнего дня в локальном времени. */
+    fun tomorrowRange(now: Long): Pair<Long, Long> {
+        val (start, _) = dayRange(now)
+        val tomorrowStart = Calendar.getInstance().apply {
+            timeInMillis = start
+            add(Calendar.DAY_OF_YEAR, 1)
+        }.timeInMillis
+        val tomorrowEnd = Calendar.getInstance().apply {
+            timeInMillis = tomorrowStart
+            add(Calendar.DAY_OF_YEAR, 1)
+            add(Calendar.MILLISECOND, -1)
+        }.timeInMillis
+        return tomorrowStart to tomorrowEnd
+    }
 }
