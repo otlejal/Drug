@@ -2,9 +2,10 @@ package com.example.hellocompose.ui
 
 import android.app.DatePickerDialog
 import android.text.format.DateFormat
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -95,6 +96,9 @@ fun NotesScreen(
     var reminderDialog by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
     var dueAt by remember { mutableStateOf(0L) }
+    var editTaskTarget by remember { mutableStateOf<TaskItem?>(null) }
+    var editNoteTarget by remember { mutableStateOf<NoteItem?>(null) }
+    var editText by remember { mutableStateOf("") }
 
     LaunchedEffect(openAddDialog) {
         if (openAddDialog) {
@@ -214,11 +218,23 @@ fun NotesScreen(
 
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.weight(1f).fillMaxWidth()
+                modifier = Modifier.weight(1f).fillMaxWidth().testTag("notes_pager")
             ) { pageIndex ->
                 when (pageIndex) {
-                    0 -> TasksPage(tasks, formatter)
-                    1 -> NotesPage(notes, formatter)
+                    0 -> TasksPage(tasks, formatter) { task ->
+                        editText = task.text
+                        editTaskTarget = task
+                    }
+                    1 -> NotesPage(notes, formatter) { note ->
+                        editText = buildString {
+                            append(note.title)
+                            if (note.body.isNotBlank()) {
+                                append('\n')
+                                append(note.body)
+                            }
+                        }
+                        editNoteTarget = note
+                    }
                     else -> RemindersPage()
                 }
             }
@@ -318,10 +334,72 @@ fun NotesScreen(
             }
         )
     }
+
+    editTaskTarget?.let { task ->
+        AlertDialog(
+            onDismissRequest = { editTaskTarget = null },
+            title = { Text("Изменить задачу") },
+            text = {
+                OutlinedTextField(
+                    value = editText,
+                    onValueChange = { editText = it },
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth().testTag("edit_task_text")
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val value = editText.trim()
+                    if (value.isNotBlank()) NotesRepository.updateTask(task.id, value)
+                    editTaskTarget = null
+                }) { Text("Сохранить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editTaskTarget = null }) { Text("Отмена") }
+            }
+        )
+    }
+
+    editNoteTarget?.let { note ->
+        AlertDialog(
+            onDismissRequest = { editNoteTarget = null },
+            title = { Text("Изменить заметку") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = editText,
+                        onValueChange = { editText = it },
+                        minLines = 4,
+                        maxLines = 10,
+                        modifier = Modifier.fillMaxWidth().testTag("edit_note_text")
+                    )
+                    Text(
+                        "Первая строка — заголовок, остальное — текст заметки.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val value = editText.trim()
+                    if (value.isNotBlank()) NotesRepository.updateNote(note.id, value)
+                    editNoteTarget = null
+                }) { Text("Сохранить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editNoteTarget = null }) { Text("Отмена") }
+            }
+        )
+    }
 }
 
 @Composable
-private fun TasksPage(tasks: List<TaskItem>, formatter: SimpleDateFormat) {
+private fun TasksPage(
+    tasks: List<TaskItem>,
+    formatter: SimpleDateFormat,
+    onEditTask: (TaskItem) -> Unit
+) {
     val active = tasks.filterNot { it.done }
     val completed = tasks.filter { it.done }
     LazyColumn(
@@ -334,6 +412,7 @@ private fun TasksPage(tasks: List<TaskItem>, formatter: SimpleDateFormat) {
                 task = task,
                 formatter = formatter,
                 onToggle = { NotesRepository.toggleTask(task.id) },
+                onEdit = { onEditTask(task) },
                 onDelete = { NotesRepository.deleteTask(task.id) }
             )
         }
@@ -350,6 +429,7 @@ private fun TasksPage(tasks: List<TaskItem>, formatter: SimpleDateFormat) {
                     task = task,
                     formatter = formatter,
                     onToggle = { NotesRepository.toggleTask(task.id) },
+                    onEdit = { onEditTask(task) },
                     onDelete = { NotesRepository.deleteTask(task.id) }
                 )
             }
@@ -358,7 +438,11 @@ private fun TasksPage(tasks: List<TaskItem>, formatter: SimpleDateFormat) {
 }
 
 @Composable
-private fun NotesPage(notes: List<NoteItem>, formatter: SimpleDateFormat) {
+private fun NotesPage(
+    notes: List<NoteItem>,
+    formatter: SimpleDateFormat,
+    onEditNote: (NoteItem) -> Unit
+) {
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
@@ -368,17 +452,20 @@ private fun NotesPage(notes: List<NoteItem>, formatter: SimpleDateFormat) {
             NoteCard(
                 note = note,
                 formatter = formatter,
+                onEdit = { onEditNote(note) },
                 onDelete = { NotesRepository.deleteNote(note.id) }
             )
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TaskCard(
     task: TaskItem,
     formatter: SimpleDateFormat,
     onToggle: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     Card(
@@ -389,7 +476,7 @@ private fun TaskCard(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable { onToggle() }
+                .combinedClickable(onClick = onToggle, onLongClick = onEdit)
                 .padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -454,10 +541,12 @@ private fun TaskCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NoteCard(
     note: NoteItem,
     formatter: SimpleDateFormat,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     Card(
@@ -468,6 +557,7 @@ private fun NoteCard(
         Row(
             Modifier
                 .fillMaxWidth()
+                .combinedClickable(onClick = {}, onLongClick = onEdit)
                 .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
             verticalAlignment = Alignment.Top
         ) {

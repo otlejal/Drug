@@ -87,6 +87,18 @@ object NotesRepository {
         }
     }
 
+    /** Меняет текст задачи, сохраняя срок и статус. */
+    fun updateTask(id: String, text: String) {
+        val clean = text.trim()
+        if (clean.isBlank()) return
+        synchronized(lock) {
+            _tasks.value = _tasks.value.map {
+                if (it.id == id) it.copy(text = clean) else it
+            }
+            persist()
+        }
+    }
+
     fun deleteTask(id: String) {
         synchronized(lock) {
             _tasks.value = _tasks.value.filterNot { it.id == id }
@@ -109,6 +121,21 @@ object NotesRepository {
     fun deleteNote(id: String) {
         synchronized(lock) {
             _notes.value = _notes.value.filterNot { it.id == id }
+            persist()
+        }
+    }
+
+    /** Меняет заголовок и тело заметки; первая строка становится заголовком. */
+    fun updateNote(id: String, text: String) {
+        val clean = text.trim()
+        if (clean.isBlank()) return
+        val lines = clean.lines()
+        val title = lines.firstOrNull().orEmpty().take(80).ifBlank { "Заметка" }
+        val body = if (lines.size > 1) lines.drop(1).joinToString("\n") else ""
+        synchronized(lock) {
+            _notes.value = _notes.value.map {
+                if (it.id == id) it.copy(title = title, body = body) else it
+            }
             persist()
         }
     }
