@@ -78,6 +78,21 @@ class JarvisScreenTest {
     }
 
     @Test
+    fun showsSecuritySettings() {
+        render()
+        composeRule.onNodeWithText("Безопасность").performScrollTo().performClick()
+        composeRule.onNodeWithText("Сетевые инструменты агента")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("HTML: загрузка из интернета")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Файлы телефона")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun showsMetrics() {
         render()
         composeRule.onNodeWithText("Состояние").performClick()

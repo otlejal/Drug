@@ -39,8 +39,17 @@ object AgentRunner {
         "open_app", "open_url", "set_alarm", "set_volume", "torch",
         "create_event", "call_contact", "send_sms",
         "share_text", "copy_clipboard", "media_control",
-        "ssh_exec", "ssh_upload", "ssh_download"
+        "ssh_exec", "ssh_upload", "ssh_download",
+        "write_phone_file", "delete_phone_file"
     )
+
+    /** Инструменты, которым нужен интернет; отключаются в настройках безопасности. */
+    private val NETWORK_TOOLS = setOf(
+        "web_search", "fetch_url", "ssh_exec", "ssh_upload", "ssh_download"
+    )
+
+    /** Запись и удаление файлов телефона — по подтверждению, если включено. */
+    private val PHONE_WRITE_TOOLS = setOf("write_phone_file", "delete_phone_file")
 
     /** Безопасные инструменты, которым подтверждение только мешает. */
     private val ALWAYS_ALLOWED = setOf("speak")
@@ -196,7 +205,11 @@ object AgentRunner {
             )
 
             val mcpClient = McpClient(client.http)
-            val mcpTools = if (settings.mcpServers.isBlank()) {
+            val networkAllowed = settings.securityAllowNetwork
+            val mcpTools = if (!networkAllowed || settings.mcpServers.isBlank()) {
+                if (!networkAllowed && settings.mcpServers.isNotBlank()) {
+                    emit(Step.Kind.SYSTEM, "MCP", "Отключено в настройках безопасности")
+                }
                 emptyList()
             } else {
                 emit(Step.Kind.SYSTEM, "MCP", "Подключаю серверы…")
@@ -209,10 +222,14 @@ object AgentRunner {
             val mcpByAlias = mcpTools.associateBy { it.alias }
 
             val toolsArray = JSONArray().apply {
-                val local = SkillRegistry.definitions()
+                val local = SkillRegistry.definitions { skill ->
+                    networkAllowed || skill.name !in NETWORK_TOOLS
+                }
                 for (i in 0 until local.length()) put(local.getJSONObject(i))
-                val remote = mcpClient.definitions(mcpTools)
-                for (i in 0 until remote.length()) put(remote.getJSONObject(i))
+                if (networkAllowed) {
+                    val remote = mcpClient.definitions(mcpTools)
+                    for (i in 0 until remote.length()) put(remote.getJSONObject(i))
+                }
             }
 
             val writtenFiles = mutableListOf<String>()
@@ -307,7 +324,7 @@ object AgentRunner {
                         if (spoken.isNotEmpty()) speech = spoken.take(1_000)
                     }
 
-                    Timber.i("Agent tool %s -> %s", name, result)
+                    Timber.i("Agent tool %s done: %d chars", name, result.length)
                     emit(
                         Step.Kind.TOOL,
                         name,
@@ -431,6 +448,11 @@ object AgentRunner {
         settings: JarvisSettings,
         writtenFiles: MutableList<String>
     ): String {
+        if (!settings.securityAllowNetwork &&
+            (name in NETWORK_TOOLS || name.startsWith("mcp__"))
+        ) {
+            return "Сеть отключена в настройках безопасности: Настройки → Безопасность."
+        }
         return when (modeFor(name, settings)) {
             "off" -> "Инструмент отключён пользователем."
             "ask" -> {
@@ -458,6 +480,10 @@ object AgentRunner {
         // Озвучка — не опасное действие: автономность не требует подтверждения,
         // но явный выбор пользователя (off/ask) уважаем.
         if (name in ALWAYS_ALLOWED) return base
+        if (base == "off") return base
+        // Отправка файлов и изменения на телефоне подтверждаются всегда, если включено.
+        if (name == "ssh_upload" && settings.securityConfirmSshUploads) return "ask"
+        if (name in PHONE_WRITE_TOOLS && settings.securityConfirmPhoneWrites) return "ask"
         if (base != "allow") return base
         return when (settings.agentAutonomy) {
             "ask_all" -> "ask"

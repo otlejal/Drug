@@ -42,6 +42,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Mic
@@ -62,6 +64,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +83,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.appwidget.updateAll
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hellocompose.ai.AgentPrompt
 import com.example.hellocompose.backup.BackupManager
@@ -90,6 +95,7 @@ import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.data.agentProfile
 import com.example.hellocompose.data.withAgentProfile
 import com.example.hellocompose.memory.MemoryRepository
+import com.example.hellocompose.phone.PhoneFiles
 import com.example.hellocompose.metrics.MetricsSampler
 import com.example.hellocompose.metrics.MetricsSnapshot
 import com.example.hellocompose.mic.MicDevices
@@ -143,6 +149,7 @@ fun JarvisScreen(
     onOpenProviders: () -> Unit = {},
     onOpenTriggers: () -> Unit = {},
     onOpenSsh: () -> Unit = {},
+    onOpenFiles: () -> Unit = {},
     torchPermissionGranted: Boolean = false,
     onRequestTorchPermission: () -> Unit = {},
     contactsCalendarGranted: Boolean = false,
@@ -204,6 +211,17 @@ fun JarvisScreen(
             }
         }
     }
+    var phoneTick by remember { mutableStateOf(0) }
+    val treeLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            PhoneFiles.setTree(uri)
+            phoneTick += 1
+        }
+    }
+    LaunchedEffect(Unit) { PhoneFiles.init(context) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { phoneTick += 1 }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var currentCategory by remember { mutableStateOf<String?>(null) }
     var settingsQuery by remember { mutableStateOf("") }
@@ -249,6 +267,8 @@ fun JarvisScreen(
         SettingsCategory("Память", Icons.Outlined.Storage, "Факты и сводки"),
         SettingsCategory("Данные", Icons.Outlined.Storage, "Резервная копия"),
         SettingsCategory("SSH-серверы", Icons.Outlined.Terminal, "Команды и файлы"),
+        SettingsCategory("Файлы", Icons.Outlined.FolderOpen, "Песочница и телефон"),
+        SettingsCategory("Безопасность", Icons.Outlined.Security, "Сеть, доступ и HTML"),
         SettingsCategory("Навыки и MCP", Icons.Outlined.Extension,
             if (settings.mcpServers.isBlank()) "Локальные инструменты" else "MCP настроен")
     )
@@ -309,6 +329,8 @@ fun JarvisScreen(
                                 onOpenTriggers()
                             } else if (category.title == "SSH-серверы") {
                                 onOpenSsh()
+                            } else if (category.title == "Файлы") {
+                                onOpenFiles()
                             } else {
                                 currentCategory = category.title
                                 settingsQuery = ""
@@ -1143,6 +1165,112 @@ fun JarvisScreen(
                 }
             }
 
+            Section("Безопасность", expanded["Безопасность"] == true, { toggleSection(expanded, "Безопасность") }, visible = currentCategory == "Безопасность") {
+                val safAccess = remember(phoneTick) { PhoneFiles.hasSafAccess() }
+                val allFilesAccess = remember(phoneTick) { PhoneFiles.hasAllFilesAccess() }
+                Text(
+                    "Сеть, доступ к файлам и HTML. Опасные пункты подписаны — включайте осознанно.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                SecuritySwitchRow(
+                    title = "Сетевые инструменты агента",
+                    subtitle = "Поиск, чтение страниц, SSH и MCP. Выключите, чтобы агент не выходил в сеть.",
+                    checked = settings.securityAllowNetwork,
+                    onChange = {
+                        onSettingsChange(settings.copy(securityAllowNetwork = it))
+                    }
+                )
+                SecuritySwitchRow(
+                    title = "Подтверждать отправку файлов по SSH",
+                    subtitle = "Даже в автономном режиме ssh_upload спросит разрешение.",
+                    checked = settings.securityConfirmSshUploads,
+                    onChange = {
+                        onSettingsChange(settings.copy(securityConfirmSshUploads = it))
+                    }
+                )
+                SecuritySwitchRow(
+                    title = "Подтверждать изменения файлов телефона",
+                    subtitle = "Запись и удаление в выбранной папке.",
+                    checked = settings.securityConfirmPhoneWrites,
+                    onChange = {
+                        onSettingsChange(settings.copy(securityConfirmPhoneWrites = it))
+                    }
+                )
+                SecuritySwitchRow(
+                    title = "HTML: загрузка из интернета",
+                    subtitle = "Картинки, шрифты и стили с внешних сайтов. Это канал утечки данных.",
+                    checked = settings.securityHtmlNetwork,
+                    onChange = {
+                        onSettingsChange(settings.copy(securityHtmlNetwork = it))
+                    }
+                )
+                if (settings.securityHtmlNetwork) {
+                    Text(
+                        "Включено: HTML-карточка сможет обращаться к внешним сайтам. " +
+                            "Не показывайте так карточки с приватными данными.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                SecuritySwitchRow(
+                    title = "HTML: JavaScript",
+                    subtitle = "Интерактивные карточки. Выключите для максимальной безопасности.",
+                    checked = settings.securityHtmlScripts,
+                    onChange = {
+                        onSettingsChange(settings.copy(securityHtmlScripts = it))
+                    }
+                )
+                Text(
+                    "Файлы телефона",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                Text(
+                    when {
+                        allFilesAccess -> "Доступ: всё хранилище (специальное разрешение Android)."
+                        safAccess -> "Папка: ${PhoneFiles.displayName()}"
+                        else -> "Доступ не выдан. Выберите папку или включите доступ ко всем файлам."
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { treeLauncher.launch(null) },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(if (safAccess) "Изменить папку" else "Выбрать папку") }
+                    if (safAccess && !allFilesAccess) {
+                        OutlinedButton(
+                            onClick = {
+                                PhoneFiles.clear()
+                                phoneTick += 1
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Забрать доступ") }
+                    }
+                }
+                if (Build.VERSION.SDK_INT >= 30) {
+                    OutlinedButton(
+                        onClick = { PhoneFiles.openAllFilesSettings(context) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (allFilesAccess) "Настроить доступ ко всем файлам"
+                            else "Доступ ко всем файлам"
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = onOpenFiles,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Открыть экран «Файлы»") }
+                Text(
+                    "Android запрещает выбрать корень хранилища через SAF на версии 11+. " +
+                        "Для всего хранилища включите «Доступ ко всем файлам» в системных " +
+                        "настройках. Папки Android/data и obb система может не отдать и тогда.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
             Section("Данные", expanded["Данные"] == true, { toggleSection(expanded, "Данные") }, visible = currentCategory == "Данные") {
                 Text(
                     "Резервная копия заметок, задач, диалогов и журнала запусков. " +
@@ -1364,4 +1492,24 @@ private fun phaseText(status: JarvisStatus): String = when {
     status.phase == JarvisPhase.THINKING -> "Думаю…"
     status.phase == JarvisPhase.SPEAKING -> "Отвечаю…"
     else -> "Работает"
+}
+
+@Composable
+private fun SecuritySwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
 }

@@ -32,21 +32,28 @@ object HtmlArtifacts {
 
     /**
      * Разрешаем только inline-код и data-ресурсы. Сеть, формы, iframe и
-     * навигация запрещены, поэтому JS не может ничего отправить наружу.
+     * навигация запрещены, поэтому JS не может отправить запрос через fetch/XHR.
+     *
+     * Если пользователь включил «HTML: загрузка из интернета», добавляем
+     * картинки, шрифты, медиа и стили по http/https. Внешние скрипты и
+     * connect-src остаются запрещены; помним, что картинка с параметром
+     * в URL всё равно может быть каналом утечки — это осознанный выбор.
      */
-    private const val CSP =
-        "<meta http-equiv=\"Content-Security-Policy\" content=\"" +
+    internal fun csp(allowNetwork: Boolean): String {
+        val remote = if (allowNetwork) " https: http:" else ""
+        return "<meta http-equiv=\"Content-Security-Policy\" content=\"" +
             "default-src 'none'; " +
             "script-src 'unsafe-inline'; " +
-            "style-src 'unsafe-inline'; " +
-            "img-src data:; " +
-            "font-src data:; " +
-            "media-src data:; " +
+            "style-src 'unsafe-inline'$remote; " +
+            "img-src data:$remote; " +
+            "font-src data:$remote; " +
+            "media-src data:$remote; " +
             "connect-src 'none'; " +
             "frame-src 'none'; " +
             "object-src 'none'; " +
             "base-uri 'none'; " +
             "form-action 'none';\">"
+    }
 
     fun save(context: Context, rawHtml: String, rawTitle: String): HtmlArtifact {
         require(rawHtml.isNotBlank()) { "пустой HTML" }
@@ -112,7 +119,12 @@ object HtmlArtifacts {
     }
 
     /** Добавляет базовые стили под тему приложения, не ломая CSS модели. */
-    fun withBaseStyle(html: String, dark: Boolean, accentHex: String): String {
+    fun withBaseStyle(
+        html: String,
+        dark: Boolean,
+        accentHex: String,
+        allowNetwork: Boolean = false
+    ): String {
         val text = if (dark) "#EDEDED" else "#1A1A1A"
         val muted = if (dark) "#B9B9C3" else "#5B5B66"
         val border = if (dark) "rgba(255,255,255,0.16)" else "rgba(0,0,0,0.14)"
@@ -141,7 +153,7 @@ object HtmlArtifacts {
         """.trimIndent()
 
         val head = "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
-            CSP + style
+            csp(allowNetwork) + style
         return when {
             html.contains("<head", ignoreCase = true) ->
                 html.replaceFirst(Regex("(?i)<head[^>]*>"), "<head>$head")

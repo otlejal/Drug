@@ -55,6 +55,16 @@ data class JarvisSettings(
     val quietEndMinute: Int = 8 * 60,
     /** Автоматически выделять и запоминать факты из диалога. */
     val memoryAutoCapture: Boolean = true,
+    /** Сетевые инструменты агента: поиск, чтение страниц, SSH и MCP. */
+    val securityAllowNetwork: Boolean = true,
+    /** Всегда спрашивать подтверждение перед загрузкой файла по SSH. */
+    val securityConfirmSshUploads: Boolean = true,
+    /** Спрашивать подтверждение перед записью и удалением файлов телефона. */
+    val securityConfirmPhoneWrites: Boolean = true,
+    /** Разрешить HTML-карточкам грузить картинки и стили из интернета. */
+    val securityHtmlNetwork: Boolean = false,
+    /** Выполнять JavaScript в HTML-карточках. */
+    val securityHtmlScripts: Boolean = true,
     val voiceName: String = "",
     /** 0 = unload models when the service stops, 5/15 = minutes, -1 = keep until process death. */
     val modelKeepAliveMinutes: Int = 0,
@@ -190,6 +200,11 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val triggerBluetoothName = stringPreferencesKey("trigger_bluetooth_name")
         val triggerCar = booleanPreferencesKey("trigger_car")
         val memoryAutoCapture = booleanPreferencesKey("memory_auto_capture")
+        val securityAllowNetwork = booleanPreferencesKey("security_allow_network")
+        val securityConfirmSshUploads = booleanPreferencesKey("security_confirm_ssh_uploads")
+        val securityConfirmPhoneWrites = booleanPreferencesKey("security_confirm_phone_writes")
+        val securityHtmlNetwork = booleanPreferencesKey("security_html_network")
+        val securityHtmlScripts = booleanPreferencesKey("security_html_scripts")
         val quietHoursEnabled = booleanPreferencesKey("quiet_hours_enabled")
         val quietStartMinute = intPreferencesKey("quiet_start_minute")
         val quietEndMinute = intPreferencesKey("quiet_end_minute")
@@ -240,6 +255,11 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             triggerBluetoothName = p[Keys.triggerBluetoothName] ?: "",
             triggerCar = p[Keys.triggerCar] ?: false,
             memoryAutoCapture = p[Keys.memoryAutoCapture] ?: true,
+            securityAllowNetwork = p[Keys.securityAllowNetwork] ?: true,
+            securityConfirmSshUploads = p[Keys.securityConfirmSshUploads] ?: true,
+            securityConfirmPhoneWrites = p[Keys.securityConfirmPhoneWrites] ?: true,
+            securityHtmlNetwork = p[Keys.securityHtmlNetwork] ?: false,
+            securityHtmlScripts = p[Keys.securityHtmlScripts] ?: true,
             quietHoursEnabled = p[Keys.quietHoursEnabled] ?: true,
             quietStartMinute = (p[Keys.quietStartMinute] ?: (23 * 60)).coerceIn(0, 1439),
             quietEndMinute = (p[Keys.quietEndMinute] ?: (8 * 60)).coerceIn(0, 1439),
@@ -293,6 +313,11 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.triggerBluetoothName] = value.triggerBluetoothName
             p[Keys.triggerCar] = value.triggerCar
             p[Keys.memoryAutoCapture] = value.memoryAutoCapture
+            p[Keys.securityAllowNetwork] = value.securityAllowNetwork
+            p[Keys.securityConfirmSshUploads] = value.securityConfirmSshUploads
+            p[Keys.securityConfirmPhoneWrites] = value.securityConfirmPhoneWrites
+            p[Keys.securityHtmlNetwork] = value.securityHtmlNetwork
+            p[Keys.securityHtmlScripts] = value.securityHtmlScripts
             p[Keys.quietHoursEnabled] = value.quietHoursEnabled
             p[Keys.quietStartMinute] = value.quietStartMinute
             p[Keys.quietEndMinute] = value.quietEndMinute

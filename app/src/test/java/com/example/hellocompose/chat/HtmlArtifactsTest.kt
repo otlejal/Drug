@@ -55,6 +55,24 @@ class HtmlArtifactsTest {
     }
 
     @Test
+    fun cspBlocksRemoteAssetsByDefault() {
+        val csp = HtmlArtifacts.csp(allowNetwork = false)
+        assertTrue(csp.contains("connect-src 'none'"))
+        assertFalse(csp.contains("http:"))
+        assertFalse(csp.contains("https:"))
+    }
+
+    @Test
+    fun cspAllowsOnlyRemoteAssetsWhenNetworkEnabled() {
+        val csp = HtmlArtifacts.csp(allowNetwork = true)
+        assertTrue(csp.contains("img-src data: https: http:"))
+        assertTrue(csp.contains("style-src 'unsafe-inline' https: http:"))
+        // Внешние скрипты и канал connect остаются закрыты.
+        assertTrue(csp.contains("script-src 'unsafe-inline';"))
+        assertTrue(csp.contains("connect-src 'none'"))
+    }
+
+    @Test
     fun wrapsFragmentWithThemeStyle() {
         val html = HtmlArtifacts.withBaseStyle("<h1>Привет</h1>", dark = true, accentHex = "#FFA000")
         assertTrue(html.contains("<!DOCTYPE html>"))

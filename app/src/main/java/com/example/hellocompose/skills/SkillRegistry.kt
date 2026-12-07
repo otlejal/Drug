@@ -57,15 +57,19 @@ object SkillRegistry {
         SshListSkill(),
         SshExecSkill(),
         SshUploadSkill(),
-        SshDownloadSkill()
+        SshDownloadSkill(),
+        ListPhoneFilesSkill(),
+        ReadPhoneFileSkill(),
+        WritePhoneFileSkill(),
+        DeletePhoneFileSkill()
     )
 
     fun all(): List<Skill> = skills
 
     fun categories(): Map<String, List<Skill>> = skills.groupBy { it.category }
 
-    fun definitions(): JSONArray = JSONArray().apply {
-        skills.forEach { skill ->
+    fun definitions(include: (Skill) -> Boolean = { true }): JSONArray = JSONArray().apply {
+        skills.filter(include).forEach { skill ->
             put(
                 JSONObject()
                     .put("type", "function")

@@ -706,6 +706,8 @@ private fun BranchChat(
                         message = message,
                         onLongPress = { menuTarget = message },
                         speaking = speakingTs == message.ts,
+                        htmlNetwork = settings.securityHtmlNetwork,
+                        htmlScripts = settings.securityHtmlScripts,
                         onSpeak = if (message.role == "assistant" && message.text.isNotBlank()) {
                             {
                                 speakMessage(
@@ -1348,7 +1350,9 @@ private fun MessageBubble(
     message: ChatMessage,
     onLongPress: () -> Unit,
     speaking: Boolean = false,
-    onSpeak: (() -> Unit)? = null
+    onSpeak: (() -> Unit)? = null,
+    htmlNetwork: Boolean = false,
+    htmlScripts: Boolean = true
 ) {
     val context = LocalContext.current
     val colors = OcTheme.colors
@@ -1377,7 +1381,7 @@ private fun MessageBubble(
             )
         }
         if (message.htmlPath != null) {
-            HtmlCard(message)
+            HtmlCard(message, htmlNetwork = htmlNetwork, htmlScripts = htmlScripts)
         }
         if (!isUser && onSpeak != null && message.text.isNotBlank()) {
             TextButton(
@@ -1437,7 +1441,11 @@ private fun MessageBubble(
  * заперта в WebView: CSP, без сети, файлов, навигации и моста в приложение.
  */
 @Composable
-private fun HtmlCard(message: ChatMessage) {
+private fun HtmlCard(
+    message: ChatMessage,
+    htmlNetwork: Boolean,
+    htmlScripts: Boolean
+) {
     val context = LocalContext.current
     val path = message.htmlPath ?: return
     var html by remember(path) { mutableStateOf<String?>(null) }
@@ -1453,8 +1461,8 @@ private fun HtmlCard(message: ChatMessage) {
         "#%06X",
         MaterialTheme.colorScheme.primary.toArgb() and 0xFFFFFF
     )
-    val rendered = remember(html, dark, accent) {
-        html?.let { HtmlArtifacts.withBaseStyle(it, dark, accent) }
+    val rendered = remember(html, dark, accent, htmlNetwork) {
+        html?.let { HtmlArtifacts.withBaseStyle(it, dark, accent, allowNetwork = htmlNetwork) }
     }
     val title = message.htmlTitle.ifBlank { "HTML" }
 
@@ -1493,6 +1501,8 @@ private fun HtmlCard(message: ChatMessage) {
             } else {
                 HtmlWebView(
                     html = rendered,
+                    allowNetwork = htmlNetwork,
+                    allowScripts = htmlScripts,
                     modifier = Modifier.fillMaxWidth().height(360.dp)
                 )
             }
@@ -1503,6 +1513,8 @@ private fun HtmlCard(message: ChatMessage) {
         HtmlFullscreenDialog(
             title = title,
             html = rendered,
+            allowNetwork = htmlNetwork,
+            allowScripts = htmlScripts,
             onDismiss = { expanded = false }
         )
     }
@@ -1512,6 +1524,8 @@ private fun HtmlCard(message: ChatMessage) {
 private fun HtmlFullscreenDialog(
     title: String,
     html: String,
+    allowNetwork: Boolean,
+    allowScripts: Boolean,
     onDismiss: () -> Unit
 ) {
     Dialog(
@@ -1544,6 +1558,8 @@ private fun HtmlFullscreenDialog(
                 Divider()
                 HtmlWebView(
                     html = html,
+                    allowNetwork = allowNetwork,
+                    allowScripts = allowScripts,
                     modifier = Modifier.fillMaxWidth().weight(1f)
                 )
             }
@@ -1552,16 +1568,21 @@ private fun HtmlFullscreenDialog(
 }
 
 @Composable
-private fun HtmlWebView(html: String, modifier: Modifier = Modifier) {
+private fun HtmlWebView(
+    html: String,
+    allowNetwork: Boolean,
+    allowScripts: Boolean,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val webView = remember {
         WebView(context).apply {
-            settings.javaScriptEnabled = true
+            settings.javaScriptEnabled = allowScripts
             settings.domStorageEnabled = true
             settings.databaseEnabled = false
             settings.allowFileAccess = false
             settings.allowContentAccess = false
-            settings.blockNetworkLoads = true
+            settings.blockNetworkLoads = !allowNetwork
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.setSupportMultipleWindows(false)
             settings.loadsImagesAutomatically = true
@@ -1596,8 +1617,11 @@ private fun HtmlWebView(html: String, modifier: Modifier = Modifier) {
     AndroidView(
         factory = { webView },
         update = { view ->
-            if (view.tag != html) {
-                view.tag = html
+            view.settings.javaScriptEnabled = allowScripts
+            view.settings.blockNetworkLoads = !allowNetwork
+            val tag = "$allowNetwork|$allowScripts|$html"
+            if (view.tag != tag) {
+                view.tag = tag
                 view.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
             }
         },

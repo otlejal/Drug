@@ -52,6 +52,7 @@ import com.example.hellocompose.speech.VoiceCatalog
 import com.example.hellocompose.ui.ChatShell
 import com.example.hellocompose.ui.JarvisScreen
 import com.example.hellocompose.ui.NotesScreen
+import com.example.hellocompose.ui.FilesScreen
 import com.example.hellocompose.ui.OnboardingScreen
 import com.example.hellocompose.ui.ProvidersScreen
 import com.example.hellocompose.ui.RunsScreen
@@ -376,6 +377,7 @@ fun JarvisApp(
     var showProviders by remember { mutableStateOf(false) }
     var showTriggers by remember { mutableStateOf(false) }
     var showSsh by remember { mutableStateOf(false) }
+    var showFiles by remember { mutableStateOf(false) }
     var pendingNewTask by remember { mutableStateOf(false) }
     var pendingRemindersPage by remember { mutableStateOf(false) }
 
@@ -530,6 +532,13 @@ fun JarvisApp(
                 }
             )
 
+            showFiles -> FilesScreen(
+                onBack = {
+                    showFiles = false
+                    showSettings = true
+                }
+            )
+
             showRuns -> RunsScreen(
                 settings = settings,
                 onBack = {
@@ -633,6 +642,10 @@ fun JarvisApp(
                 onOpenSsh = {
                     showSettings = false
                     showSsh = true
+                },
+                onOpenFiles = {
+                    showSettings = false
+                    showFiles = true
                 },
                 torchPermissionGranted = cameraGranted,
                 onRequestTorchPermission = {

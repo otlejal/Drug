@@ -9,7 +9,7 @@
 | **JVM (unit)** | `app/src/test/java/…` | секунды | логику без Android: промпты, цикл агента, парсинг, планировщики, HTML, документы |
 | **Instrumented** | `app/src/androidTest/java/…` | ~1 мин | реальный Compose-UI и Vosk на эмуляторе |
 
-Текущее состояние: **200 JVM-тестов, 0 падений** и **28 instrumented-тестов, 0 падений**
+Текущее состояние: **209 JVM-тестов, 0 падений** и **32 instrumented-теста, 0 падений**
 на эмуляторе `Pixel_API35`. На Xiaomi/HyperOS instrumented-тесты блокируются системой —
 гонять на эмуляторе.
 
@@ -50,9 +50,11 @@
 | `ssh/SshServerTest` | 9 | валидация, адрес, шифрование секретов в JSON, битые записи |
 | `ssh/SshFormatTest` | 6 | усечение вывода, формат результата, SHA-256 отпечатка |
 | `ssh/SshClientIntegrationTest` | 5 | живой SSH-сервер: команда, код выхода, пароль, SFTP, пути |
+| `skills/FetchUrlGuardTest` | 3 | SSRF: loopback, частные IPv4/IPv6, CGNAT, публичные адреса |
+| `phone/PhoneFilesPathTest` | 3 | нормализация путей, запрет `..`, склейка путей |
 | `skills/CommunicationRoutesTest` | 5 | номер/имя, нормализация, tel/sms URI, совпадение по номеру, конец события |
 | `backup/BackupManagerTest` | 6 | разбор бэкапа, версия, обязательные секции, счётчики, пустой бэкап |
-| **Итого** | **200** | |
+| **Итого** | **209** | |
 
 Вспомогательный файл `ai/FakeRepository.kt` — фейковый источник настроек для
 `AgentRunnerTest`.
@@ -61,7 +63,7 @@
 
 | Файл | Что проверяет |
 |---|---|
-| `JarvisScreenTest` | заголовок, состояние прослушивания, метрики, переключатель, список моделей, ошибка, последний ответ, предупреждение о плохой фразе; «Проверить ИИ» только на странице «ИИ»; триггеры и тихие часы |
+| `JarvisScreenTest` | заголовок, состояние прослушивания, метрики, переключатель, список моделей, ошибка, последний ответ, предупреждение о плохой фразе; «Проверить ИИ» только на странице «ИИ»; триггеры и тихие часы; настройки безопасности |
 | `OnboardingScreenTest` | на первом экране есть провайдеры и кнопка «Загрузить модели» |
 | `TriggersScreenTest` | отдельная страница: правила, GPS, Bluetooth и «В машине», места |
 | `BluetoothTriggerTest` | уведомление «Вы в машине» и запись в журнал; тихие часы подавляют |
@@ -69,6 +71,9 @@
 | `SshStoreTest` | секреты в `ssh_servers.json` зашифрованы, отпечаток ключа сохраняется |
 | `SshRuntimeTest` | JSch и BouncyCastle Ed25519/X25519 загружаются на Android; отказ без краха |
 | `SshSkillLiveTest` | живой `ssh_exec` против внешнего сервера (включается флагами) |
+| `FilesScreenTest` | экран «Файлы»: песочница, размеры, доступ к папке телефона |
+| `SandboxTest` | повторная запись создаёт `имя (2).txt`, старый файл не теряется |
+| `PhoneFilesLiveTest` | запись/чтение/удаление в выданном доступе через PhoneFiles и skills |
 | `ModelResumeTest` | докачка модели: `.part` + `Range: bytes=N-` |
 | `NotesEditTest` | долгий тап по задаче и заметке открывает редактирование текста |
 | `SettingsAutoSaveTest` | смена кодового слова сохраняется сама, без кнопки «Сохранить» |
@@ -110,6 +115,21 @@
 
 Без флагов `SshSkillLiveTest` ничего не делает, поэтому обычный прогон не зависит
 от внешнего сервера.
+
+Живые тесты файлов телефона: выдайте доступ в приложении (Настройки → Безопасность)
+и запустите на установленном приложении:
+
+```powershell
+# эмулятор: включить «Все файлы» без ручного экрана
+adb shell appops set com.example.hellocompose MANAGE_EXTERNAL_STORAGE allow
+adb shell am instrument -w `
+  -e class com.example.hellocompose.PhoneFilesLiveTest `
+  com.example.hellocompose.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+С SAF-папкой тот же тест работает без `appops`: выберите папку в настройках и
+запустите instrumentation вручную (обычный `connectedDebugAndroidTest`
+переустанавливает приложение и стирает выданный доступ).
 
 Отчёты:
 - JVM: `app\build\reports\tests\testDebugUnitTest\index.html`

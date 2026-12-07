@@ -12,8 +12,8 @@ android {
         applicationId = "com.example.hellocompose"
         minSdk = 24
         targetSdk = 35
-        versionCode = 23
-        versionName = "3.11-drug"
+        versionCode = 24
+        versionName = "3.12-drug"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -77,6 +77,8 @@ dependencies {
 
     // Settings storage
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+    // SAF access to user files
+    implementation("androidx.documentfile:documentfile:1.0.1")
 
     // Background agent runs by schedule
     implementation("androidx.work:work-runtime-ktx:2.9.1")

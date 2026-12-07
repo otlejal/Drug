@@ -10,6 +10,7 @@ import com.example.hellocompose.device.TorchController
 import com.example.hellocompose.documents.DocumentRepository
 import com.example.hellocompose.memory.MemoryRepository
 import com.example.hellocompose.notes.NotesRepository
+import com.example.hellocompose.phone.PhoneFiles
 import com.example.hellocompose.proactive.ProactiveScheduler
 import com.example.hellocompose.reminders.ReminderNotifier
 import com.example.hellocompose.reminders.ReminderRepository
@@ -56,6 +57,7 @@ class App : Application() {
         DeviceControl.init(this)
         TorchController.init(this)
         Sandbox.init(this)
+        PhoneFiles.init(this)
         SshServerStore.init(this)
         ToolPolicy.load(UiPrefs.toolModes(this))
         kotlinx.coroutines.CoroutineScope(

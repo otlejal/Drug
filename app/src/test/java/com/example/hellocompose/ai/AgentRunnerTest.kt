@@ -72,6 +72,24 @@ class AgentRunnerTest {
     }
 
     @Test
+    fun hidesNetworkToolsWhenDisabled() = runBlocking {
+        server.enqueue(MockResponse().setBody(answerResponse("Ок")))
+
+        val result = AgentRunner.run(
+            client = AiClient(FakeRepository(settings())),
+            settings = settings().copy(securityAllowNetwork = false),
+            question = "просто ответь"
+        )
+
+        assertEquals(AgentTrace.STATUS_DONE, result.status)
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(body.contains("\"write_file\""))
+        assertTrue(!body.contains("\"fetch_url\""))
+        assertTrue(!body.contains("\"ssh_exec\""))
+        assertTrue(!body.contains("\"web_search\""))
+    }
+
+    @Test
     fun finalizesWhenStepBudgetRunsOut() = runBlocking {
         server.enqueue(MockResponse().setBody(toolCallResponse("device_info")))
         server.enqueue(MockResponse().setBody(toolCallResponse("device_info")))
