@@ -91,6 +91,14 @@ data class JarvisSettings(
     val pythonAllowNetwork: Boolean = false,
     /** Разрешить Python-коду запускать процессы и системные команды. */
     val pythonAllowProcesses: Boolean = false,
+    /** Таймаут python_exec, секунды. */
+    val pythonTimeoutSeconds: Int = 10,
+    /** Максимальный размер кода python_exec, символов. */
+    val pythonMaxCodeChars: Int = 20_000,
+    /** Максимальный вывод python_exec, символов. */
+    val pythonMaxOutputChars: Int = 16_000,
+    /** Максимальный текст ошибки python_exec, символов. */
+    val pythonMaxErrorChars: Int = 4_000,
     val modelId: String = SpeechModels.DEFAULT_ID,
     val inputDeviceKey: String = "",
     /** Первый запуск: экран настройки уже пройден или пропущен. */
@@ -236,6 +244,10 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val pythonEnabled = booleanPreferencesKey("python_enabled")
         val pythonAllowNetwork = booleanPreferencesKey("python_allow_network")
         val pythonAllowProcesses = booleanPreferencesKey("python_allow_processes")
+        val pythonTimeoutSeconds = intPreferencesKey("python_timeout_seconds")
+        val pythonMaxCodeChars = intPreferencesKey("python_max_code_chars")
+        val pythonMaxOutputChars = intPreferencesKey("python_max_output_chars")
+        val pythonMaxErrorChars = intPreferencesKey("python_max_error_chars")
         val voiceName = stringPreferencesKey("voice_name")
         val modelId = stringPreferencesKey("model_id")
         val inputDeviceKey = stringPreferencesKey("input_device_key")
@@ -300,6 +312,10 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             pythonEnabled = p[Keys.pythonEnabled] ?: false,
             pythonAllowNetwork = p[Keys.pythonAllowNetwork] ?: false,
             pythonAllowProcesses = p[Keys.pythonAllowProcesses] ?: false,
+            pythonTimeoutSeconds = (p[Keys.pythonTimeoutSeconds] ?: 10).coerceIn(1, 300),
+            pythonMaxCodeChars = (p[Keys.pythonMaxCodeChars] ?: 20_000).coerceIn(1_000, 200_000),
+            pythonMaxOutputChars = (p[Keys.pythonMaxOutputChars] ?: 16_000).coerceIn(500, 200_000),
+            pythonMaxErrorChars = (p[Keys.pythonMaxErrorChars] ?: 4_000).coerceIn(500, 50_000),
             modelId = p[Keys.modelId] ?: SpeechModels.DEFAULT_ID,
             inputDeviceKey = p[Keys.inputDeviceKey] ?: "",
             onboardingDone = p[Keys.onboardingDone] ?: false,
@@ -367,6 +383,10 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.pythonEnabled] = value.pythonEnabled
             p[Keys.pythonAllowNetwork] = value.pythonAllowNetwork
             p[Keys.pythonAllowProcesses] = value.pythonAllowProcesses
+            p[Keys.pythonTimeoutSeconds] = value.pythonTimeoutSeconds.coerceIn(1, 300)
+            p[Keys.pythonMaxCodeChars] = value.pythonMaxCodeChars.coerceIn(1_000, 200_000)
+            p[Keys.pythonMaxOutputChars] = value.pythonMaxOutputChars.coerceIn(500, 200_000)
+            p[Keys.pythonMaxErrorChars] = value.pythonMaxErrorChars.coerceIn(500, 50_000)
             p[Keys.modelId] = value.modelId
             p[Keys.inputDeviceKey] = value.inputDeviceKey
             p[Keys.onboardingDone] = value.onboardingDone

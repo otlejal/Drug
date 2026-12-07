@@ -1642,9 +1642,83 @@ fun JarvisScreen(
                         modifier = Modifier.testTag("python_processes_toggle")
                     )
                 }
+                val allPython = settings.pythonAllowNetwork && settings.pythonAllowProcesses
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Дать Python все права")
+                        Text(
+                            "Сразу включает Python, сеть и процессы. Для личного доверенного " +
+                                "кода; все ограничения ниже всё равно можно настроить вручную.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = allPython,
+                        onCheckedChange = {
+                            onSettingsChange(
+                                settings.copy(
+                                    pythonEnabled = if (it) true else settings.pythonEnabled,
+                                    pythonAllowNetwork = it,
+                                    pythonAllowProcesses = it
+                                )
+                            )
+                        },
+                        modifier = Modifier.testTag("python_all_toggle")
+                    )
+                }
+                Text("Лимиты Python", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NumberSettingField(
+                        label = "Таймаут, с",
+                        value = settings.pythonTimeoutSeconds,
+                        range = 1..300,
+                        onValueChange = {
+                            onSettingsChange(settings.copy(pythonTimeoutSeconds = it))
+                        },
+                        tag = "python_timeout_limit",
+                        modifier = Modifier.weight(1f)
+                    )
+                    NumberSettingField(
+                        label = "Код, символов",
+                        value = settings.pythonMaxCodeChars,
+                        range = 1_000..200_000,
+                        onValueChange = {
+                            onSettingsChange(settings.copy(pythonMaxCodeChars = it))
+                        },
+                        tag = "python_code_limit",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NumberSettingField(
+                        label = "Вывод, символов",
+                        value = settings.pythonMaxOutputChars,
+                        range = 500..200_000,
+                        onValueChange = {
+                            onSettingsChange(settings.copy(pythonMaxOutputChars = it))
+                        },
+                        tag = "python_output_limit",
+                        modifier = Modifier.weight(1f)
+                    )
+                    NumberSettingField(
+                        label = "Ошибка, символов",
+                        value = settings.pythonMaxErrorChars,
+                        range = 500..50_000,
+                        onValueChange = {
+                            onSettingsChange(settings.copy(pythonMaxErrorChars = it))
+                        },
+                        tag = "python_error_limit",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 Text(
                     buildString {
-                        append("Ограничения: таймаут 10 секунд, вывод до 16 КБ. ")
+                        append(
+                            "Сейчас: ${settings.pythonTimeoutSeconds} с, код до " +
+                                "${settings.pythonMaxCodeChars}, вывод до " +
+                                "${settings.pythonMaxOutputChars}, ошибка до " +
+                                "${settings.pythonMaxErrorChars}. "
+                        )
                         if (!settings.pythonAllowNetwork) append("Сеть отключена. ")
                         if (!settings.pythonAllowProcesses) append("Процессы отключены. ")
                         append("Это не граница безопасности ОС: код видит файлы приложения, ")
@@ -1983,6 +2057,35 @@ private fun accentHexInput(raw: String): String {
         .take(6)
         .uppercase()
     return if (digits.isEmpty()) "" else "#$digits"
+}
+
+/** Числовое поле настроек: показывает диапазон и сохраняет введённое значение. */
+@Composable
+private fun NumberSettingField(
+    label: String,
+    value: Int,
+    range: IntRange,
+    onValueChange: (Int) -> Unit,
+    tag: String,
+    modifier: Modifier = Modifier
+) {
+    var text by remember { mutableStateOf(value.toString()) }
+    val number = text.toIntOrNull()
+    val invalid = text.isNotEmpty() && (number == null || number !in range)
+    OutlinedTextField(
+        value = text,
+        onValueChange = { raw ->
+            val digits = raw.filter { it.isDigit() }.take(6)
+            text = digits
+            digits.toIntOrNull()?.let(onValueChange)
+        },
+        label = { Text(label) },
+        singleLine = true,
+        isError = invalid,
+        supportingText = { Text("${range.first}–${range.last}") },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = modifier.testTag(tag)
+    )
 }
 
 /** Оставляет в поле тарифа только цифры и десятичный разделитель. */

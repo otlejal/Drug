@@ -77,7 +77,7 @@ def _apply_policy(allow_network, allow_processes):
                 setattr(os, name, _blocked_call)
 
 
-def _run_code(code, timeout):
+def _run_code(code, timeout, max_output, max_error):
     buffer = io.StringIO()
     old_stdout, old_stderr = sys.stdout, sys.stderr
     sys.stdout = sys.stderr = buffer
@@ -94,10 +94,10 @@ def _run_code(code, timeout):
         sys.settrace(tracer)
         namespace = {"__name__": "__main__", "__doc__": None}
         exec(compile(code, "<drug>", "exec"), namespace)
-        return True, buffer.getvalue()[:MAX_OUTPUT]
+        return True, buffer.getvalue()[:max_output]
     except BaseException as error:
-        partial = buffer.getvalue()[-2000:]
-        details = traceback.format_exc()[-MAX_ERROR:]
+        partial = buffer.getvalue()[-min(2000, max_output):]
+        details = traceback.format_exc()[-max_error:]
         message = str(error) or error.__class__.__name__
         if partial.strip():
             message += "\n\nВывод до ошибки:\n" + partial
@@ -107,7 +107,14 @@ def _run_code(code, timeout):
         sys.stdout, sys.stderr = old_stdout, old_stderr
 
 
-def run(code, timeout=10, allow_network=False, allow_processes=False):
+def run(
+    code,
+    timeout=10,
+    allow_network=False,
+    allow_processes=False,
+    max_output=MAX_OUTPUT,
+    max_error=MAX_ERROR,
+):
     """Запускает код и возвращает JSON: {"ok": bool, "output": str, "error": str}."""
     if not isinstance(code, str) or not code.strip():
         return json.dumps(
@@ -115,12 +122,20 @@ def run(code, timeout=10, allow_network=False, allow_processes=False):
             ensure_ascii=False,
         )
     try:
-        seconds = max(1.0, min(float(timeout), 60.0))
+        seconds = max(1.0, min(float(timeout), 300.0))
     except (TypeError, ValueError):
         seconds = 10.0
+    try:
+        output_limit = max(500, min(int(max_output), 200000))
+    except (TypeError, ValueError):
+        output_limit = MAX_OUTPUT
+    try:
+        error_limit = max(500, min(int(max_error), 50000))
+    except (TypeError, ValueError):
+        error_limit = MAX_ERROR
     _apply_policy(bool(allow_network), bool(allow_processes))
     try:
-        ok, text = _run_code(code, seconds)
+        ok, text = _run_code(code, seconds, output_limit, error_limit)
         if ok:
             return json.dumps(
                 {"ok": True, "output": text, "error": ""},
@@ -132,6 +147,6 @@ def run(code, timeout=10, allow_network=False, allow_processes=False):
         )
     except BaseException as error:
         return json.dumps(
-            {"ok": False, "output": "", "error": str(error)[:MAX_ERROR]},
+            {"ok": False, "output": "", "error": str(error)[:error_limit]},
             ensure_ascii=False,
         )

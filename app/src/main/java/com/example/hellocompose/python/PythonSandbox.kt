@@ -10,14 +10,11 @@ import timber.log.Timber
  * Встроенный Python (Chaquopy).
  *
  * Запускается лениво, только при первом вызове python_exec. Ограничения
- * (сеть, процессы, таймаут, вывод) задаются в drug_python.py. Это не
- * граница безопасности уровня ОС: код видит файлы приложения, поэтому
- * инструмент по умолчанию требует подтверждения.
+ * (сеть, процессы, таймаут, вывод) задаются в настройках Python и в
+ * drug_python.py. Это не граница безопасности уровня ОС: код видит файлы
+ * приложения, поэтому инструмент по умолчанию требует подтверждения.
  */
 object PythonSandbox {
-
-    private const val MAX_CODE = 20_000
-    private const val MAX_OUTPUT = 16_000
 
     private var appContext: Context? = null
     private val lock = Any()
@@ -30,10 +27,16 @@ object PythonSandbox {
         code: String,
         timeoutSeconds: Int = 10,
         allowNetwork: Boolean = false,
-        allowProcesses: Boolean = false
+        allowProcesses: Boolean = false,
+        maxCodeChars: Int = 20_000,
+        maxOutputChars: Int = 16_000,
+        maxErrorChars: Int = 4_000
     ): String {
+        val codeLimit = maxCodeChars.coerceIn(1_000, 200_000)
+        val outputLimit = maxOutputChars.coerceIn(500, 200_000)
+        val errorLimit = maxErrorChars.coerceIn(500, 50_000)
         if (code.isBlank()) return "Ошибка: пустой код Python."
-        if (code.length > MAX_CODE) return "Ошибка: код больше $MAX_CODE символов."
+        if (code.length > codeLimit) return "Ошибка: код больше $codeLimit символов."
         val context = appContext ?: return "Ошибка: Python не инициализирован."
         return runCatching {
             ensureStarted(context)
@@ -41,15 +44,17 @@ object PythonSandbox {
             val raw = module.callAttr(
                 "run",
                 code,
-                timeoutSeconds.coerceIn(1, 60),
+                timeoutSeconds.coerceIn(1, 300),
                 allowNetwork,
-                allowProcesses
+                allowProcesses,
+                outputLimit,
+                errorLimit
             ).toString()
             val json = JSONObject(raw)
             if (json.optBoolean("ok")) {
-                json.optString("output").take(MAX_OUTPUT).ifBlank { "(нет вывода)" }
+                json.optString("output").take(outputLimit).ifBlank { "(нет вывода)" }
             } else {
-                "Ошибка Python: " + json.optString("error").take(MAX_OUTPUT)
+                "Ошибка Python: " + json.optString("error").take(errorLimit + 32)
             }
         }.getOrElse {
             Timber.w(it, "Python execution failed")

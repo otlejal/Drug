@@ -68,4 +68,20 @@ class PythonSandboxTest {
         assertTrue("вывод: $output", output.contains("Превышено время"))
         assertTrue("остановился за $elapsed мс", elapsed < 15_000)
     }
+
+    @Test
+    fun respectsConfiguredOutputLimit() {
+        val output = PythonSandbox.execute(
+            "print('x' * 5000)",
+            maxOutputChars = 600
+        )
+        assertTrue("длина вывода ${output.length}", output.length <= 600)
+    }
+
+    @Test
+    fun respectsConfiguredCodeLimit() {
+        val code = "print('x')\n".repeat(300)
+        val output = PythonSandbox.execute(code, maxCodeChars = 1_000)
+        assertTrue("вывод: $output", output.contains("код больше 1000"))
+    }
 }

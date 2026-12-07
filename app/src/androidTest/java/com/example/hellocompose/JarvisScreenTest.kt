@@ -330,6 +330,15 @@ class JarvisScreenTest {
         composeRule.onNodeWithTag("python_toggle").assertIsDisplayed()
         composeRule.onNodeWithTag("python_network_toggle").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("python_processes_toggle").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("python_all_toggle").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithTag("python_timeout_limit").onFirst()
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithTag("python_code_limit").onFirst()
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithTag("python_output_limit").onFirst()
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithTag("python_error_limit").onFirst()
+            .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("python_test").performScrollTo().assertIsDisplayed()
     }
 }

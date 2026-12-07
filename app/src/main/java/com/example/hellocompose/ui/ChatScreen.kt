@@ -105,6 +105,7 @@ import com.example.hellocompose.chat.ChatMessage
 import com.example.hellocompose.chat.ChatRepository
 import com.example.hellocompose.chat.HtmlArtifacts
 import com.example.hellocompose.chat.MessageStep
+import com.example.hellocompose.customtools.CustomToolStore
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.ui.components.OcMenuButton
 import com.example.hellocompose.ui.theme.OcTheme
@@ -1673,6 +1674,23 @@ private fun ToolsDialog(
                         "Выкл · Спросить · Да.",
                     style = MaterialTheme.typography.bodySmall
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = {
+                            ToolPolicy.setCategory(SkillRegistry.names().toList(), "allow")
+                            CustomToolStore.all().forEach { ToolPolicy.set(it.name, "allow") }
+                            onSave(ToolPolicy.toJson())
+                        }
+                    ) { Text("Разрешить все") }
+                    TextButton(
+                        onClick = {
+                            ToolPolicy.setCategory(SkillRegistry.names().toList(), "ask")
+                            ToolPolicy.set("speak", "allow")
+                            CustomToolStore.all().forEach { ToolPolicy.set(it.name, "ask") }
+                            onSave(ToolPolicy.toJson())
+                        }
+                    ) { Text("Спросить всё") }
+                }
                 LazyColumn(
                     modifier = Modifier.heightIn(max = 420.dp).padding(top = 8.dp)
                 ) {

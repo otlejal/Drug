@@ -16,3 +16,6 @@ captures/
 *.aab
 *.png
 !app/src/main/res/**/*.png
+
+__pycache__/
+*.pyc
