@@ -4,6 +4,7 @@ import com.example.hellocompose.data.AiModel
 import com.example.hellocompose.data.AiProvider
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.data.SettingsSource
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -30,7 +31,9 @@ import kotlin.coroutines.resumeWithException
  */
 class AiClient(
     private val settingsSource: SettingsSource? = null,
-    internal val http: OkHttpClient = defaultClient()
+    internal val http: OkHttpClient = defaultClient(),
+    /** Паузы между повторами 429/5xx; размер = число повторов. */
+    private val retryDelaysMs: LongArray = longArrayOf(1_000, 3_000, 8_000)
 ) {
 
     /** Если провайдер не поддерживает stream/stream_options, откатываемся на обычный запрос. */
@@ -217,7 +220,31 @@ class AiClient(
         else builder.post(body.orEmpty().toRequestBody(JSON)).build()
     }
 
+    private class HttpStatusException(
+        val code: Int,
+        val body: String,
+        val retryAfterMs: Long? = null
+    ) : IOException("HTTP $code: ${body.take(300)}")
+
     private suspend fun executeJson(request: Request): JSONObject {
+        var attempt = 0
+        while (true) {
+            try {
+                return executeJsonOnce(request)
+            } catch (e: HttpStatusException) {
+                if (e.code in RETRYABLE_CODES && attempt < retryDelaysMs.size) {
+                    val wait = e.retryAfterMs ?: retryDelaysMs[attempt]
+                    Timber.i("AI HTTP %d, retry in %d ms", e.code, wait)
+                    delay(wait)
+                    attempt++
+                    continue
+                }
+                throw e
+            }
+        }
+    }
+
+    private suspend fun executeJsonOnce(request: Request): JSONObject {
         val call = http.newCall(request)
         return suspendCancellableCoroutine { continuation ->
             continuation.invokeOnCancellation { call.cancel() }
@@ -231,7 +258,11 @@ class AiClient(
                         response.use { r ->
                             val raw = r.body?.string().orEmpty()
                             if (!r.isSuccessful) {
-                                throw IOException("HTTP ${r.code}: ${raw.take(300)}")
+                                throw HttpStatusException(
+                                    r.code,
+                                    raw,
+                                    retryAfterMs(r.header("Retry-After"))
+                                )
                             }
                             if (continuation.isActive) continuation.resume(JSONObject(raw))
                         }
@@ -241,6 +272,11 @@ class AiClient(
                 }
             })
         }
+    }
+
+    private fun retryAfterMs(header: String?): Long? {
+        val seconds = header?.trim()?.toLongOrNull() ?: return null
+        return (seconds * 1_000L).coerceIn(0L, 30_000L)
     }
 
     /**
@@ -265,16 +301,29 @@ class AiClient(
             )
         }
         var emitted = false
-        return try {
-            streamOnce(settings, provider, messages, tools, maxTokens) { delta ->
-                if (!emitted) Timber.d("Streaming response started")
-                emitted = true
-                onDelta(delta)
+        var attempt = 0
+        while (true) {
+            try {
+                return streamOnce(settings, provider, messages, tools, maxTokens) { delta ->
+                    if (!emitted) Timber.d("Streaming response started")
+                    emitted = true
+                    onDelta(delta)
+                }
+            } catch (e: IOException) {
+                if (emitted) throw e
+                val http = e as? HttpStatusException
+                val retryable = http == null || http.code in RETRYABLE_CODES
+                if (retryable && attempt < retryDelaysMs.size) {
+                    val wait = http?.retryAfterMs ?: retryDelaysMs[attempt]
+                    Timber.i("AI stream error (%s), retry in %d ms", e.message, wait)
+                    delay(wait)
+                    attempt++
+                    continue
+                }
+                if (http != null && http.code !in STREAM_FALLBACK_CODES) throw e
+                streamingEnabled = false
+                return chat(settings, messages, tools, maxTokens)
             }
-        } catch (e: IOException) {
-            if (emitted) throw e
-            streamingEnabled = false
-            chat(settings, messages, tools, maxTokens)
         }
     }
 
@@ -337,7 +386,11 @@ class AiClient(
                         response.use { r ->
                             if (!r.isSuccessful) {
                                 val raw = r.body?.string().orEmpty()
-                                throw IOException("HTTP ${r.code}: ${raw.take(300)}")
+                                throw HttpStatusException(
+                                    r.code,
+                                    raw,
+                                    retryAfterMs(r.header("Retry-After"))
+                                )
                             }
                             val contentType = r.header("Content-Type").orEmpty()
                             if (!contentType.contains("text/event-stream", ignoreCase = true)) {
@@ -780,6 +833,8 @@ class AiClient(
     companion object {
         private const val MAX_CONTEXT_CHARS = 12_000
         private val JSON = "application/json; charset=utf-8".toMediaType()
+        private val RETRYABLE_CODES = setOf(408, 429, 500, 502, 503, 504)
+        private val STREAM_FALLBACK_CODES = setOf(400, 404, 405, 415, 422)
 
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)

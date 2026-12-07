@@ -148,6 +148,18 @@ class JarvisScreenTest {
     }
 
     @Test
+    fun showsTriggerSettings() {
+        render()
+        composeRule.onNodeWithText("Проактивность").performClick()
+        composeRule.onNodeWithText("Событийные триггеры")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Тихие часы")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun warnsAboutShortWakePhrase() {
         render(settings = JarvisSettings(apiKey = "sk-test", wakeWord = "ух ты ж"))
         composeRule.onNodeWithText("Прослушивание").performClick()

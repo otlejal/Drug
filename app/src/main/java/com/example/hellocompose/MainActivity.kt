@@ -58,6 +58,7 @@ import com.example.hellocompose.ui.RunsScreen
 import com.example.hellocompose.ui.SchedulesScreen
 import com.example.hellocompose.ui.theme.JarvisTheme
 import com.example.hellocompose.ui.theme.accentColor
+import com.example.hellocompose.triggers.TriggerScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -205,6 +206,10 @@ fun JarvisApp(
     val darkTheme = settings.themeMode != "light"
     val accent = accentColor(if (darkTheme) settings.accentDark else settings.accentLight)
     val view = LocalView.current
+
+    LaunchedEffect(savedSettings.triggersEnabled) {
+        TriggerScheduler.sync(context, savedSettings.triggersEnabled)
+    }
 
     LaunchedEffect(darkTheme) {
         val window = (context as? Activity)?.window ?: return@LaunchedEffect

@@ -139,6 +139,50 @@ class AiClientTest {
         }
     }
 
+    @Test
+    fun retriesRateLimitThenSucceeds() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(429).setHeader("Retry-After", "0")
+                .setBody("""{"error":"rate limit"}""")
+        )
+        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"готов"}}]}"""))
+
+        val client = AiClient(FakeRepository(settings()), retryDelaysMs = longArrayOf(1, 1, 1))
+        val answer = client.ask("привет")
+
+        assertEquals("готов", answer)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun retriesServerErrorThenSucceeds() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(503).setBody("""{"error":"overloaded"}"""))
+        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"ok"}}]}"""))
+
+        val client = AiClient(FakeRepository(settings()), retryDelaysMs = longArrayOf(1, 1, 1))
+        assertEquals("ok", client.ask("привет"))
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun givesUpAfterRetries() = runBlocking {
+        repeat(4) {
+            server.enqueue(MockResponse().setResponseCode(500).setBody("""{"error":"boom"}"""))
+        }
+        val client = AiClient(FakeRepository(settings()), retryDelaysMs = longArrayOf(1, 1, 1))
+        val error = runCatching { client.ask("привет") }.exceptionOrNull()
+        assertTrue(error is IOException)
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test
+    fun doesNotRetryUnauthorized() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":"bad key"}"""))
+        val client = AiClient(FakeRepository(settings()), retryDelaysMs = longArrayOf(1, 1, 1))
+        runCatching { client.ask("привет") }
+        assertEquals(1, server.requestCount)
+    }
+
     private fun anthropicSettings() = JarvisSettings(
         providers = listOf(
             AiProvider(

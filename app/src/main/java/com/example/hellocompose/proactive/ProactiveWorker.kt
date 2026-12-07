@@ -7,6 +7,8 @@ import com.example.hellocompose.notes.NotesRepository
 import com.example.hellocompose.reminders.ReminderPermissions
 import com.example.hellocompose.reminders.ReminderRepository
 import com.example.hellocompose.service.UiPrefs
+import com.example.hellocompose.data.SettingsRepository
+import com.example.hellocompose.triggers.QuietHours
 import timber.log.Timber
 
 /**
@@ -36,6 +38,12 @@ class ProactiveWorker(
         }
 
         val now = System.currentTimeMillis()
+        val settings = SettingsRepository(app).current()
+        if (!force && QuietHours.isQuiet(settings, now)) {
+            Timber.i("Proactive digest skipped: quiet hours")
+            ProactiveScheduler.reschedule(app)
+            return Result.success()
+        }
         if (!ProactiveState.shouldSend(app, now, force)) {
             ProactiveScheduler.reschedule(app)
             return Result.success()

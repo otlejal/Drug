@@ -37,6 +37,14 @@ data class JarvisSettings(
     val proactiveEnabled: Boolean = false,
     /** Время утренней сводки в минутах от полуночи. */
     val proactiveMinute: Int = 9 * 60,
+    /** Событийные триггеры: просроченные задачи и календарь. */
+    val triggersEnabled: Boolean = true,
+    val triggerOverdueTasks: Boolean = true,
+    val triggerCalendarSoon: Boolean = true,
+    /** Тихие часы для проактивных уведомлений (не для будильников/таймеров). */
+    val quietHoursEnabled: Boolean = true,
+    val quietStartMinute: Int = 23 * 60,
+    val quietEndMinute: Int = 8 * 60,
     val voiceName: String = "",
     /** 0 = unload models when the service stops, 5/15 = minutes, -1 = keep until process death. */
     val modelKeepAliveMinutes: Int = 0,
@@ -164,6 +172,12 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val followUpEnabled = booleanPreferencesKey("follow_up_enabled")
         val proactiveEnabled = booleanPreferencesKey("proactive_enabled")
         val proactiveMinute = intPreferencesKey("proactive_minute")
+        val triggersEnabled = booleanPreferencesKey("triggers_enabled")
+        val triggerOverdueTasks = booleanPreferencesKey("trigger_overdue_tasks")
+        val triggerCalendarSoon = booleanPreferencesKey("trigger_calendar_soon")
+        val quietHoursEnabled = booleanPreferencesKey("quiet_hours_enabled")
+        val quietStartMinute = intPreferencesKey("quiet_start_minute")
+        val quietEndMinute = intPreferencesKey("quiet_end_minute")
         val keepModels = intPreferencesKey("model_keep_alive_minutes")
         val wakeRms = intPreferencesKey("wake_rms_threshold")
         val mediaButton = stringPreferencesKey("media_button_action")
@@ -203,6 +217,12 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             followUpEnabled = p[Keys.followUpEnabled] ?: true,
             proactiveEnabled = p[Keys.proactiveEnabled] ?: false,
             proactiveMinute = (p[Keys.proactiveMinute] ?: (9 * 60)).coerceIn(0, 1439),
+            triggersEnabled = p[Keys.triggersEnabled] ?: true,
+            triggerOverdueTasks = p[Keys.triggerOverdueTasks] ?: true,
+            triggerCalendarSoon = p[Keys.triggerCalendarSoon] ?: true,
+            quietHoursEnabled = p[Keys.quietHoursEnabled] ?: true,
+            quietStartMinute = (p[Keys.quietStartMinute] ?: (23 * 60)).coerceIn(0, 1439),
+            quietEndMinute = (p[Keys.quietEndMinute] ?: (8 * 60)).coerceIn(0, 1439),
             voiceName = p[Keys.voiceName] ?: "",
             modelKeepAliveMinutes = p[Keys.keepModels] ?: 0,
             wakeRmsThreshold = p[Keys.wakeRms] ?: 500,
@@ -245,6 +265,12 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.followUpEnabled] = value.followUpEnabled
             p[Keys.proactiveEnabled] = value.proactiveEnabled
             p[Keys.proactiveMinute] = value.proactiveMinute
+            p[Keys.triggersEnabled] = value.triggersEnabled
+            p[Keys.triggerOverdueTasks] = value.triggerOverdueTasks
+            p[Keys.triggerCalendarSoon] = value.triggerCalendarSoon
+            p[Keys.quietHoursEnabled] = value.quietHoursEnabled
+            p[Keys.quietStartMinute] = value.quietStartMinute
+            p[Keys.quietEndMinute] = value.quietEndMinute
             p[Keys.legacySpeakEnabled] = value.voiceReplyMode != "never"
             p[Keys.voiceName] = value.voiceName
             p[Keys.keepModels] = value.modelKeepAliveMinutes

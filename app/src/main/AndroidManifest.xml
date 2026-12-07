@@ -103,6 +103,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".triggers.TriggerActionReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".reminders.ReminderBootReceiver"
             android:exported="false">
             <intent-filter>
