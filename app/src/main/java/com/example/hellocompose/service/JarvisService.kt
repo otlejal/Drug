@@ -96,6 +96,10 @@ class JarvisService : Service() {
 
     private var lastKeepAliveMinutes = 0
 
+    /** Последние сохранённые настройки; обновляются без перезапуска сервиса. */
+    @Volatile
+    private var liveSettings: JarvisSettings = JarvisSettings()
+
     override fun onCreate() {
         super.onCreate()
         instanceRef = this
@@ -104,6 +108,13 @@ class JarvisService : Service() {
         speaker = Speaker(this)
         modelInstaller = ModelInstaller(this)
         tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 60) }.getOrNull()
+        scope.launch {
+            settingsRepository.settings.collect { s ->
+                liveSettings = s
+                speaker.preferredVoice = s.voiceName
+                lastKeepAliveMinutes = s.modelKeepAliveMinutes
+            }
+        }
         setupMediaSession()
         createChannel()
         startForegroundWithNotification(getString(R.string.notif_loading))
@@ -161,10 +172,11 @@ class JarvisService : Service() {
             fail("Нет разрешения на микрофон")
             return
         }
-        val settings = settingsRepository.current()
+        val initial = settingsRepository.current()
+        liveSettings = initial
 
-        speaker.preferredVoice = settings.voiceName
-        lastKeepAliveMinutes = settings.modelKeepAliveMinutes
+        speaker.preferredVoice = initial.voiceName
+        lastKeepAliveMinutes = initial.modelKeepAliveMinutes
         ModelRepository.touch()
 
         // Wake word: always the compact model (fast, always resident).
@@ -175,10 +187,10 @@ class JarvisService : Service() {
         }
 
         // Query: the selected model, with fallback to the compact one.
-        val requestedId = settings.modelId
-        val queryModelId = if (modelInstaller.isReady(requestedId)) requestedId else wakeModelId
-        if (queryModelId != requestedId) {
-            Timber.w("Query model '%s' is not installed, falling back to '%s'", requestedId, queryModelId)
+        val requestedId = initial.modelId
+        var activeQueryModelId = if (modelInstaller.isReady(requestedId)) requestedId else wakeModelId
+        if (activeQueryModelId != requestedId) {
+            Timber.w("Query model '%s' is not installed, falling back to '%s'", requestedId, activeQueryModelId)
         }
 
         updateNotification(getString(R.string.notif_loading_model))
@@ -187,41 +199,39 @@ class JarvisService : Service() {
             fail("Не удалось загрузить модель кодового слова")
             return
         }
-        val queryModel = if (queryModelId == wakeModelId) {
+        val queryModel = if (activeQueryModelId == wakeModelId) {
             wakeModel
         } else {
-            loadModel(modelInstaller.modelDir(queryModelId).absolutePath) ?: wakeModel
+            loadModel(modelInstaller.modelDir(activeQueryModelId).absolutePath) ?: wakeModel
         }
 
         // Grammar keeps the wake word reliable; false triggers are filtered by the
         // RMS gate and the 4 s cooldown below.
-        val wakeRecognizer = Recognizer(wakeModel, SAMPLE_RATE.toFloat(), wakeGrammar(settings.wakeWord))
-        val commandRecognizer = Recognizer(queryModel, SAMPLE_RATE.toFloat())
-        val wakeTracker = WakeWordTracker(settings.wakeWord)
+        var activeWakeWord = initial.wakeWord
+        var wakeRecognizer = Recognizer(wakeModel, SAMPLE_RATE.toFloat(), wakeGrammar(activeWakeWord))
+        var commandRecognizer = Recognizer(queryModel, SAMPLE_RATE.toFloat())
+        var wakeTracker = WakeWordTracker(activeWakeWord)
 
-        val minBuffer = AudioRecord.getMinBufferSize(
-            SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
-        )
-        val bufferSize = maxOf(minBuffer, CHUNK_BYTES * 4)
-        val audio = AudioRecord(
-            MediaRecorder.AudioSource.VOICE_RECOGNITION,
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-            bufferSize
-        )
-        if (audio.state != AudioRecord.STATE_INITIALIZED) {
+        speaker.useVoiceCommunication = false
+        var activeInputKey = initial.inputDeviceKey
+        var audio = openAudio(activeInputKey) ?: run {
             fail("Микрофон недоступен (занят другим приложением?)")
-            audio.release()
             return
         }
-        speaker.useVoiceCommunication = false
-        applyPreferredInput(audio, settings.inputDeviceKey)
 
         try {
             audio.startRecording()
             setPhase(JarvisPhase.LISTENING_WAKE)
             updateNotification(getString(R.string.notif_listening))
+
+            fun newCommandRecognizer(id: String): Recognizer? {
+                val model = if (id == wakeModelId) {
+                    wakeModel
+                } else {
+                    loadModel(modelInstaller.modelDir(id).absolutePath) ?: return null
+                }
+                return runCatching { Recognizer(model, SAMPLE_RATE.toFloat()) }.getOrNull()
+            }
 
             val buffer = ByteArray(CHUNK_BYTES)
             var capturing = false
@@ -240,6 +250,64 @@ class JarvisService : Service() {
                 if (read <= 0) {
                     delay(20)
                     continue
+                }
+
+                val nowLive = SystemClock.elapsedRealtime()
+                val wakeRms = liveSettings.wakeRmsThreshold.toDouble()
+                if (!capturing && nowLive >= followUpUntil) {
+                    val desiredWakeWord = liveSettings.wakeWord
+                    if (desiredWakeWord != activeWakeWord) {
+                        val newRecognizer = runCatching {
+                            Recognizer(wakeModel, SAMPLE_RATE.toFloat(), wakeGrammar(desiredWakeWord))
+                        }.getOrNull()
+                        if (newRecognizer != null) {
+                            runCatching { wakeRecognizer.close() }
+                            wakeRecognizer = newRecognizer
+                            wakeTracker = WakeWordTracker(desiredWakeWord)
+                            activeWakeWord = desiredWakeWord
+                            wakeNeedsReset = false
+                            Timber.i("Wake word switched to '%s'", desiredWakeWord)
+                        } else {
+                            activeWakeWord = desiredWakeWord
+                            Timber.w("Cannot create recognizer for wake word '%s'", desiredWakeWord)
+                        }
+                    }
+
+                    val desiredModelId = liveSettings.modelId
+                    val wantedModelId = if (modelInstaller.isReady(desiredModelId)) {
+                        desiredModelId
+                    } else {
+                        wakeModelId
+                    }
+                    if (wantedModelId != activeQueryModelId) {
+                        val newRecognizer = newCommandRecognizer(wantedModelId)
+                        if (newRecognizer != null) {
+                            runCatching { commandRecognizer.close() }
+                            commandRecognizer = newRecognizer
+                            activeQueryModelId = wantedModelId
+                            Timber.i("Query model switched to '%s'", wantedModelId)
+                        } else {
+                            activeQueryModelId = wantedModelId
+                            Timber.w("Cannot switch query model to '%s'", wantedModelId)
+                        }
+                    }
+
+                    val desiredInputKey = liveSettings.inputDeviceKey
+                    if (desiredInputKey != activeInputKey) {
+                        runCatching { audio.stop() }
+                        val newAudio = openAudio(desiredInputKey)
+                        if (newAudio != null) {
+                            runCatching { audio.release() }
+                            audio = newAudio
+                            activeInputKey = desiredInputKey
+                            runCatching { audio.startRecording() }
+                            Timber.i("Input device switched to '%s'", desiredInputKey)
+                        } else {
+                            activeInputKey = desiredInputKey
+                            runCatching { audio.startRecording() }
+                            Timber.w("Cannot switch to input device '%s'", desiredInputKey)
+                        }
+                    }
                 }
 
                 if (!capturing && commandRequested) {
@@ -262,7 +330,7 @@ class JarvisService : Service() {
                     val inFollowUp = nowWake < followUpUntil
                     if (inFollowUp) {
                         if (nowWake >= followUpStartAt &&
-                            rms(buffer, read) > settings.wakeRmsThreshold.toDouble()
+                            rms(buffer, read) > wakeRms
                         ) {
                             followUpUntil = 0
                             wakeRecognizer.reset()
@@ -287,7 +355,7 @@ class JarvisService : Service() {
                         }
                         val endpoint = wakeRecognizer.acceptWaveForm(buffer, read)
                         val level = rms(buffer, read)
-                        if (level > settings.wakeRmsThreshold.toDouble()) {
+                        if (level > wakeRms) {
                             lastWakeLoudAt = nowWake
                         }
 
@@ -325,14 +393,14 @@ class JarvisService : Service() {
                             beep(nowWake)
                             setPhase(JarvisPhase.CAPTURING)
                             JarvisState.update { it.copy(partial = "") }
-                            maybeOpenUi(settings)
+                            maybeOpenUi(liveSettings)
                         }
                     }
                 } else {
                     commandRecognizer.acceptWaveForm(buffer, read)
                     val level = rms(buffer, read)
                     val now = SystemClock.elapsedRealtime()
-                    if (level > settings.wakeRmsThreshold.toDouble()) {
+                    if (level > wakeRms) {
                         lastVoiceAt = now
                         speechMs += CHUNK_MS
                     }
@@ -357,7 +425,7 @@ class JarvisService : Service() {
                                 followUpUntil = followUpStartAt + 5_000
                             }
                         } else {
-                            handleQuery(text, audio, settings)
+                            handleQuery(text, audio)
                             runCatching { wakeRecognizer.reset() }
                             runCatching { commandRecognizer.reset() }
                         }
@@ -378,9 +446,9 @@ class JarvisService : Service() {
 
     private suspend fun handleQuery(
         text: String,
-        audio: AudioRecord,
-        settings: JarvisSettings
+        audio: AudioRecord
     ) {
+        val settings = runCatching { settingsRepository.current() }.getOrDefault(liveSettings)
         Timber.i("Query: %s", text)
         JarvisState.update {
             it.copy(phase = JarvisPhase.THINKING, lastQuery = text, partial = "")
@@ -392,8 +460,9 @@ class JarvisService : Service() {
             ?.let { ChatRepository.history(it) }
             ?: ChatRepository.History("", emptyList())
 
+        val wakeWord = WakeWordMatcher.normalize(settings.wakeWord)
         val withoutWake = text.trim().replaceFirst(
-            Regex("^" + Regex.escape(settings.wakeWord) + "[\\s,.:!\\-]*", RegexOption.IGNORE_CASE),
+            Regex("^" + Regex.escape(wakeWord) + "[\\s,.:!\\-]*", RegexOption.IGNORE_CASE),
             ""
         )
         val lower = withoutWake.lowercase()
@@ -487,6 +556,8 @@ class JarvisService : Service() {
         }
 
         val live = runCatching { settingsRepository.current() }.getOrDefault(settings)
+        speaker.preferredVoice = live.voiceName
+        lastKeepAliveMinutes = live.modelKeepAliveMinutes
         if (live.voiceReplyMode != "never") {
             val spoken = SpeechText.fromMarkdown(
                 speechText?.trim()?.takeIf { it.isNotEmpty() } ?: answer
@@ -525,8 +596,33 @@ class JarvisService : Service() {
 
     private fun loadModel(path: String): Model? = ModelRepository.get(path)
 
+    private fun openAudio(inputKey: String): AudioRecord? {
+        val minBuffer = AudioRecord.getMinBufferSize(
+            SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+        )
+        val bufferSize = maxOf(minBuffer, CHUNK_BYTES * 4)
+        val record = AudioRecord(
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            SAMPLE_RATE,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT,
+            bufferSize
+        )
+        if (record.state != AudioRecord.STATE_INITIALIZED) {
+            record.release()
+            return null
+        }
+        speaker.useVoiceCommunication = false
+        applyPreferredInput(record, inputKey)
+        return record
+    }
+
     private fun applyPreferredInput(record: AudioRecord, key: String) {
-        if (key.isBlank()) return
+        if (key.isBlank()) {
+            speaker.useVoiceCommunication = false
+            releaseAudioRouting()
+            return
+        }
         val manager = getSystemService(AudioManager::class.java) ?: return
         val device = runCatching {
             manager.getDevices(AudioManager.GET_DEVICES_INPUTS).firstOrNull { MicDevices.keyOf(it) == key }
@@ -552,6 +648,8 @@ class JarvisService : Service() {
                     manager.isBluetoothScoOn = true
                 }
             }.onFailure { Timber.w(it, "Bluetooth routing failed") }
+        } else {
+            releaseAudioRouting()
         }
     }
 

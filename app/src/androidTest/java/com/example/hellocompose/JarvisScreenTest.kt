@@ -63,7 +63,6 @@ class JarvisScreenTest {
                     voices = emptyList(),
                     onTestAi = {},
                     onSettingsChange = onSettingsChange,
-                    onSave = {},
                     onRefreshDevices = {}
                 )
             }

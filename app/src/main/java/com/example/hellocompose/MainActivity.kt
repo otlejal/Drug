@@ -175,6 +175,32 @@ fun JarvisApp(
 
     var editedSettings by remember { mutableStateOf<JarvisSettings?>(null) }
     val settings = editedSettings ?: savedSettings
+
+    // Настройки применяются сами: после короткой паузы сохраняем последнюю версию.
+    LaunchedEffect(savedSettings, editedSettings) {
+        val edited = editedSettings
+        if (edited != null && savedSettings == edited) editedSettings = null
+    }
+    LaunchedEffect(settings) {
+        if (settings == savedSettings) return@LaunchedEffect
+        delay(350)
+        if (settings == savedSettings) return@LaunchedEffect
+        val oldProfile = savedSettings.agentProfile()
+        val newProfile = settings.agentProfile()
+        if (oldProfile != newProfile) {
+            AgentProfileHistory.record(
+                before = oldProfile,
+                after = newProfile,
+                by = "user",
+                reason = "Изменено в настройках"
+            )
+        }
+        repository.save(settings)
+        UiPrefs.setOpenUiOnVoiceCommand(context, settings.openUiOnVoiceCommand)
+        UiPrefs.setMediaButtonAction(context, settings.mediaButtonAction)
+        UiPrefs.setProactive(context, settings.proactiveEnabled, settings.proactiveMinute)
+        ProactiveScheduler.reschedule(context)
+    }
     val darkTheme = settings.themeMode != "light"
     val accent = accentColor(if (darkTheme) settings.accentDark else settings.accentLight)
     val view = LocalView.current
@@ -577,37 +603,13 @@ fun JarvisApp(
                 onTestAi = {
                     scope.launch {
                         testResult = "Проверяю подключение…"
+                        repository.save(settings)
                         testResult = runCatching {
                             "ИИ ответил: " + AiClient(repository).ask("Ответь одним словом: готов")
                         }.getOrElse { "Ошибка: ${it.message}" }
                     }
                 },
                 onSettingsChange = { editedSettings = it },
-                onSave = {
-                    scope.launch {
-                        val oldProfile = savedSettings.agentProfile()
-                        val newProfile = settings.agentProfile()
-                        if (oldProfile != newProfile) {
-                            AgentProfileHistory.record(
-                                before = oldProfile,
-                                after = newProfile,
-                                by = "user",
-                                reason = "Изменено в настройках"
-                            )
-                        }
-                        repository.save(settings)
-                        UiPrefs.setOpenUiOnVoiceCommand(context, settings.openUiOnVoiceCommand)
-                        UiPrefs.setMediaButtonAction(context, settings.mediaButtonAction)
-                        UiPrefs.setProactive(
-                            context,
-                            settings.proactiveEnabled,
-                            settings.proactiveMinute
-                        )
-                        ProactiveScheduler.reschedule(context)
-                        editedSettings = null
-                        testResult = "Настройки сохранены"
-                    }
-                },
                 onRefreshDevices = {
                     micOptions = MicDevices.list(context)
                     testResult = "Список микрофонов обновлён"

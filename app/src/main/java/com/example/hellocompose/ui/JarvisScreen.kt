@@ -82,6 +82,7 @@ import com.example.hellocompose.speech.SpeechModel
 import com.example.hellocompose.speech.VoiceCatalog
 import com.example.hellocompose.ui.theme.AccentPresets
 import com.example.hellocompose.ui.theme.accentColor
+import com.example.hellocompose.wake.WakeWordMatcher
 import com.example.hellocompose.widget.TasksWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -111,7 +112,6 @@ fun JarvisScreen(
     onPreviewVoice: (String) -> Unit = {},
     onTestAi: () -> Unit,
     onSettingsChange: (JarvisSettings) -> Unit,
-    onSave: () -> Unit,
     onRefreshDevices: () -> Unit,
     onOpenNotes: () -> Unit = {},
     onOpenRuns: () -> Unit = {},
@@ -562,14 +562,14 @@ fun JarvisScreen(
                     onValueChange = { onSettingsChange(settings.copy(wakeWord = it)) },
                     label = { Text("Кодовое слово") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("wake_word")
                 )
                 val wakeWarning = wakeWordWarning(settings.wakeWord)
                 Text(
                     text = wakeWarning?.let {
-                        "$it После изменения остановите и снова включите прослушивание."
+                        "$it Изменения применяются сразу."
                     } ?: "Лучше одно слово от двух слогов: «Джарвис», «Друг», «Компьютер». " +
-                        "После изменения остановите и снова включите прослушивание.",
+                        "Изменения применяются сразу.",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (wakeWarning != null) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurfaceVariant
@@ -1023,9 +1023,13 @@ fun JarvisScreen(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onSave, modifier = Modifier.weight(1f)) { Text("Сохранить") }
-                OutlinedButton(onClick = onTestAi, modifier = Modifier.weight(1f)) { Text("Проверить ИИ") }
+            Text(
+                "Изменения сохраняются автоматически",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedButton(onClick = onTestAi, modifier = Modifier.fillMaxWidth()) {
+                Text("Проверить ИИ")
             }
             if (testResult.isNotBlank()) {
                 Text(testResult, style = MaterialTheme.typography.bodySmall)
@@ -1172,6 +1176,10 @@ private fun priceInput(raw: String): String =
 private fun wakeWordWarning(raw: String): String? {
     val words = raw.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
     if (words.isEmpty()) return null
+    val normalized = WakeWordMatcher.normalize(raw)
+    if (normalized.any { it in 'a'..'z' }) {
+        return "Русская модель может не знать латинское слово. Лучше «Джарвис» или «Друг»."
+    }
     if (words.size > 2) {
         return "Слишком много слов: Vosk может разделить фразу паузой."
     }
