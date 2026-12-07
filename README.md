@@ -1,5 +1,5 @@
-> **⬇️ [Скачать последний APK — 3.4-drug](https://github.com/otlejal/Drug/raw/main/dist/Drug-3.4-drug.apk)**<br>
-> Android 7.0+ · 54,2 МБ · SHA256 `700E9D175DEBEA2DB2428E0658ABB1CC11D6E3DE48B9F5EFFA95B9A65D2041C8`
+> **⬇️ [Скачать последний APK — 3.5-drug](https://github.com/otlejal/Drug/raw/main/dist/Drug-3.5-drug.apk)**<br>
+> Android 7.0+ · 54,2 МБ · SHA256 `3BD1FFA699467230C87A829BC522CF28EB4207B1CB84C18000158365EF343FBB`
 
 # Друг (Jarvis)
 
@@ -16,6 +16,8 @@
 
 ### Голос и диалог
 - Офлайн-кодовое слово на Vosk (`small-ru`), настраиваемый порог громкости и микрофон.
+  Многословные фразы и паузы внутри фразы не ломают запуск: результаты Vosk
+  накапливаются за 3 секунды, а короткие слова вроде «ухтыж» склеиваются.
 - Голосовой ввод и обычный текстовый чат; ответ приходит потоком (SSE).
 - **Голос отделён от текста:** полный ответ с Markdown остаётся в чате, а инструмент
   `speak` задаёт короткую устную версию. Политика озвучки: **Авто / Всегда / Никогда**.
@@ -154,7 +156,7 @@ scripts/                           env / build / test / emulator
 |---|---|
 | [docs/JARVIS.md](docs/JARVIS.md) | что умеет приложение, архитектура, данные, ограничения |
 | [docs/AGENT.md](docs/AGENT.md) | «Друг» как ИИ-агент: что есть, чего не хватает, план развития |
-| [docs/TZ.md](docs/TZ.md) | формальное ТЗ агента, требования AG-01…AG-27, критерии приёмки |
+| [docs/TZ.md](docs/TZ.md) | формальное ТЗ агента, требования AG-01…AG-28, критерии приёмки |
 | [docs/REMINDERS.md](docs/REMINDERS.md) | напоминания, привычки и таймеры: требования, модель, ограничения Android |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | что сделано, что отложено, идеи на будущее |
 | [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) | тулчейн, пути, воспроизведение, troubleshooting |
@@ -164,11 +166,11 @@ scripts/                           env / build / test / emulator
 
 ## Текущий релиз
 
-- **Версия:** `3.4-drug` (`versionCode 16`)
-- **Файл:** [`dist/Drug-3.4-drug.apk`](dist/Drug-3.4-drug.apk)
+- **Версия:** `3.5-drug` (`versionCode 17`)
+- **Файл:** [`dist/Drug-3.5-drug.apk`](dist/Drug-3.5-drug.apk)
 - **Размер:** 54,2 МБ
-- **SHA256:** `700E9D175DEBEA2DB2428E0658ABB1CC11D6E3DE48B9F5EFFA95B9A65D2041C8`
-- **Тесты:** 114 JVM-тестов, падений нет.
+- **SHA256:** `3BD1FFA699467230C87A829BC522CF28EB4207B1CB84C18000158365EF343FBB`
+- **Тесты:** 131 JVM-тест, падений нет.
 
 ## Ограничения
 

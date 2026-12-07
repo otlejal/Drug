@@ -48,6 +48,7 @@ import com.example.hellocompose.tile.JarvisTileService
 import com.example.hellocompose.widget.JarvisWidget
 import androidx.glance.appwidget.updateAll
 import com.example.hellocompose.wake.WakeWordMatcher
+import com.example.hellocompose.wake.WakeWordTracker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -196,6 +197,7 @@ class JarvisService : Service() {
         // RMS gate and the 4 s cooldown below.
         val wakeRecognizer = Recognizer(wakeModel, SAMPLE_RATE.toFloat(), wakeGrammar(settings.wakeWord))
         val commandRecognizer = Recognizer(queryModel, SAMPLE_RATE.toFloat())
+        val wakeTracker = WakeWordTracker(settings.wakeWord)
 
         val minBuffer = AudioRecord.getMinBufferSize(
             SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
@@ -231,6 +233,7 @@ class JarvisService : Service() {
             var wakeNeedsReset = false
             var lastBeepAt = 0L
             var lastWakeLogAt = 0L
+            var lastWakeLoudAt = 0L
 
             while (scope.isActive && running) {
                 val read = audio.read(buffer, 0, buffer.size)
@@ -242,6 +245,7 @@ class JarvisService : Service() {
                 if (!capturing && commandRequested) {
                     commandRequested = false
                     wakeRecognizer.reset()
+                    wakeTracker.reset()
                     commandRecognizer.reset()
                     capturing = true
                     followUpCapture = false
@@ -262,6 +266,7 @@ class JarvisService : Service() {
                         ) {
                             followUpUntil = 0
                             wakeRecognizer.reset()
+                            wakeTracker.reset()
                             commandRecognizer.reset()
                             capturing = true
                             followUpCapture = true
@@ -277,37 +282,47 @@ class JarvisService : Service() {
                     } else if (nowWake >= ignoreWakeUntil) {
                         if (wakeNeedsReset) {
                             wakeRecognizer.reset()
+                            wakeTracker.reset()
                             wakeNeedsReset = false
                         }
-                        wakeRecognizer.acceptWaveForm(buffer, read)
+                        val endpoint = wakeRecognizer.acceptWaveForm(buffer, read)
+                        val level = rms(buffer, read)
+                        if (level > settings.wakeRmsThreshold.toDouble()) {
+                            lastWakeLoudAt = nowWake
+                        }
+
                         val partial = extract(wakeRecognizer.partialResult, "partial")
+                        var detected = false
                         if (partial.isNotEmpty()) {
                             JarvisState.update { it.copy(partial = partial) }
-                            val logNow = SystemClock.elapsedRealtime()
-                            if (logNow - lastWakeLogAt > 700) {
-                                lastWakeLogAt = logNow
+                            if (nowWake - lastWakeLogAt > 700) {
+                                lastWakeLogAt = nowWake
                                 Timber.d("Wake partial: %s", partial)
                             }
+                            detected = wakeTracker.onPartial(partial, nowWake)
                         }
-                        val finalText = extract(wakeRecognizer.result, "text")
-                        val nowDetect = SystemClock.elapsedRealtime()
-                        val rateLimited = nowDetect - lastBeepAt < WAKE_MIN_INTERVAL_MS
-                        val loudEnough = rms(buffer, read) > settings.wakeRmsThreshold.toDouble()
-                        if (!rateLimited && loudEnough && (
-                                WakeWordMatcher.contains(partial, settings.wakeWord) ||
-                                    WakeWordMatcher.contains(finalText, settings.wakeWord)
-                                )
-                        ) {
-                            Timber.i("Wake word detected: '%s'", partial.ifEmpty { finalText })
+
+                        // Result() ends the utterance in Vosk: only ask for it on endpoint,
+                        // otherwise the phrase is finalized every 100 ms chunk and gets lost.
+                        if (endpoint) {
+                            val finalText = extract(wakeRecognizer.result, "text")
+                            detected = wakeTracker.onFinal(finalText, nowWake) || detected
+                        }
+
+                        val rateLimited = nowWake - lastBeepAt < WAKE_MIN_INTERVAL_MS
+                        val loudRecently = nowWake - lastWakeLoudAt <= WAKE_LOUD_WINDOW_MS
+                        if (!rateLimited && loudRecently && detected) {
+                            Timber.i("Wake word detected: '%s'", partial)
                             wakeRecognizer.reset()
+                            wakeTracker.reset()
                             commandRecognizer.reset()
                             capturing = true
                             followUpCapture = false
                             captureStartedAt = SystemClock.elapsedRealtime()
                             lastVoiceAt = captureStartedAt
                             speechMs = 0
-                            lastBeepAt = nowDetect
-                            beep(nowDetect)
+                            lastBeepAt = nowWake
+                            beep(nowWake)
                             setPhase(JarvisPhase.CAPTURING)
                             JarvisState.update { it.copy(partial = "") }
                             maybeOpenUi(settings)
@@ -348,6 +363,7 @@ class JarvisService : Service() {
                         }
                         followUpCapture = false
                         ignoreWakeUntil = SystemClock.elapsedRealtime() + WAKE_COOLDOWN_MS
+                        wakeTracker.reset()
                         wakeNeedsReset = true
                     }
                 }
@@ -820,6 +836,7 @@ class JarvisService : Service() {
         private const val MAX_CAPTURE_MS = 15000L
         private const val WAKE_COOLDOWN_MS = 4000L
         private const val WAKE_MIN_INTERVAL_MS = 4000L
+        private const val WAKE_LOUD_WINDOW_MS = 1500L
         private const val WAKE_MIN_RMS = 500.0
         /** Пауза после TTS перед продолжением диалога. */
         private const val FOLLOW_UP_COOLDOWN_MS = 800L

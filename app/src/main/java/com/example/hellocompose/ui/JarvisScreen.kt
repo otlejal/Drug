@@ -564,6 +564,16 @@ fun JarvisScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                val wakeWarning = wakeWordWarning(settings.wakeWord)
+                Text(
+                    text = wakeWarning?.let {
+                        "$it После изменения остановите и снова включите прослушивание."
+                    } ?: "Лучше одно слово от двух слогов: «Джарвис», «Друг», «Компьютер». " +
+                        "После изменения остановите и снова включите прослушивание.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (wakeWarning != null) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 OutlinedTextField(
                     value = settings.systemPrompt,
                     onValueChange = { onSettingsChange(settings.copy(systemPrompt = it)) },
@@ -1157,6 +1167,22 @@ private fun AccentRow(selected: String, onPick: (String) -> Unit) {
 /** Оставляет в поле тарифа только цифры и десятичный разделитель. */
 private fun priceInput(raw: String): String =
     raw.filter { it.isDigit() || it == '.' || it == ',' }.take(8)
+
+/** Подсказывает, почему выбранная фраза может плохо распознаваться. */
+private fun wakeWordWarning(raw: String): String? {
+    val words = raw.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (words.isEmpty()) return null
+    if (words.size > 2) {
+        return "Слишком много слов: Vosk может разделить фразу паузой."
+    }
+    if (words.any { it.length <= 2 }) {
+        return "Короткие слова («ух», «ты», «ж») Vosk часто теряет или склеивает. Лучше «Джарвис» или «Друг»."
+    }
+    if (words.size == 2) {
+        return "Два слова: не делайте длинную паузу между ними."
+    }
+    return null
+}
 
 private fun phaseText(status: JarvisStatus): String = when {
     status.error != null -> "Остановлен: ${status.error}"

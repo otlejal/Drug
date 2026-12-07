@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.metrics.MetricsSnapshot
@@ -37,6 +38,7 @@ class JarvisScreenTest {
 
     private fun render(
         status: JarvisStatus = JarvisStatus(running = true, phase = JarvisPhase.LISTENING_WAKE),
+        settings: JarvisSettings = JarvisSettings(apiKey = "sk-test"),
         onToggle: () -> Unit = {},
         onSettingsChange: (JarvisSettings) -> Unit = {}
     ) {
@@ -45,7 +47,7 @@ class JarvisScreenTest {
                 JarvisScreen(
                     status = status,
                     metrics = metrics,
-                    settings = JarvisSettings(apiKey = "sk-test"),
+                    settings = settings,
                     downloadProgress = null,
                     testResult = "",
                     models = SpeechModels.ALL,
@@ -71,8 +73,8 @@ class JarvisScreenTest {
     @Test
     fun showsTitleAndListeningState() {
         render()
-        composeRule.onNodeWithText("ДЖАРВИС").assertIsDisplayed()
-        composeRule.onNodeWithText("Слушаю: скажи «Джарвис»").assertIsDisplayed()
+        composeRule.onNodeWithText("ДРУГ").assertIsDisplayed()
+        composeRule.onNodeWithText("Слушаю кодовое слово").assertIsDisplayed()
     }
 
     @Test
@@ -87,15 +89,23 @@ class JarvisScreenTest {
     fun toggleButtonInvokesCallback() {
         var clicked = false
         render(onToggle = { clicked = true })
-        composeRule.onNodeWithTag("toggle").performClick()
+        composeRule.onNodeWithText("Прослушивание").performClick()
+        composeRule.onNodeWithTag("toggle")
+            .performScrollTo()
+            .performClick()
         assertTrue(clicked)
     }
 
     @Test
     fun modelListIsShown() {
         render()
-        composeRule.onNodeWithText("Русский · компактная").assertIsDisplayed()
-        composeRule.onNodeWithText("Русский · полная").assertIsDisplayed()
+        composeRule.onNodeWithText("Модель").performClick()
+        composeRule.onNodeWithText("Русский · компактная")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Русский · полная")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test
@@ -122,5 +132,14 @@ class JarvisScreenTest {
         )
         composeRule.onNodeWithText("Вопрос: сколько времени").assertIsDisplayed()
         composeRule.onNodeWithText("Ответ: Сейчас три часа дня.").assertIsDisplayed()
+    }
+
+    @Test
+    fun warnsAboutShortWakePhrase() {
+        render(settings = JarvisSettings(apiKey = "sk-test", wakeWord = "ух ты ж"))
+        composeRule.onNodeWithText("ИИ").performClick()
+        composeRule.onNodeWithText("Слишком много слов", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 }

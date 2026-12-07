@@ -26,7 +26,7 @@ cd C:\Users\otlejal\Documents\AndroidProjects\HelloCompose
 . .\scripts\env.ps1        # переменные окружения (если запускаешь Gradle вручную)
 .\scripts\build.ps1        # собрать debug APK
 .\scripts\install.ps1      # поставить APK на телефон/эмулятор (+ обход MIUI)
-.\scripts\test.ps1         # JVM-тесты (114)
+.\scripts\test.ps1         # JVM-тесты (131)
 .\scripts\test.ps1 -All    # + UI-тесты на эмуляторе/устройстве
 .\scripts\test.ps1 -All -Serial BUMZZ5FQ9PN7WWZP   # то же на подключённом телефоне
 .\scripts\emulator.ps1     # поднять AVD Pixel_API35 и дождаться загрузки
@@ -68,7 +68,7 @@ HelloCompose/
 │       │   ├── proactive/ documents/ memory/  runs/     data/
 │       │   ├── backup/    ui/        widget/   tile/     assistant/
 │       │   └── model/     metrics/  mic/      ui/theme/Theme.kt
-│       ├── test/…                          JVM-тесты (114 тестов)
+│       ├── test/…                          JVM-тесты (131 тест)
 │       └── androidTest/…                   Compose UI-тесты
 └── build.gradle.kts, settings.gradle.kts, gradle.properties, local.properties
 ```
@@ -89,7 +89,7 @@ HelloCompose/
 7. **`BuildConfig` включён** (`buildFeatures.buildConfig = true`). Если добавишь
    свою константу — объявляй через `buildConfigField`.
 8. **Перед словом «готово»** — `.\scripts\test.ps1 -All` и результат `ALL GREEN`
-   (сейчас 114 JVM-тестов, 0 падений).
+   (сейчас 131 JVM-тест, 0 падений).
 9. **Секреты и ключи — не в репозиторий.** `local.properties` уже в `.gitignore`.
 10. **Не ставь Android Studio** без явной просьбы владельца: она тянет второй SDK
     и ломает общий тулчейн. Всё, что нужно, есть в CLI.
@@ -103,7 +103,7 @@ HelloCompose/
 ## Definition of Done
 
 - `.\scripts\build.ps1` → OK, APK собран;
-- `.\scripts\test.ps1 -All` → `ALL GREEN` (сейчас **114 JVM-тестов**, 0 падений);
+- `.\scripts\test.ps1 -All` → `ALL GREEN` (сейчас **131 JVM-тест**, 0 падений);
 - в logcat нет `StrictMode policy violation` на main-потоке;
 - в logcat нет `FATAL EXCEPTION` / `SecurityException` при запуске сервиса;
 - приложение запускается на `Pixel_API35` и не падает (проверь `logcat -b crash`).

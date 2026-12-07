@@ -14,7 +14,7 @@ import java.io.File
 
 /**
  * End-to-end check of the offline recognition stack with real audio:
- * jarvis.wav ("Джарвис, сколько времени") -> Vosk -> WakeWordMatcher.
+ * jarvis_tts.wav ("джарвис") -> Vosk -> WakeWordMatcher.
  *
  * Requires the model to be present in files/vosk-model-ru (see docs/JARVIS.md).
  * Skipped (not failed) when the model is missing.
@@ -25,13 +25,16 @@ class VoskWakeWordTest {
     @Test
     fun recognizesWakeWordInRealAudio() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val modelDir = File(context.filesDir, "vosk-model-ru")
-        val installed = File(modelDir, "am").exists() || File(modelDir, "conf").exists()
-        assumeTrue("Vosk model is not installed on the device", installed)
+        val modelDir = listOf(
+            File(context.filesDir, "models/small-ru-0.22"),
+            File(context.filesDir, "models/ru-0.42"),
+            File(context.filesDir, "vosk-model-ru")
+        ).firstOrNull { dir -> File(dir, "am").exists() || File(dir, "conf").exists() }
+        assumeTrue("Vosk model is not installed on the device", modelDir != null)
 
         val pcm = readPcmFromTestAsset()
 
-        val model = Model(modelDir.absolutePath)
+        val model = Model(modelDir!!.absolutePath)
         val recognizer = Recognizer(model, 16000f)
         try {
             var offset = 0
@@ -56,7 +59,7 @@ class VoskWakeWordTest {
 
     private fun readPcmFromTestAsset(): ByteArray {
         val assets = InstrumentationRegistry.getInstrumentation().context.assets
-        val bytes = assets.open("jarvis.wav").use { it.readBytes() }
+        val bytes = assets.open("jarvis_tts.wav").use { it.readBytes() }
         // Find the "data" chunk of a RIFF/WAVE file and return raw PCM after it.
         var i = 12
         while (i + 8 <= bytes.size) {

@@ -60,4 +60,41 @@ class WakeWordMatcherTest {
         assertTrue(WakeWordMatcher.levenshtein("джарвис", "джарвис") == 0)
         assertTrue(WakeWordMatcher.levenshtein("джарвис", "дарвис") == 1)
     }
+
+    @Test
+    fun multiWordPhraseMatchesContiguously() {
+        assertTrue(WakeWordMatcher.contains("ух ты ж", "ух ты ж"))
+        assertTrue(WakeWordMatcher.contains("ну ух ты ж, давай", "ух ты ж"))
+    }
+
+    @Test
+    fun mergedShortWordsMatchAsOneToken() {
+        assertTrue(WakeWordMatcher.contains("ухтыж", "ух ты ж"))
+        assertTrue(WakeWordMatcher.contains("Ухтыж, привет", "ух ты ж"))
+    }
+
+    @Test
+    fun oneSkippedWordIsAllowed() {
+        assertTrue(WakeWordMatcher.contains("ух ну ты ж", "ух ты ж"))
+    }
+
+    @Test
+    fun tooManySkippedWordsDoNotMatch() {
+        assertFalse(WakeWordMatcher.contains("ух раз два три ты ж", "ух ты ж"))
+    }
+
+    @Test
+    fun wrongWordOrderDoesNotMatch() {
+        assertFalse(WakeWordMatcher.contains("ты ух ж", "ух ты ж"))
+    }
+
+    @Test
+    fun similarLongWordDoesNotBecomeShortParticle() {
+        assertFalse(WakeWordMatcher.contains("ух ты желаю", "ух ты ж"))
+    }
+
+    @Test
+    fun wordInsideAnotherWordDoesNotMatch() {
+        assertFalse(WakeWordMatcher.contains("другой человек", "друг"))
+    }
 }
