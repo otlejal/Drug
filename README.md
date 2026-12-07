@@ -1,5 +1,5 @@
 > **⬇️ [Скачать последний APK — 3.7-drug](https://github.com/otlejal/Drug/raw/redesign/opencode-mobile/dist/Drug-3.7-drug.apk)**<br>
-> Android 7.0+ · 59,0 МБ · SHA256 `887702BB5AA385B7EAAA17DED90069BF40233324F470E0FEBF295256EE5498B4`
+> Android 7.0+ · 59,0 МБ · SHA256 `CD74FFBDFCFE9CCEB3BA5F906EC5E5D4F799DEA04BFBB95B42668E7F5BC32A68`
 
 # Друг (Jarvis)
 
@@ -181,7 +181,7 @@ scripts/                           env / build / test / emulator
 - **Версия:** `3.7-drug` (`versionCode 19`)
 - **Файл:** [`dist/Drug-3.7-drug.apk`](dist/Drug-3.7-drug.apk)
 - **Размер:** 54,2 МБ
-- **SHA256:** `887702BB5AA385B7EAAA17DED90069BF40233324F470E0FEBF295256EE5498B4`
+- **SHA256:** `CD74FFBDFCFE9CCEB3BA5F906EC5E5D4F799DEA04BFBB95B42668E7F5BC32A68`
 - **Тесты:** 143 JVM-теста и 16 instrumented-тестов, падений нет.
 
 ## Ограничения

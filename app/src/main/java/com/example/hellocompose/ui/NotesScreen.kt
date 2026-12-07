@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -62,6 +63,7 @@ import com.example.hellocompose.notes.NoteItem
 import com.example.hellocompose.notes.NotesRepository
 import com.example.hellocompose.notes.TaskItem
 import com.example.hellocompose.ui.components.OcScreenHeader
+import com.example.hellocompose.ui.theme.OcTheme
 import com.example.hellocompose.widget.TasksWidget
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -183,20 +185,30 @@ fun NotesScreen(
             )
 
             Row(
-                Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
                 horizontalArrangement = Arrangement.Center
             ) {
-                repeat(3) { index ->
-                    Box(
-                        Modifier
-                            .padding(horizontal = 4.dp)
-                            .size(if (page == index) 8.dp else 6.dp)
-                            .background(
-                                if (page == index) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outlineVariant,
-                                CircleShape
+                Surface(
+                    shape = CircleShape,
+                    color = OcTheme.colors.layer02
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(3) { index ->
+                            Box(
+                                Modifier
+                                    .size(if (page == index) 7.dp else 6.dp)
+                                    .background(
+                                        if (page == index) MaterialTheme.colorScheme.primary
+                                        else OcTheme.colors.borderStrong,
+                                        CircleShape
+                                    )
                             )
-                    )
+                        }
+                    }
                 }
             }
 

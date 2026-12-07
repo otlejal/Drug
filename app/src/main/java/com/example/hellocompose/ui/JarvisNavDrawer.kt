@@ -92,7 +92,6 @@ fun JarvisDrawerContent(
         }
     }
 
-    DrawerAction(Icons.Outlined.Add, "Новая ветка", "new_branch", onNewBranch)
     DrawerAction(Icons.Outlined.EditNote, "Заметки и задачи", "open_notes", onOpenNotes)
     DrawerAction(Icons.Outlined.Schedule, "Расписание агента", "open_schedules", onOpenSchedules)
 
@@ -115,6 +114,7 @@ fun JarvisDrawerContent(
             .fillMaxWidth()
             .padding(horizontal = OcSpacing.md, vertical = OcSpacing.sm)
     )
+    DrawerAction(Icons.Outlined.Add, "Новая ветка", "new_branch", onNewBranch)
     HorizontalDivider(thickness = 1.dp, color = colors.borderBase)
 
     val filtered = if (search.isBlank()) branches else branches.filter { item ->

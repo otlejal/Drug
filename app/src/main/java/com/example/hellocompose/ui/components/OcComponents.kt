@@ -265,6 +265,21 @@ fun OcTopBar(
     }
 }
 
+/** Одинаковая кнопка меню на всех экранах. */
+@Composable
+fun OcMenuButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    IconButton(onClick = onClick, modifier = modifier) {
+        Icon(
+            Icons.Filled.Menu,
+            contentDescription = "Меню",
+            tint = OcTheme.colors.iconBase
+        )
+    }
+}
+
 /** Верхняя панель с кнопкой меню (для экранов с drawer). */
 @Composable
 fun OcScreenHeader(
@@ -284,9 +299,7 @@ fun OcScreenHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (onMenu != null) {
-                IconButton(onClick = onMenu) {
-                    Icon(Icons.Filled.Menu, contentDescription = "Меню", tint = colors.iconBase)
-                }
+                OcMenuButton(onClick = onMenu)
             } else {
                 Spacer(Modifier.width(OcSpacing.sm))
             }

@@ -106,6 +106,7 @@ import com.example.hellocompose.chat.ChatRepository
 import com.example.hellocompose.chat.HtmlArtifacts
 import com.example.hellocompose.chat.MessageStep
 import com.example.hellocompose.data.JarvisSettings
+import com.example.hellocompose.ui.components.OcMenuButton
 import com.example.hellocompose.ui.theme.OcTheme
 import com.example.hellocompose.documents.DocumentAttachment
 import com.example.hellocompose.documents.DocumentImporter
@@ -216,10 +217,10 @@ fun ChatShell(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(
+                OcMenuButton(
                     onClick = { scope.launch { drawerState.open() } },
                     modifier = Modifier.testTag("open_drawer")
-                ) { Text("☰") }
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = branch?.title ?: "Ветки диалога",

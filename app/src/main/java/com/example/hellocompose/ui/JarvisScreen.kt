@@ -101,6 +101,7 @@ import com.example.hellocompose.speech.SpeechModel
 import com.example.hellocompose.speech.VoiceCatalog
 import com.example.hellocompose.ui.components.OcCard
 import com.example.hellocompose.ui.components.OcListRow
+import com.example.hellocompose.ui.components.OcMenuButton
 import com.example.hellocompose.ui.theme.AccentPresets
 import com.example.hellocompose.ui.theme.accentColor
 import com.example.hellocompose.wake.WakeWordMatcher
@@ -264,9 +265,10 @@ fun JarvisScreen(
         ) {
             if (currentCategory == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { scope.launch { drawerState.open() } }) {
-                        Text("☰", color = MaterialTheme.colorScheme.onBackground, fontSize = 22.sp)
-                    }
+                    OcMenuButton(
+                        onClick = { scope.launch { drawerState.open() } },
+                        modifier = Modifier.testTag("settings_menu")
+                    )
                     Text(
                         text = "ДРУГ",
                         style = MaterialTheme.typography.headlineMedium,
