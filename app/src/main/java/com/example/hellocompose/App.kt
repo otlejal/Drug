@@ -10,6 +10,7 @@ import com.example.hellocompose.device.TorchController
 import com.example.hellocompose.documents.DocumentRepository
 import com.example.hellocompose.memory.MemoryRepository
 import com.example.hellocompose.notes.NotesRepository
+import com.example.hellocompose.proactive.ProactiveScheduler
 import com.example.hellocompose.reminders.ReminderNotifier
 import com.example.hellocompose.reminders.ReminderRepository
 import com.example.hellocompose.runs.RunRepository
@@ -48,6 +49,7 @@ class App : Application() {
         ReminderNotifier.ensureChannels(this)
         ScheduleNotifier.ensureChannel(this)
         ScheduleScheduler.rescheduleAll(this)
+        ProactiveScheduler.reschedule(this)
         DeviceControl.init(this)
         TorchController.init(this)
         Sandbox.init(this)

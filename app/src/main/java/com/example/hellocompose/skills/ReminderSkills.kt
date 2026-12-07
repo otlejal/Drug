@@ -9,9 +9,7 @@ import com.example.hellocompose.reminders.ReminderScheduler
 import com.example.hellocompose.reminders.RepeatMode
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Locale
 import java.util.UUID
 
 private fun reminderSchema(vararg required: String, props: JSONObject.() -> Unit = {}): JSONObject =
@@ -26,46 +24,6 @@ private fun reminderString(description: String) =
 
 private fun reminderNumber(description: String) =
     JSONObject().put("type", "number").put("description", description)
-
-private val TIME_PATTERNS = listOf(
-    "yyyy-MM-dd'T'HH:mm:ssXXX",
-    "yyyy-MM-dd'T'HH:mm:ssZ",
-    "yyyy-MM-dd'T'HH:mm:ss",
-    "yyyy-MM-dd'T'HH:mm",
-    "yyyy-MM-dd HH:mm",
-    "dd.MM.yyyy HH:mm",
-    "d MMM yyyy HH:mm"
-)
-
-private fun parseTime(raw: String): Long? {
-    val trimmed = raw.trim()
-    if (trimmed.isEmpty()) return null
-    trimmed.toLongOrNull()?.let { return it }
-    if (trimmed.endsWith("Z")) {
-        runCatching {
-            return SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
-                .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
-                .parse(trimmed)?.time
-        }
-    }
-    for (pattern in TIME_PATTERNS) {
-        val parsed = runCatching {
-            SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(trimmed)
-        }.getOrNull()
-        if (parsed != null) return parsed.time
-    }
-    // "18:30" — сегодня или завтра.
-    val timeOnly = runCatching {
-        SimpleDateFormat("HH:mm", Locale.US).apply { isLenient = false }.parse(trimmed)
-    }.getOrNull() ?: return null
-    val cal = Calendar.getInstance().apply {
-        time = timeOnly
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }
-    if (cal.timeInMillis <= System.currentTimeMillis()) cal.add(Calendar.DAY_OF_YEAR, 1)
-    return cal.timeInMillis
-}
 
 private fun parseRepeat(raw: String): RepeatMode = when (raw.trim().lowercase()) {
     "daily", "day", "каждый день", "ежедневно" -> RepeatMode.DAILY
@@ -131,7 +89,7 @@ class SetReminderSkill : Skill {
     override fun execute(args: JSONObject): String {
         val text = args.optString("text").trim()
         if (text.isBlank()) return "Ошибка: пустой текст"
-        val at = parseTime(args.optString("at")) ?: return "Ошибка: не понял время"
+        val at = DateTimeParsing.parse(args.optString("at")) ?: return "Ошибка: не понял время"
         val repeat = parseRepeat(args.optString("repeat", "none"))
         val days = parseDays(args)
         val interval = args.optInt("interval_minutes", 60).coerceIn(1, 24 * 60)

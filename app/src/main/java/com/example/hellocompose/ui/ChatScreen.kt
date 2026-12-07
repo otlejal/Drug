@@ -1130,6 +1130,7 @@ private fun stepCommand(step: AgentRunner.Step): String {
         "open_app" -> name.ifBlank { step.args }
         "fetch_url", "open_url" -> obj.optString("url").ifBlank { step.args }
         "web_search" -> obj.optString("query").ifBlank { step.args }
+        "search_history" -> obj.optString("query").ifBlank { step.args }
         "list_tasks", "list_notes", "list_files", "list_facts", "device_info" -> ""
         else -> step.args
     }
@@ -1145,6 +1146,7 @@ private fun toolLabel(name: String): String = when {
     name == "list_files" -> "Файлы"
     name == "device_info" -> "Устройство"
     name == "remember_fact" || name == "list_facts" || name == "forget_fact" -> "Память"
+    name == "search_history" -> "История"
     name == "fetch_url" -> "Страница"
     name == "web_search" -> "Поиск"
     name == "open_app" -> "Приложение"

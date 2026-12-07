@@ -12,6 +12,8 @@ object UiPrefs {
     private const val KEY_OPEN_UI = "open_ui_on_voice_command"
     private const val KEY_MEDIA_BUTTON = "media_button_action"
     private const val KEY_TOOL_MODES = "tool_modes"
+    private const val KEY_PROACTIVE_ENABLED = "proactive_enabled"
+    private const val KEY_PROACTIVE_MINUTE = "proactive_minute"
 
     fun openUiOnVoiceCommand(context: Context): Boolean =
         context.applicationContext
@@ -49,6 +51,25 @@ object UiPrefs {
             .getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_TOOL_MODES, value)
+            .apply()
+    }
+
+    fun proactiveEnabled(context: Context): Boolean =
+        context.applicationContext
+            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getBoolean(KEY_PROACTIVE_ENABLED, false)
+
+    fun proactiveMinute(context: Context): Int =
+        context.applicationContext
+            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getInt(KEY_PROACTIVE_MINUTE, 9 * 60)
+
+    fun setProactive(context: Context, enabled: Boolean, minute: Int) {
+        context.applicationContext
+            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_PROACTIVE_ENABLED, enabled)
+            .putInt(KEY_PROACTIVE_MINUTE, minute.coerceIn(0, 1439))
             .apply()
     }
 }

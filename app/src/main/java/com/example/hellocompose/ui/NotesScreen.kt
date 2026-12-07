@@ -1,5 +1,7 @@
 package com.example.hellocompose.ui
 
+import android.app.DatePickerDialog
+import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -61,6 +63,7 @@ import com.example.hellocompose.notes.NotesRepository
 import com.example.hellocompose.notes.TaskItem
 import com.example.hellocompose.widget.TasksWidget
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
@@ -88,11 +91,13 @@ fun NotesScreen(
     var addDialog by remember { mutableStateOf(false) }
     var reminderDialog by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
+    var dueAt by remember { mutableStateOf(0L) }
 
     LaunchedEffect(openAddDialog) {
         if (openAddDialog) {
             pagerState.scrollToPage(0)
             input = ""
+            dueAt = 0L
             addDialog = true
             onAddDialogOpened()
         }
@@ -223,6 +228,7 @@ fun NotesScreen(
                     reminderDialog = true
                 } else {
                     input = ""
+                    dueAt = 0L
                     addDialog = true
                 }
             },
@@ -246,25 +252,67 @@ fun NotesScreen(
             onDismissRequest = { addDialog = false },
             title = { Text(if (page == 0) "Новая задача" else "Новая заметка") },
             text = {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    placeholder = { Text(if (page == 0) "Что сделать?" else "Текст заметки") },
-                    maxLines = 6
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = input,
+                        onValueChange = { input = it },
+                        placeholder = { Text(if (page == 0) "Что сделать?" else "Текст заметки") },
+                        maxLines = 6,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (page == 0) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = {
+                                    val cal = Calendar.getInstance().apply {
+                                        if (dueAt > 0) timeInMillis = dueAt
+                                    }
+                                    DatePickerDialog(
+                                        context,
+                                        { _, year, month, day ->
+                                            val picked = Calendar.getInstance().apply {
+                                                set(year, month, day, 23, 59, 59)
+                                                set(Calendar.MILLISECOND, 999)
+                                            }
+                                            dueAt = picked.timeInMillis
+                                        },
+                                        cal.get(Calendar.YEAR),
+                                        cal.get(Calendar.MONTH),
+                                        cal.get(Calendar.DAY_OF_MONTH)
+                                    ).show()
+                                }
+                            ) {
+                                Text(
+                                    if (dueAt > 0) {
+                                        "Срок: " + DateFormat.format("dd.MM.yyyy", dueAt)
+                                    } else {
+                                        "Срок: нет"
+                                    }
+                                )
+                            }
+                            if (dueAt > 0) {
+                                TextButton(onClick = { dueAt = 0L }) { Text("Убрать") }
+                            }
+                        }
+                    }
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
                     val value = input.trim()
                     addDialog = false
                     if (value.isNotBlank()) {
-                        if (page == 0) NotesRepository.addTask(value)
+                        if (page == 0) NotesRepository.addTask(value, dueAt)
                         else NotesRepository.addNote(value)
                     }
+                    dueAt = 0L
                 }) { Text("Добавить") }
             },
             dismissButton = {
-                TextButton(onClick = { addDialog = false }) { Text("Отмена") }
+                TextButton(onClick = {
+                    addDialog = false
+                    dueAt = 0L
+                }) { Text("Отмена") }
             }
         )
     }
@@ -377,9 +425,18 @@ private fun TaskCard(
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Medium
                 )
+                val overdue = !task.done && task.dueAt > 0 &&
+                    task.dueAt < System.currentTimeMillis()
                 Text(
-                    formatter.format(Date(task.createdAt)),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    buildString {
+                        append(formatter.format(Date(task.createdAt)))
+                        if (task.dueAt > 0) {
+                            append(" · срок ")
+                            append(DateFormat.format("dd.MM.yyyy HH:mm", task.dueAt))
+                        }
+                    },
+                    color = if (overdue) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
             }

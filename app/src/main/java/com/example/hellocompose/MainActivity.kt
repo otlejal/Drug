@@ -44,6 +44,7 @@ import com.example.hellocompose.model.ModelInstaller
 import com.example.hellocompose.service.JarvisService
 import com.example.hellocompose.service.JarvisState
 import com.example.hellocompose.service.UiPrefs
+import com.example.hellocompose.proactive.ProactiveScheduler
 import com.example.hellocompose.speech.ModelRepository
 import com.example.hellocompose.speech.Speaker
 import com.example.hellocompose.speech.SpeechModels
@@ -343,6 +344,14 @@ fun JarvisApp(
         ToolPolicy.load(savedSettings.toolModes)
         UiPrefs.setToolModes(context, savedSettings.toolModes)
     }
+    LaunchedEffect(savedSettings.proactiveEnabled, savedSettings.proactiveMinute) {
+        UiPrefs.setProactive(
+            context,
+            savedSettings.proactiveEnabled,
+            savedSettings.proactiveMinute
+        )
+        ProactiveScheduler.reschedule(context)
+    }
 
     LaunchedEffect(settings.modelKeepAliveMinutes, installedIds, settings.modelId) {
         if (settings.modelKeepAliveMinutes != 0 && installedIds.isNotEmpty()) {
@@ -542,6 +551,12 @@ fun JarvisApp(
                         repository.save(settings)
                         UiPrefs.setOpenUiOnVoiceCommand(context, settings.openUiOnVoiceCommand)
                         UiPrefs.setMediaButtonAction(context, settings.mediaButtonAction)
+                        UiPrefs.setProactive(
+                            context,
+                            settings.proactiveEnabled,
+                            settings.proactiveMinute
+                        )
+                        ProactiveScheduler.reschedule(context)
                         editedSettings = null
                         testResult = "Настройки сохранены"
                     }

@@ -1,5 +1,10 @@
 package com.example.hellocompose.ui
 
+import android.Manifest
+import android.app.TimePickerDialog
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -64,6 +70,8 @@ import com.example.hellocompose.memory.MemoryRepository
 import com.example.hellocompose.metrics.MetricsSampler
 import com.example.hellocompose.metrics.MetricsSnapshot
 import com.example.hellocompose.mic.MicDevices
+import com.example.hellocompose.proactive.ProactiveScheduler
+import com.example.hellocompose.reminders.ReminderPermissions
 import com.example.hellocompose.schedule.AgentScheduleRepository
 import com.example.hellocompose.service.JarvisPhase
 import com.example.hellocompose.service.JarvisStatus
@@ -109,6 +117,14 @@ fun JarvisScreen(
 ) {
     val selectedModelReady = installedModelIds.contains(settings.modelId)
     var showPromptPreview by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var notificationTick by remember { mutableStateOf(0) }
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { notificationTick++ }
+    val notificationsGranted = remember(notificationTick) {
+        ReminderPermissions.notificationsGranted(context)
+    }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val expanded = remember {
@@ -120,6 +136,7 @@ fun JarvisScreen(
             "Голос" to false,
             "ИИ" to false,
             "Агент" to false,
+            "Проактивность" to false,
             "Поведение" to false,
             "Память" to false,
             "Навыки и MCP" to false
@@ -651,9 +668,76 @@ fun JarvisScreen(
                 }
                 Text(
                     "Стоимость в журнале — оценка по этим ценам. " +
-                        "По умолчанию DeepSeek Flash, пиковые часы.",
+                        "Модель по умолчанию — deepseek-chat; тариф можно изменить.",
                     style = MaterialTheme.typography.bodySmall
                 )
+            }
+
+            Section("Проактивность", expanded["Проактивность"] == true, { toggleSection(expanded, "Проактивность") }) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Утренняя сводка")
+                        Text(
+                            "Просроченные задачи и напоминания, план на день и открытые задачи. " +
+                                "Считается локально, без ИИ и без расхода токенов.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = settings.proactiveEnabled,
+                        onCheckedChange = { enabled ->
+                            onSettingsChange(settings.copy(proactiveEnabled = enabled))
+                            if (enabled &&
+                                Build.VERSION.SDK_INT >= 33 &&
+                                !notificationsGranted
+                            ) {
+                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
+                        modifier = Modifier.testTag("proactive_toggle")
+                    )
+                }
+                if (settings.proactiveEnabled) {
+                    TextButton(
+                        onClick = {
+                            TimePickerDialog(
+                                context,
+                                { _, hour, minute ->
+                                    onSettingsChange(
+                                        settings.copy(proactiveMinute = hour * 60 + minute)
+                                    )
+                                },
+                                settings.proactiveMinute / 60,
+                                settings.proactiveMinute % 60,
+                                true
+                            ).show()
+                        },
+                        modifier = Modifier.testTag("proactive_time")
+                    ) {
+                        Text(
+                            "Время сводки: %02d:%02d".format(
+                                settings.proactiveMinute / 60,
+                                settings.proactiveMinute % 60
+                            )
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { ProactiveScheduler.runNow(context) },
+                        modifier = Modifier.fillMaxWidth().testTag("proactive_test")
+                    ) {
+                        Text("Проверить сейчас")
+                    }
+                    if (!notificationsGranted) {
+                        Text(
+                            "Уведомления выключены — сводка не сможет появиться.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        TextButton(onClick = { ReminderPermissions.openAppSettings(context) }) {
+                            Text("Открыть настройки уведомлений")
+                        }
+                    }
+                }
             }
 
             Section("Поведение", expanded["Поведение"] == true, { toggleSection(expanded, "Поведение") }) {

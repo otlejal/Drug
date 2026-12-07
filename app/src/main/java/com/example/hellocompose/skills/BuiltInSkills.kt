@@ -5,6 +5,9 @@ import android.os.Build
 import com.example.hellocompose.notes.NotesRepository
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private fun schema(vararg required: String, props: JSONObject.() -> Unit = {}): JSONObject =
     JSONObject().apply {
@@ -44,27 +47,54 @@ class ListNotesSkill : Skill {
 class AddTaskSkill : Skill {
     override val name = "add_task"
     override val category = "Задачи"
-    override val description = "Добавить задачу в список дел («поставь задачу», «напомни»)."
-    override val parameters = schema("text") { put("text", stringProp("Что нужно сделать")) }
+    override val description =
+        "Добавить задачу в список дел. Срок можно передать в due: ISO 8601, " +
+            "yyyy-MM-dd или epoch ms; без времени дата означает конец дня."
+    override val parameters = schema("text") {
+        put("text", stringProp("Что нужно сделать"))
+        put("due", stringProp("Срок: ISO 8601, yyyy-MM-dd или epoch ms. Необязательно."))
+    }
+
     override fun execute(args: JSONObject): String {
         val text = args.optString("text").trim()
         if (text.isEmpty()) return "Ошибка: пустой текст"
-        NotesRepository.addTask(text)
-        return "Задача добавлена."
+        val rawDue = args.optString("due").trim()
+        val dueAt = if (rawDue.isEmpty()) 0L else {
+            DateTimeParsing.parseDue(rawDue) ?: return "Ошибка: не понял срок «$rawDue»"
+        }
+        NotesRepository.addTask(text, dueAt)
+        return if (dueAt > 0) {
+            "Задача добавлена, срок ${dueLabel(dueAt)}."
+        } else {
+            "Задача добавлена."
+        }
     }
 }
 
 class ListTasksSkill : Skill {
     override val name = "list_tasks"
     override val category = "Задачи"
-    override val description = "Показать незавершённые задачи."
+    override val description = "Показать незавершённые задачи, их сроки и просроченные."
     override val parameters = schema()
     override fun execute(args: JSONObject): String {
+        val now = System.currentTimeMillis()
         val tasks = NotesRepository.tasks.value.filterNot { it.done }
-        return if (tasks.isEmpty()) "Список задач пуст."
-        else tasks.joinToString("; ") { it.text }
+        if (tasks.isEmpty()) return "Список задач пуст."
+        return tasks.take(20).joinToString("; ") { task ->
+            buildString {
+                append(task.text)
+                if (task.dueAt > 0) {
+                    append(" · срок ")
+                    append(dueLabel(task.dueAt))
+                    if (task.dueAt < now) append(" · ПРОСРОЧЕНО")
+                }
+            }
+        }
     }
 }
+
+private fun dueLabel(ts: Long): String =
+    SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(ts))
 
 class CompleteTaskSkill : Skill {
     override val name = "complete_task"

@@ -9,7 +9,7 @@
 | **JVM (unit)** | `app/src/test/java/…` | секунды | логику без Android: промпты, цикл агента, парсинг, планировщики, HTML, документы |
 | **Instrumented** | `app/src/androidTest/java/…` | ~1 мин | реальный Compose-UI и Vosk на эмуляторе |
 
-Текущее состояние: **81 JVM-тест, 0 падений**. Instrumented-тесты есть, но на
+Текущее состояние: **103 JVM-теста, 0 падений**. Instrumented-тесты есть, но на
 Xiaomi/HyperOS блокируются системой — гонять на эмуляторе.
 
 ## JVM-тесты
@@ -34,7 +34,11 @@ Xiaomi/HyperOS блокируются системой — гонять на э�
 | `skills/WebSearchSkillTest` | 2 | DuckDuckGo-редирект и сниппеты, фильтр приватных ссылок |
 | `speech/SpeechModelsTest` | 5 | каталог моделей, уникальность id, HTTPS, fallback |
 | `speech/SpeechTextTest` | 5 | очистка Markdown и кода для озвучки, таблицы, обрезка |
-| **Итого** | **81** | |
+| `chat/HistorySearchTest` | 8 | точное совпадение, синонимы, стемминг, фраза, лимит, релевантность |
+| `skills/DateTimeParsingTest` | 6 | epoch, ISO со смещением, дата/время, срок до конца дня |
+| `proactive/ProactiveTimeTest` | 4 | следующее время сводки и границы дня |
+| `proactive/ProactiveSummaryTest` | 4 | просроченные/сегодняшние задачи и напоминания, пустая сводка |
+| **Итого** | **103** | |
 
 Вспомогательный файл `ai/FakeRepository.kt` — фейковый источник настроек для
 `AgentRunnerTest`.
@@ -43,7 +47,7 @@ Xiaomi/HyperOS блокируются системой — гонять на э�
 
 | Файл | Что проверяет |
 |---|---|
-| `JarvisScreenTest` | заголовок, состояние прослушивания, метрики, переключатели настроек |
+| `JarvisScreenTest` | заголовок, состояние прослушивания, метрики, переключатель, список моделей, ошибка, последний ответ |
 | `SanityTest` | instrumentation вообще запускается (без Activity) |
 | `VoskWakeWordTest` | офлайн-распознавание кодового слова на реальной модели |
 
@@ -150,7 +154,7 @@ I ActivityTaskManager: START ... cmp=com.example.hellocompose/.MainActivity ... 
 
 ```powershell
 .\scripts\test.ps1 -All
-# ожидаемо: ALL GREEN, unit tests=81 failures=0
+# ожидаемо: ALL GREEN, unit tests=103 failures=0
 ```
 
 Если менялись только доки или ресурсы — достаточно `testDebugUnitTest`, но перед

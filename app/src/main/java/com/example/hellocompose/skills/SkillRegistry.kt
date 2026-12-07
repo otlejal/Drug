@@ -18,6 +18,7 @@ object SkillRegistry {
         RememberFactSkill(),
         ListFactsSkill(),
         ForgetFactSkill(),
+        SearchHistorySkill(),
         SetReminderSkill(),
         SetTimerSkill(),
         ListRemindersSkill(),

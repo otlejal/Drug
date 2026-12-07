@@ -33,6 +33,10 @@ data class JarvisSettings(
     val voiceReplyMode: String = "auto",
     /** После голосового ответа слушать продолжение без кодового слова. */
     val followUpEnabled: Boolean = true,
+    /** Утренняя сводка: просроченные задачи, напоминания и открытые задачи. */
+    val proactiveEnabled: Boolean = false,
+    /** Время утренней сводки в минутах от полуночи. */
+    val proactiveMinute: Int = 9 * 60,
     val voiceName: String = "",
     /** 0 = unload models when the service stops, 5/15 = minutes, -1 = keep until process death. */
     val modelKeepAliveMinutes: Int = 0,
@@ -98,6 +102,8 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val legacySpeakEnabled = booleanPreferencesKey("speak_enabled")
         val voiceReplyMode = stringPreferencesKey("voice_reply_mode")
         val followUpEnabled = booleanPreferencesKey("follow_up_enabled")
+        val proactiveEnabled = booleanPreferencesKey("proactive_enabled")
+        val proactiveMinute = intPreferencesKey("proactive_minute")
         val keepModels = intPreferencesKey("model_keep_alive_minutes")
         val wakeRms = intPreferencesKey("wake_rms_threshold")
         val mediaButton = stringPreferencesKey("media_button_action")
@@ -131,6 +137,8 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             voiceReplyMode = p[Keys.voiceReplyMode]
                 ?: if (p[Keys.legacySpeakEnabled] == false) "never" else "auto",
             followUpEnabled = p[Keys.followUpEnabled] ?: true,
+            proactiveEnabled = p[Keys.proactiveEnabled] ?: false,
+            proactiveMinute = (p[Keys.proactiveMinute] ?: (9 * 60)).coerceIn(0, 1439),
             voiceName = p[Keys.voiceName] ?: "",
             modelKeepAliveMinutes = p[Keys.keepModels] ?: 0,
             wakeRmsThreshold = p[Keys.wakeRms] ?: 500,
@@ -166,6 +174,8 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.openUiVoiceCommand] = value.openUiOnVoiceCommand
             p[Keys.voiceReplyMode] = value.voiceReplyMode
             p[Keys.followUpEnabled] = value.followUpEnabled
+            p[Keys.proactiveEnabled] = value.proactiveEnabled
+            p[Keys.proactiveMinute] = value.proactiveMinute
             p[Keys.legacySpeakEnabled] = value.voiceReplyMode != "never"
             p[Keys.voiceName] = value.voiceName
             p[Keys.keepModels] = value.modelKeepAliveMinutes

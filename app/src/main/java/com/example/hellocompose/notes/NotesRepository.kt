@@ -14,7 +14,9 @@ data class TaskItem(
     val id: String,
     val text: String,
     val done: Boolean,
-    val createdAt: Long
+    val createdAt: Long,
+    /** Срок задачи, epoch ms; 0 = без срока. */
+    val dueAt: Long = 0L
 )
 
 data class NoteItem(
@@ -52,8 +54,14 @@ object NotesRepository {
         }
     }
 
-    fun addTask(text: String): TaskItem {
-        val item = TaskItem(UUID.randomUUID().toString(), text.trim(), false, System.currentTimeMillis())
+    fun addTask(text: String, dueAt: Long = 0L): TaskItem {
+        val item = TaskItem(
+            id = UUID.randomUUID().toString(),
+            text = text.trim(),
+            done = false,
+            createdAt = System.currentTimeMillis(),
+            dueAt = dueAt.coerceAtLeast(0L)
+        )
         synchronized(lock) {
             _tasks.value = listOf(item) + _tasks.value
             persist()
@@ -106,6 +114,7 @@ object NotesRepository {
                         .put("text", it.text)
                         .put("done", it.done)
                         .put("createdAt", it.createdAt)
+                        .put("dueAt", it.dueAt)
                 )
             }
             val notes = JSONArray()
@@ -135,7 +144,8 @@ object NotesRepository {
                             id = o.optString("id"),
                             text = o.optString("text"),
                             done = o.optBoolean("done", false),
-                            createdAt = o.optLong("createdAt", 0)
+                            createdAt = o.optLong("createdAt", 0),
+                            dueAt = o.optLong("dueAt", 0L)
                         )
                     )
                 }

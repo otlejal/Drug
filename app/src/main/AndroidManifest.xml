@@ -94,6 +94,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".proactive.ProactiveReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".reminders.ReminderBootReceiver"
             android:exported="false">
             <intent-filter>
