@@ -87,6 +87,10 @@ data class JarvisSettings(
     val customToolsEnabled: Boolean = true,
     /** Встроенный Python (Chaquopy) для инструмента python_exec. */
     val pythonEnabled: Boolean = false,
+    /** Разрешить Python-коду открывать сеть. */
+    val pythonAllowNetwork: Boolean = false,
+    /** Разрешить Python-коду запускать процессы и системные команды. */
+    val pythonAllowProcesses: Boolean = false,
     val modelId: String = SpeechModels.DEFAULT_ID,
     val inputDeviceKey: String = "",
     /** Первый запуск: экран настройки уже пройден или пропущен. */
@@ -230,6 +234,8 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val toolModes = stringPreferencesKey("tool_modes")
         val customToolsEnabled = booleanPreferencesKey("custom_tools_enabled")
         val pythonEnabled = booleanPreferencesKey("python_enabled")
+        val pythonAllowNetwork = booleanPreferencesKey("python_allow_network")
+        val pythonAllowProcesses = booleanPreferencesKey("python_allow_processes")
         val voiceName = stringPreferencesKey("voice_name")
         val modelId = stringPreferencesKey("model_id")
         val inputDeviceKey = stringPreferencesKey("input_device_key")
@@ -292,6 +298,8 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             toolModes = p[Keys.toolModes] ?: "",
             customToolsEnabled = p[Keys.customToolsEnabled] ?: true,
             pythonEnabled = p[Keys.pythonEnabled] ?: false,
+            pythonAllowNetwork = p[Keys.pythonAllowNetwork] ?: false,
+            pythonAllowProcesses = p[Keys.pythonAllowProcesses] ?: false,
             modelId = p[Keys.modelId] ?: SpeechModels.DEFAULT_ID,
             inputDeviceKey = p[Keys.inputDeviceKey] ?: "",
             onboardingDone = p[Keys.onboardingDone] ?: false,
@@ -357,6 +365,8 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.toolModes] = value.toolModes
             p[Keys.customToolsEnabled] = value.customToolsEnabled
             p[Keys.pythonEnabled] = value.pythonEnabled
+            p[Keys.pythonAllowNetwork] = value.pythonAllowNetwork
+            p[Keys.pythonAllowProcesses] = value.pythonAllowProcesses
             p[Keys.modelId] = value.modelId
             p[Keys.inputDeviceKey] = value.inputDeviceKey
             p[Keys.onboardingDone] = value.onboardingDone

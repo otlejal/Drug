@@ -1,6 +1,9 @@
 package com.example.hellocompose.skills
 
+import com.example.hellocompose.data.SettingsRepository
+import com.example.hellocompose.device.DeviceControl
 import com.example.hellocompose.python.PythonSandbox
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -13,9 +16,10 @@ class PythonSkill : Skill {
     override val category = "Python"
     override val description =
         "Выполнить Python-код и вернуть stdout. Для вычислений, разбора текста, " +
-            "таблиц и небольших скриптов. Сеть и запуск процессов отключены, " +
-            "таймаут по умолчанию 10 секунд. Файлы приложения доступны, поэтому " +
-            "не выполняй недоверенный код. Используй print() для результата."
+            "таблиц и небольших скриптов. Сеть и запуск процессов включаются в " +
+            "настройках Python и по умолчанию отключены; таймаут по умолчанию 10 секунд. " +
+            "Файлы приложения доступны, поэтому не выполняй недоверенный код. " +
+            "Используй print() для результата."
     override val parameters = JSONObject().apply {
         put("type", "object")
         put(
@@ -36,6 +40,14 @@ class PythonSkill : Skill {
         } else {
             10
         }
-        return PythonSandbox.execute(code, timeout)
+        val settings = runBlocking {
+            SettingsRepository(DeviceControl.context()).current()
+        }
+        return PythonSandbox.execute(
+            code = code,
+            timeoutSeconds = timeout,
+            allowNetwork = settings.pythonAllowNetwork,
+            allowProcesses = settings.pythonAllowProcesses
+        )
     }
 }

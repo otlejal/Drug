@@ -1,7 +1,7 @@
 # Безопасность «Друга»
 
-**Версия документа:** 1.5  
-**Актуально для:** `3.17-drug` (`versionCode 29`)  
+**Версия документа:** 1.6  
+**Актуально для:** `3.18-drug` (`versionCode 30`)  
 **Код:** `app/src/main/java/com/example/hellocompose`  
 **Назначение:** единая карта того, что уже защищено, где границы, какие есть
 риски и что менять, если добавляешь новую возможность.
@@ -64,6 +64,7 @@
 | Память (сущности) | `filesDir/entities.json` | Нет | Нет |
 | Пользовательские инструменты | `filesDir/custom_tools.json` | Нет | Нет |
 | Python-файлы | `filesDir/` (HOME для Python) | Нет | Нет |
+| Python: разрешения | DataStore `python_enabled`, `python_allow_network`, `python_allow_processes` | Нет | Нет |
 | Заметки и задачи | `filesDir/notes.json` | Нет | **Да** |
 | Диалоги, сводки, шаги | `filesDir/conversations.json` | Нет | **Да** |
 | Журнал запусков | `filesDir/runs.json` | Нет | **Да** |
@@ -335,8 +336,9 @@ TLS-сертификаты проверяются стандартно (OkHttp/W
 понадобится декларация или отдельная сборка без него.
 
 С 3.17 APK содержит 64-битный Python (`arm64-v8a`, `x86_64`). `python_exec`
-запускается по подтверждению, но остаётся мягкой песочницей: файлы приложения
-доступны, сеть и процессы заблокированы на уровне импорта и `os`.
+запускается по подтверждению; сеть и процессы по умолчанию выключены и
+включаются отдельными тумблерами. Это остаётся мягкой песочницей: файлы
+приложения доступны, а разрешённые сеть/процессы работают от имени приложения.
 
 ---
 
@@ -481,7 +483,7 @@ TLS-сертификаты проверяются стандартно (OkHttp/W
 | Память | `MAX_FACTS`, `MAX_FACT_CHARS` | `memory/MemoryRepository.kt` |
 | Автопамять | `MAX_FACTS_PER_RUN`, `MAX_FACT_CHARS` | `memory/FactAutoCapture.kt` |
 | Пользовательские инструменты | `MAX_TOOLS`, `MAX_STEPS`, `MAX_BODY`, `MAX_STEP_RESULT` | `customtools/` |
-| Python | `MAX_CODE`, `MAX_OUTPUT`, таймаут 1–60 с | `python/PythonSandbox.kt`, `drug_python.py` |
+| Python | `MAX_CODE`, `MAX_OUTPUT`, таймаут 1–60 с; сеть и процессы — отдельные флаги | `python/PythonSandbox.kt`, `drug_python.py` |
 | Подагенты | шаги 2–8, только whitelist чтения | `skills/SubagentSkills.kt` |
 | Журнал запусков | `MAX_RUNS`, лимиты шагов | `runs/RunRepository.kt` |
 
@@ -569,7 +571,7 @@ debug-ключом.
 | Файлы телефона вживую | `PhoneFilesLiveTest` (нужен выданный доступ) |
 | Безопасность, FLAG_SECURE, шифрованный бэкап в UI | `JarvisScreenTest`, `FilesScreenTest` |
 
-Всего: **259 JVM-тестов** и **55 instrumented-тестов** (4 Vosk-теста
+Всего: **259 JVM-тестов** и **58 instrumented-тестов** (4 Vosk-теста
 пропускаются без модели).
 
 ---
@@ -659,7 +661,7 @@ debug-ключом.
 | `security/SecretRedactor.kt` | редакция секретов |
 | `security/WebGuard.kt` | публичные http/https, общий для fetch_url и custom tools |
 | `customtools/` | JSON-рецепты, лимиты, http и безопасные шаги |
-| `python/PythonSandbox.kt`, `drug_python.py` | Python: таймаут, блокировка сети/процессов, лимит вывода |
+| `python/PythonSandbox.kt`, `drug_python.py` | Python: таймаут, флаги сети/процессов, лимит вывода |
 | `skills/SubagentSkills.kt` | read-only whitelist, запрет вложенности |
 | `ai/ToolPolicy.kt` | MCP `ask`, `off/ask/allow` |
 | `AndroidManifest.xml` | разрешения, `allowBackup`, `exported` |

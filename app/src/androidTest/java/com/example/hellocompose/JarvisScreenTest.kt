@@ -318,10 +318,18 @@ class JarvisScreenTest {
 
     @Test
     fun showsPythonSettings() {
-        render(settings = JarvisSettings(apiKey = "sk-test", pythonEnabled = true))
+        render(
+            settings = JarvisSettings(
+                apiKey = "sk-test",
+                pythonEnabled = true,
+                pythonAllowNetwork = true
+            )
+        )
         composeRule.onNodeWithText("Python").performScrollTo().performClick()
         composeRule.onNodeWithText("Встроенный Python").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("python_toggle").assertIsDisplayed()
+        composeRule.onNodeWithTag("python_network_toggle").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("python_processes_toggle").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("python_test").performScrollTo().assertIsDisplayed()
     }
 }

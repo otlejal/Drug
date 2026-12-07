@@ -26,7 +26,12 @@ object PythonSandbox {
         if (appContext == null) appContext = context.applicationContext
     }
 
-    fun execute(code: String, timeoutSeconds: Int = 10): String {
+    fun execute(
+        code: String,
+        timeoutSeconds: Int = 10,
+        allowNetwork: Boolean = false,
+        allowProcesses: Boolean = false
+    ): String {
         if (code.isBlank()) return "Ошибка: пустой код Python."
         if (code.length > MAX_CODE) return "Ошибка: код больше $MAX_CODE символов."
         val context = appContext ?: return "Ошибка: Python не инициализирован."
@@ -36,7 +41,9 @@ object PythonSandbox {
             val raw = module.callAttr(
                 "run",
                 code,
-                timeoutSeconds.coerceIn(1, 60)
+                timeoutSeconds.coerceIn(1, 60),
+                allowNetwork,
+                allowProcesses
             ).toString()
             val json = JSONObject(raw)
             if (json.optBoolean("ok")) {

@@ -34,6 +34,32 @@ class PythonSandboxTest {
     }
 
     @Test
+    fun allowsNetworkWhenEnabled() {
+        val output = PythonSandbox.execute(
+            "import socket\nprint('network ok')",
+            allowNetwork = true
+        )
+        assertTrue("вывод: $output", output.contains("network ok"))
+    }
+
+    @Test
+    fun allowsProcessesWhenEnabled() {
+        val output = PythonSandbox.execute(
+            "import subprocess\nprint('process ok')",
+            allowProcesses = true
+        )
+        assertTrue("вывод: $output", output.contains("process ok"))
+    }
+
+    @Test
+    fun networkIsBlockedAgainWhenDisabled() {
+        PythonSandbox.execute("import socket\nprint('ok')", allowNetwork = true)
+        val output = PythonSandbox.execute("import socket")
+        assertTrue("вывод: $output", output.startsWith("Ошибка Python"))
+        assertTrue("вывод: $output", output.contains("отключён"))
+    }
+
+    @Test
     fun stopsInfiniteLoopByTimeout() {
         val started = System.currentTimeMillis()
         val output = PythonSandbox.execute("while True:\n    pass", timeoutSeconds = 2)

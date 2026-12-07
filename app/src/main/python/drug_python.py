@@ -1,8 +1,8 @@
 """Выполнение пользовательского Python для инструмента python_exec.
 
 Это не граница безопасности уровня ОС: код работает в процессе приложения.
-Мягкие ограничения: нет сети и запуска процессов, таймаут по строкам,
-лимит вывода. Код должен быть доверенным.
+Сеть и процессы включаются в настройках «Python» и по умолчанию отключены.
+Дополнительно действуют таймаут по строкам и лимит вывода.
 """
 
 import io
@@ -15,49 +15,66 @@ import traceback
 MAX_OUTPUT = 16000
 MAX_ERROR = 4000
 
-_BLOCKED_MODULES = {
+_NETWORK_MODULES = {
     "socket", "_socket", "ssl", "http", "urllib", "ftplib", "smtplib",
-    "telnetlib", "xmlrpc", "subprocess", "ctypes", "multiprocessing",
-    "asyncio", "selectors", "webbrowser",
+    "telnetlib", "xmlrpc", "webbrowser",
 }
+_PROCESS_MODULES = {"subprocess", "ctypes", "multiprocessing"}
+
+_BLOCKED_NOW = set()
 
 
 class _ImportBlocker:
     def find_spec(self, fullname, path=None, target=None):
         root = fullname.split(".")[0]
-        if root in _BLOCKED_MODULES:
+        if root in _BLOCKED_NOW:
+            kind = "сеть" if root in _NETWORK_MODULES else "процессы"
             raise ImportError(
-                "Модуль %s отключён в песочнице «Друга»: сеть и процессы недоступны."
-                % fullname
+                "Модуль %s отключён в настройках Python (%s)." % (fullname, kind)
             )
         return None
 
 
-def _install_blocker():
-    if not any(isinstance(finder, _ImportBlocker) for finder in sys.meta_path):
-        sys.meta_path.insert(0, _ImportBlocker())
+def _blocked_call(*args, **kwargs):
+    raise PermissionError(
+        "Запуск процессов и системных команд отключён в настройках Python."
+    )
+
+
+_PROCESS_FUNCTIONS = (
+    "system", "popen", "fork", "forkpty",
+    "execv", "execve", "execvp", "execvpe", "execl", "execle", "execlp", "execlpe",
+    "spawnv", "spawnve", "spawnvp", "spawnvpe", "spawnl", "spawnle", "spawnlp", "spawnlpe",
+    "posix_spawn", "posix_spawnp",
+)
+_ORIGINAL_OS = {
+    name: getattr(os, name) for name in _PROCESS_FUNCTIONS if hasattr(os, name)
+}
+
+_IMPORT_BLOCKER = _ImportBlocker()
+if not any(isinstance(finder, _ImportBlocker) for finder in sys.meta_path):
+    sys.meta_path.insert(0, _IMPORT_BLOCKER)
+
+
+def _apply_policy(allow_network, allow_processes):
+    global _BLOCKED_NOW
+    blocked = set()
+    if not allow_network:
+        blocked |= _NETWORK_MODULES
+    if not allow_processes:
+        blocked |= _PROCESS_MODULES
+    _BLOCKED_NOW = blocked
+
     for name in list(sys.modules):
-        if name.split(".")[0] in _BLOCKED_MODULES:
+        if name.split(".")[0] in blocked:
             sys.modules.pop(name, None)
 
-
-def _blocked_call(*args, **kwargs):
-    raise PermissionError("Запуск процессов и системных команд отключён в песочнице.")
-
-
-def _harden_os():
-    for name in (
-        "system", "popen", "fork", "forkpty",
-        "execv", "execve", "execvp", "execvpe", "execl", "execle", "execlp", "execlpe",
-        "spawnv", "spawnve", "spawnvp", "spawnvpe", "spawnl", "spawnle", "spawnlp", "spawnlpe",
-        "posix_spawn", "posix_spawnp",
-    ):
-        if hasattr(os, name):
-            setattr(os, name, _blocked_call)
-
-
-_install_blocker()
-_harden_os()
+    for name, function in _ORIGINAL_OS.items():
+        setattr(os, name, function)
+    if not allow_processes:
+        for name in _PROCESS_FUNCTIONS:
+            if hasattr(os, name):
+                setattr(os, name, _blocked_call)
 
 
 def _run_code(code, timeout):
@@ -90,7 +107,7 @@ def _run_code(code, timeout):
         sys.stdout, sys.stderr = old_stdout, old_stderr
 
 
-def run(code, timeout=10):
+def run(code, timeout=10, allow_network=False, allow_processes=False):
     """Запускает код и возвращает JSON: {"ok": bool, "output": str, "error": str}."""
     if not isinstance(code, str) or not code.strip():
         return json.dumps(
@@ -101,6 +118,7 @@ def run(code, timeout=10):
         seconds = max(1.0, min(float(timeout), 60.0))
     except (TypeError, ValueError):
         seconds = 10.0
+    _apply_policy(bool(allow_network), bool(allow_processes))
     try:
         ok, text = _run_code(code, seconds)
         if ok:

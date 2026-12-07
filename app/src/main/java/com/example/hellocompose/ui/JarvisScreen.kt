@@ -1606,12 +1606,56 @@ fun JarvisScreen(
                         modifier = Modifier.testTag("python_toggle")
                     )
                 }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Разрешить сеть")
+                        Text(
+                            "Python сможет открывать сокеты и качать данные. Это идёт в обход " +
+                                "переключателя «Сетевые инструменты агента» и может отправить " +
+                                "файлы приложения наружу.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = settings.pythonAllowNetwork,
+                        onCheckedChange = {
+                            onSettingsChange(settings.copy(pythonAllowNetwork = it))
+                        },
+                        modifier = Modifier.testTag("python_network_toggle")
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Разрешить процессы")
+                        Text(
+                            "Python сможет запускать subprocess и системные команды от имени " +
+                                "приложения. Самый рискованный режим — включайте только для " +
+                                "доверенных скриптов.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = settings.pythonAllowProcesses,
+                        onCheckedChange = {
+                            onSettingsChange(settings.copy(pythonAllowProcesses = it))
+                        },
+                        modifier = Modifier.testTag("python_processes_toggle")
+                    )
+                }
                 Text(
-                    "Ограничения: нет сети и запуска процессов, таймаут 10 секунд, вывод " +
-                        "до 16 КБ. Это не граница безопасности ОС: код видит файлы приложения, " +
-                        "поэтому запускай только доверенные скрипты.",
+                    buildString {
+                        append("Ограничения: таймаут 10 секунд, вывод до 16 КБ. ")
+                        if (!settings.pythonAllowNetwork) append("Сеть отключена. ")
+                        if (!settings.pythonAllowProcesses) append("Процессы отключены. ")
+                        append("Это не граница безопасности ОС: код видит файлы приложения, ")
+                        append("поэтому запускай только доверенные скрипты.")
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    color = if (settings.pythonAllowNetwork || settings.pythonAllowProcesses) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
                 )
                 OutlinedButton(
                     onClick = {
