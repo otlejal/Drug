@@ -53,6 +53,7 @@ import com.example.hellocompose.speech.VoiceCatalog
 import com.example.hellocompose.ui.ChatShell
 import com.example.hellocompose.ui.JarvisScreen
 import com.example.hellocompose.ui.NotesScreen
+import androidx.glance.appwidget.updateAll
 import com.example.hellocompose.ui.FilesScreen
 import com.example.hellocompose.ui.OnboardingScreen
 import com.example.hellocompose.ui.ProvidersScreen
@@ -62,6 +63,8 @@ import com.example.hellocompose.ui.SshServersScreen
 import com.example.hellocompose.ui.TriggersScreen
 import com.example.hellocompose.ui.theme.JarvisTheme
 import com.example.hellocompose.ui.theme.accentColor
+import com.example.hellocompose.widget.JarvisWidget
+import com.example.hellocompose.widget.TasksWidget
 import com.example.hellocompose.triggers.TriggerScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -189,6 +192,11 @@ fun JarvisApp(
         } else {
             activityWindow.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
+    }
+
+    LaunchedEffect(savedSettings.widgetTheme) {
+        runCatching { JarvisWidget().updateAll(context) }
+        runCatching { TasksWidget().updateAll(context) }
     }
 
     // Настройки применяются сами: после короткой паузы сохраняем последнюю версию.

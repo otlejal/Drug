@@ -56,6 +56,7 @@ import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -260,6 +261,7 @@ fun JarvisScreen(
     val expanded = remember {
         mutableStateMapOf(
             "Оформление" to false,
+            "Виджет" to false,
             "Состояние" to true,
             "Прослушивание" to false,
             "Модель" to false,
@@ -275,6 +277,8 @@ fun JarvisScreen(
     }
     val categories = listOf(
         SettingsCategory("Оформление", Icons.Outlined.Palette, if (settings.themeMode == "light") "Светлая тема" else "Тёмная тема"),
+        SettingsCategory("Виджет", Icons.Outlined.Widgets,
+            if (settings.widgetTheme == "light") "Светлая тема" else "Тёмная тема"),
         SettingsCategory("Состояние", Icons.Outlined.Speed, "Режим, CPU и память"),
         SettingsCategory("Прослушивание", Icons.Outlined.Mic, "Кодовое слово: ${settings.wakeWord}"),
         SettingsCategory("Модель", Icons.Outlined.Memory, settings.modelId),
@@ -421,6 +425,30 @@ fun JarvisScreen(
                 AccentRow(
                     selected = settings.accentLight,
                     onPick = { onSettingsChange(settings.copy(accentLight = it)) }
+                )
+            }
+
+            Section("Виджет", expanded["Виджет"] == true, { toggleSection(expanded, "Виджет") }, visible = currentCategory == "Виджет") {
+                Text(
+                    "Тема виджетов «Друг» и «Задачи». Других настроек виджета нет.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                listOf("dark" to "Тёмная", "light" to "Светлая").forEach { (value, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = settings.widgetTheme == value,
+                            onClick = {
+                                onSettingsChange(settings.copy(widgetTheme = value))
+                            },
+                            modifier = Modifier.testTag("widget_theme_$value")
+                        )
+                        Text(label)
+                    }
+                }
+                Text(
+                    "Применяется сразу к обоим виджетам на главном экране.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 

@@ -31,6 +31,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.example.hellocompose.MainActivity
+import com.example.hellocompose.data.SettingsRepository
 import com.example.hellocompose.service.JarvisPhase
 import com.example.hellocompose.service.JarvisService
 import com.example.hellocompose.service.JarvisState
@@ -45,35 +46,39 @@ import com.example.hellocompose.service.JarvisState
 class JarvisWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val theme = runCatching {
+            SettingsRepository(context).current().widgetTheme
+        }.getOrDefault("dark")
         provideContent {
-            WidgetContent(context)
+            WidgetContent(context, theme)
         }
     }
 }
 
 @OptIn(ExperimentalGlanceApi::class)
 @Composable
-private fun WidgetContent(context: Context) {
+private fun WidgetContent(context: Context, theme: String) {
+    val colors = WidgetTheme.palette(theme)
     val status = JarvisState.status.value
     val running = com.example.hellocompose.service.ListeningRegistry.isRunning(context)
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(ColorProvider(Color(0xFF1B1B1F)))
+            .background(ColorProvider(colors.background))
             .padding(12.dp),
         verticalAlignment = Alignment.Vertical.CenterVertically
     ) {
         Text(
             text = "ДРУГ",
             style = TextStyle(
-                color = ColorProvider(Color.White),
+                color = ColorProvider(colors.text),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
         )
         Text(
             text = statusText(running, status.phase.name),
-            style = TextStyle(color = ColorProvider(Color(0xFFB0B0B8)), fontSize = 12.sp)
+            style = TextStyle(color = ColorProvider(colors.muted), fontSize = 12.sp)
         )
         Spacer(GlanceModifier.height(8.dp))
         if (running) {

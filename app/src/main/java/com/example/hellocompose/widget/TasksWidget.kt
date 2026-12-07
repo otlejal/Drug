@@ -35,6 +35,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.example.hellocompose.MainActivity
+import com.example.hellocompose.data.SettingsRepository
 import com.example.hellocompose.notes.NotesRepository
 
 private val TaskIdKey = ActionParameters.Key<String>("task_id")
@@ -61,13 +62,17 @@ class TasksWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         NotesRepository.init(context)
-        provideContent { WidgetContent(context) }
+        val theme = runCatching {
+            SettingsRepository(context).current().widgetTheme
+        }.getOrDefault("dark")
+        provideContent { WidgetContent(context, theme) }
     }
 }
 
 @OptIn(ExperimentalGlanceApi::class)
 @Composable
-private fun WidgetContent(context: Context) {
+private fun WidgetContent(context: Context, theme: String) {
+    val colors = WidgetTheme.palette(theme)
     val tasks = NotesRepository.tasks.value
     val active = tasks.filterNot { it.done }
     val shown = active.take(4)
@@ -75,7 +80,7 @@ private fun WidgetContent(context: Context) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(ColorProvider(Color(0xFF151518)))
+            .background(ColorProvider(colors.background))
             .cornerRadius(24.dp)
             .padding(16.dp)
             .clickable(actionStartActivity(notesIntent(context))),
@@ -88,7 +93,7 @@ private fun WidgetContent(context: Context) {
             Text(
                 "${active.size} задачи",
                 style = TextStyle(
-                    color = ColorProvider(Color(0xFFFFA000)),
+                    color = ColorProvider(colors.accent),
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold
                 ),
@@ -102,7 +107,7 @@ private fun WidgetContent(context: Context) {
             ) {
                 Text(
                     "+",
-                    style = TextStyle(color = ColorProvider(Color.White), fontSize = 26.sp)
+                    style = TextStyle(color = ColorProvider(colors.text), fontSize = 26.sp)
                 )
             }
         }
@@ -110,7 +115,7 @@ private fun WidgetContent(context: Context) {
         if (shown.isEmpty()) {
             Text(
                 "Нет задач",
-                style = TextStyle(color = ColorProvider(Color(0xFF9A9AA0)), fontSize = 15.sp)
+                style = TextStyle(color = ColorProvider(colors.muted), fontSize = 15.sp)
             )
         } else {
             shown.forEach { task ->
@@ -128,7 +133,7 @@ private fun WidgetContent(context: Context) {
                     Box(
                         modifier = GlanceModifier
                             .size(24.dp)
-                            .background(ColorProvider(Color(0xFFB0B0B8)))
+                            .background(ColorProvider(colors.checkbox))
                             .cornerRadius(8.dp)
                             .padding(2.dp),
                         contentAlignment = Alignment.Center
@@ -136,13 +141,13 @@ private fun WidgetContent(context: Context) {
                         Box(
                             modifier = GlanceModifier
                                 .fillMaxSize()
-                                .background(ColorProvider(Color(0xFF151518)))
+                                .background(ColorProvider(colors.background))
                                 .cornerRadius(6.dp)
                         ) {}
                     }
                     Text(
                         task.text,
-                        style = TextStyle(color = ColorProvider(Color.White), fontSize = 18.sp),
+                        style = TextStyle(color = ColorProvider(colors.text), fontSize = 18.sp),
                         maxLines = 1,
                         modifier = GlanceModifier.padding(start = 12.dp)
                     )
@@ -152,7 +157,7 @@ private fun WidgetContent(context: Context) {
             if (remaining > 0) {
                 Text(
                     "ещё $remaining",
-                    style = TextStyle(color = ColorProvider(Color(0xFF9A9AA0)), fontSize = 14.sp),
+                    style = TextStyle(color = ColorProvider(colors.muted), fontSize = 14.sp),
                     modifier = GlanceModifier.padding(top = 6.dp)
                 )
             }

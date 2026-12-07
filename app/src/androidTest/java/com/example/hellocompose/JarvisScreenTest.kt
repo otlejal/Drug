@@ -131,11 +131,25 @@ class JarvisScreenTest {
     }
 
     @Test
+    fun changesWidgetTheme() {
+        var changed: JarvisSettings? = null
+        render(onSettingsChange = { changed = it })
+
+        composeRule.onNodeWithText("Виджет").performScrollTo().performClick()
+        composeRule.onNodeWithText("Тема виджетов «Друг» и «Задачи». Других настроек виджета нет.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("widget_theme_light").performClick()
+        composeRule.runOnIdle {
+            org.junit.Assert.assertEquals("light", changed?.widgetTheme)
+        }
+    }
+
+    @Test
     fun showsBehaviorSettings() {
         render()
         composeRule.onNodeWithText("Поведение").performScrollTo().performClick()
-        composeRule.onNodeWithText("Обращение").assertIsDisplayed()
-        composeRule.onNodeWithText("Длина ответа").assertIsDisplayed()
+        composeRule.onNodeWithText("Обращение").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Длина ответа").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Мастер-промпт")
             .performScrollTo()
             .assertIsDisplayed()

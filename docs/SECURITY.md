@@ -1,7 +1,7 @@
 # Безопасность «Друга»
 
-**Версия документа:** 1.1  
-**Актуально для:** `3.13-drug` (`versionCode 25`)  
+**Версия документа:** 1.2  
+**Актуально для:** `3.14-drug` (`versionCode 26`)  
 **Код:** `app/src/main/java/com/example/hellocompose`  
 **Назначение:** единая карта того, что уже защищено, где границы, какие есть
 риски и что менять, если добавляешь новую возможность.
@@ -499,7 +499,7 @@ debug-ключом.
   ```powershell
   $bt = Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\build-tools" -Directory |
       Sort-Object Name -Descending | Select-Object -First 1
-  & "$($bt.FullName)\apksigner.bat" verify --print-certs dist\Drug-3.13-drug.apk
+  & "$($bt.FullName)\apksigner.bat" verify --print-certs dist\Drug-3.14-drug.apk
   ```
   Ожидается `CN=Drug` и SHA-256 сертификата
   `a82a8f7934d3314f9b2922b9d7a4e27f3ef194af2351a1a2fc334ca80491c2ef`.
@@ -557,7 +557,7 @@ debug-ключом.
 | Файлы телефона вживую | `PhoneFilesLiveTest` (нужен выданный доступ) |
 | Безопасность, FLAG_SECURE, шифрованный бэкап в UI | `JarvisScreenTest`, `FilesScreenTest` |
 
-Всего: **222 JVM-теста** и **42 instrumented-теста** (плюс 4 Vosk-теста,
+Всего: **222 JVM-теста** и **43 instrumented-теста** (плюс 4 Vosk-теста,
 пропускаемые без модели).
 
 ---
