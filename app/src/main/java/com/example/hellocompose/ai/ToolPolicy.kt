@@ -10,7 +10,10 @@ import org.json.JSONObject
  */
 object ToolPolicy {
 
-    private val DEFAULT_ASK = setOf("update_agent_profile", "reset_agent_profile")
+    private val DEFAULT_ASK = setOf(
+        "update_agent_profile", "reset_agent_profile",
+        "create_tool", "delete_tool", "python_exec"
+    )
 
     private val modes = mutableMapOf<String, String>()
 
@@ -36,6 +39,9 @@ object ToolPolicy {
     }
 
     fun all(): Map<String, String> = modes.toMap()
+
+    /** Пользователь явно выбрал режим, а не получил значение по умолчанию. */
+    fun isExplicit(name: String): Boolean = modes.containsKey(name)
 
     fun load(json: String) {
         modes.clear()

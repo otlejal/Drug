@@ -1,9 +1,9 @@
 package com.example.hellocompose.skills
 
+import com.example.hellocompose.security.WebGuard
 import org.json.JSONArray
 import org.json.JSONObject
 import org.jsoup.Jsoup
-import java.net.InetAddress
 import java.net.URL
 
 private fun webSchema(vararg required: String, props: JSONObject.() -> Unit = {}): JSONObject =
@@ -75,56 +75,11 @@ class FetchUrlSkill(
         }
     }
 
-    /**
-     * Проверяем и имя, и все адреса, в которые оно резолвится: имя может
-     * указывать на домашнюю сеть, а числовые формы IP — обходить строковые проверки.
-     */
-    private fun safeUrl(raw: String): URL? {
-        val url = runCatching { URL(raw) }.getOrNull() ?: return null
-        if (url.protocol != "http" && url.protocol != "https") return null
-        if (allowPrivate) return url
-        val host = url.host.lowercase().trimEnd('.')
-        if (host.isBlank()) return null
-        if (host == "localhost" || host.endsWith(".local")) return null
-        val addresses = runCatching { InetAddress.getAllByName(host) }.getOrNull() ?: return null
-        if (addresses.isEmpty()) return null
-        if (addresses.any { !isPublicAddress(it) }) return null
-        return url
-    }
+    private fun safeUrl(raw: String): URL? = WebGuard.safeUrl(raw, allowPrivate)
 
-    internal fun isPublicAddress(address: InetAddress): Boolean {
-        if (address.isAnyLocalAddress || address.isLoopbackAddress ||
-            address.isLinkLocalAddress || address.isSiteLocalAddress ||
-            address.isMulticastAddress
-        ) {
-            return false
-        }
-        val bytes = address.address
-        return if (bytes.size == 4) {
-            val a = bytes[0].toInt() and 0xff
-            val b = bytes[1].toInt() and 0xff
-            val c = bytes[2].toInt() and 0xff
-            when {
-                a == 0 || a == 10 || a == 127 -> false
-                a == 169 && b == 254 -> false
-                a == 172 && b in 16..31 -> false
-                a == 192 && b == 168 -> false
-                a == 100 && b in 64..127 -> false
-                a == 192 && b == 0 && c == 0 -> false
-                a >= 224 -> false
-                else -> true
-            }
-        } else {
-            val b0 = bytes[0].toInt() and 0xff
-            val b1 = bytes[1].toInt() and 0xff
-            when {
-                b0 == 0xfc || b0 == 0xfd -> false
-                b0 == 0xfe && (b1 and 0xc0) == 0x80 -> false
-                bytes.all { it == 0.toByte() } -> false
-                else -> true
-            }
-        }
-    }
+    /** Оставлено для тестов: проверка публичности адреса. */
+    internal fun isPublicAddress(address: java.net.InetAddress): Boolean =
+        WebGuard.isPublicAddress(address)
 
     private companion object {
         const val MAX_REDIRECTS = 4

@@ -42,6 +42,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.LocationOn
@@ -95,6 +97,8 @@ import com.example.hellocompose.data.AgentProfile
 import com.example.hellocompose.data.AgentProfileHistory
 import com.example.hellocompose.data.AiProtocol
 import com.example.hellocompose.data.JarvisSettings
+import com.example.hellocompose.customtools.CustomToolStore
+import com.example.hellocompose.python.PythonSandbox
 import com.example.hellocompose.data.agentProfile
 import com.example.hellocompose.data.withAgentProfile
 import com.example.hellocompose.memory.EntityRepository
@@ -261,6 +265,8 @@ fun JarvisScreen(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var currentCategory by remember { mutableStateOf<String?>(null) }
     var settingsQuery by remember { mutableStateOf("") }
+    var pythonStatus by remember { mutableStateOf("") }
+    val customTools by CustomToolStore.tools.collectAsStateWithLifecycle()
     BackHandler(enabled = currentCategory != null) { currentCategory = null }
     val expanded = remember {
         mutableStateMapOf(
@@ -276,6 +282,8 @@ fun JarvisScreen(
             "Поведение" to false,
             "Память" to false,
             "Данные" to false,
+            "Мои инструменты" to false,
+            "Python" to false,
             "Навыки и MCP" to false
         )
     }
@@ -315,6 +323,10 @@ fun JarvisScreen(
         SettingsCategory("Поведение", Icons.Outlined.Tune, "Характер и стиль"),
         SettingsCategory("Память", Icons.Outlined.Storage, "Факты и сводки"),
         SettingsCategory("Данные", Icons.Outlined.Storage, "Резервная копия"),
+        SettingsCategory("Мои инструменты", Icons.Outlined.Build,
+            if (customTools.isEmpty()) "Рецепты агента" else "${customTools.size} шт."),
+        SettingsCategory("Python", Icons.Outlined.Code,
+            if (settings.pythonEnabled) "Включён" else "Выключен"),
         SettingsCategory("SSH-серверы", Icons.Outlined.Terminal, "Команды и файлы"),
         SettingsCategory("Файлы", Icons.Outlined.FolderOpen, "Песочница и телефон"),
         SettingsCategory("Безопасность", Icons.Outlined.Security, "Сеть, доступ и HTML"),
@@ -1526,6 +1538,95 @@ fun JarvisScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
+            }
+
+            Section("Мои инструменты", expanded["Мои инструменты"] == true, { toggleSection(expanded, "Мои инструменты") }, visible = currentCategory == "Мои инструменты") {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Пользовательские инструменты")
+                        Text(
+                            "JSON-рецепты из шагов http, read_file, write_file, add_note и " +
+                                "add_task. Агент создаёт их сам через create_tool; запуск по " +
+                                "умолчанию требует подтверждения.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = settings.customToolsEnabled,
+                        onCheckedChange = {
+                            onSettingsChange(settings.copy(customToolsEnabled = it))
+                        },
+                        modifier = Modifier.testTag("custom_tools_toggle")
+                    )
+                }
+                Text(
+                    "Скажи: «Собери инструмент, который забирает курс с сайта и сохраняет " +
+                        "заметку». Или удали инструмент здесь.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (customTools.isEmpty()) {
+                    Text("Пока пусто.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    customTools.forEach { tool ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(tool.name, style = MaterialTheme.typography.bodyMedium)
+                                Text(tool.description, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    tool.stepsSummary(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            TextButton(onClick = { CustomToolStore.delete(tool.name) }) {
+                                Text("✕")
+                            }
+                        }
+                    }
+                }
+            }
+
+            Section("Python", expanded["Python"] == true, { toggleSection(expanded, "Python") }, visible = currentCategory == "Python") {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Встроенный Python")
+                        Text(
+                            "Инструмент python_exec для вычислений и обработки данных. " +
+                                "Запуск по умолчанию спрашивает подтверждение.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = settings.pythonEnabled,
+                        onCheckedChange = {
+                            pythonStatus = ""
+                            onSettingsChange(settings.copy(pythonEnabled = it))
+                        },
+                        modifier = Modifier.testTag("python_toggle")
+                    )
+                }
+                Text(
+                    "Ограничения: нет сети и запуска процессов, таймаут 10 секунд, вывод " +
+                        "до 16 КБ. Это не граница безопасности ОС: код видит файлы приложения, " +
+                        "поэтому запускай только доверенные скрипты.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                OutlinedButton(
+                    onClick = {
+                        pythonStatus = "Проверяю…"
+                        scope.launch {
+                            pythonStatus = withContext(Dispatchers.IO) {
+                                PythonSandbox.selfTest()
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("python_test")
+                ) { Text("Проверить Python") }
+                if (pythonStatus.isNotBlank()) {
+                    Text(pythonStatus, style = MaterialTheme.typography.bodySmall)
+                }
             }
 
             if (currentCategory == null) {

@@ -1,7 +1,7 @@
 # Безопасность «Друга»
 
-**Версия документа:** 1.4  
-**Актуально для:** `3.16-drug` (`versionCode 28`)  
+**Версия документа:** 1.5  
+**Актуально для:** `3.17-drug` (`versionCode 29`)  
 **Код:** `app/src/main/java/com/example/hellocompose`  
 **Назначение:** единая карта того, что уже защищено, где границы, какие есть
 риски и что менять, если добавляешь новую возможность.
@@ -62,6 +62,8 @@
 | SSH-серверы | `filesDir/ssh_servers.json` | Пароль, ключ, passphrase — `enc:v1:` | Нет |
 | Память (факты) | `filesDir/facts.json` | Нет | Нет |
 | Память (сущности) | `filesDir/entities.json` | Нет | Нет |
+| Пользовательские инструменты | `filesDir/custom_tools.json` | Нет | Нет |
+| Python-файлы | `filesDir/` (HOME для Python) | Нет | Нет |
 | Заметки и задачи | `filesDir/notes.json` | Нет | **Да** |
 | Диалоги, сводки, шаги | `filesDir/conversations.json` | Нет | **Да** |
 | Журнал запусков | `filesDir/runs.json` | Нет | **Да** |
@@ -325,10 +327,16 @@ TLS-сертификаты проверяются стандартно (OkHttp/W
 | Работать в фоне бесконечно | foreground service + ограничения OEM |
 | Точные будильники без разрешения | Android 12+ требует `SCHEDULE_EXACT_ALARM` |
 | Уведомления без разрешения | Android 13+ `POST_NOTIFICATIONS` |
+| Изолировать Python на уровне ОС | Chaquopy работает в процессе; ограничения сетевые и по времени |
+| Скрыть файлы приложения от Python | код видит `filesDir`; запуск только по подтверждению |
 
 `MANAGE_EXTERNAL_STORAGE` — специальное разрешение; Google Play его ограничивает.
 Приложение ставится сайдлоадом, поэтому режим доступен, но для публикации в Play
 понадобится декларация или отдельная сборка без него.
+
+С 3.17 APK содержит 64-битный Python (`arm64-v8a`, `x86_64`). `python_exec`
+запускается по подтверждению, но остаётся мягкой песочницей: файлы приложения
+доступны, сеть и процессы заблокированы на уровне импорта и `os`.
 
 ---
 
@@ -472,6 +480,9 @@ TLS-сертификаты проверяются стандартно (OkHttp/W
 | Документы | `MAX_BYTES`, `MAX_CHARS`, `MAX_PDF_PAGES` | `documents/DocumentImporter.kt` |
 | Память | `MAX_FACTS`, `MAX_FACT_CHARS` | `memory/MemoryRepository.kt` |
 | Автопамять | `MAX_FACTS_PER_RUN`, `MAX_FACT_CHARS` | `memory/FactAutoCapture.kt` |
+| Пользовательские инструменты | `MAX_TOOLS`, `MAX_STEPS`, `MAX_BODY`, `MAX_STEP_RESULT` | `customtools/` |
+| Python | `MAX_CODE`, `MAX_OUTPUT`, таймаут 1–60 с | `python/PythonSandbox.kt`, `drug_python.py` |
+| Подагенты | шаги 2–8, только whitelist чтения | `skills/SubagentSkills.kt` |
 | Журнал запусков | `MAX_RUNS`, лимиты шагов | `runs/RunRepository.kt` |
 
 ### 10.8 Релиз
@@ -500,7 +511,7 @@ debug-ключом.
   ```powershell
   $bt = Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\build-tools" -Directory |
       Sort-Object Name -Descending | Select-Object -First 1
-  & "$($bt.FullName)\apksigner.bat" verify --print-certs dist\Drug-3.16-drug.apk
+  & "$($bt.FullName)\apksigner.bat" verify --print-certs dist\Drug-3.17-drug.apk
   ```
   Ожидается `CN=Drug` и SHA-256 сертификата
   `a82a8f7934d3314f9b2922b9d7a4e27f3ef194af2351a1a2fc334ca80491c2ef`.
@@ -558,8 +569,8 @@ debug-ключом.
 | Файлы телефона вживую | `PhoneFilesLiveTest` (нужен выданный доступ) |
 | Безопасность, FLAG_SECURE, шифрованный бэкап в UI | `JarvisScreenTest`, `FilesScreenTest` |
 
-Всего: **245 JVM-тестов** и **46 instrumented-тестов** (плюс 4 Vosk-теста,
-пропускаемые без модели).
+Всего: **259 JVM-тестов** и **55 instrumented-тестов** (4 Vosk-теста
+пропускаются без модели).
 
 ---
 
@@ -646,6 +657,10 @@ debug-ключом.
 | `backup/BackupManager.kt` | ручной бэкап |
 | `backup/BackupCrypto.kt` | парольное шифрование бэкапа |
 | `security/SecretRedactor.kt` | редакция секретов |
+| `security/WebGuard.kt` | публичные http/https, общий для fetch_url и custom tools |
+| `customtools/` | JSON-рецепты, лимиты, http и безопасные шаги |
+| `python/PythonSandbox.kt`, `drug_python.py` | Python: таймаут, блокировка сети/процессов, лимит вывода |
+| `skills/SubagentSkills.kt` | read-only whitelist, запрет вложенности |
 | `ai/ToolPolicy.kt` | MCP `ask`, `off/ask/allow` |
 | `AndroidManifest.xml` | разрешения, `allowBackup`, `exported` |
 | `res/xml/file_paths.xml` | что отдаёт FileProvider (sandbox/images/documents) |

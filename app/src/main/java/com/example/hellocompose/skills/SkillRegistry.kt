@@ -65,10 +65,18 @@ object SkillRegistry {
         ListPhoneFilesSkill(),
         ReadPhoneFileSkill(),
         WritePhoneFileSkill(),
-        DeletePhoneFileSkill()
+        DeletePhoneFileSkill(),
+        CreateToolSkill(),
+        DeleteToolSkill(),
+        ListCustomToolsSkill(),
+        RunSubagentSkill(),
+        RunParallelBranchesSkill(),
+        PythonSkill()
     )
 
     fun all(): List<Skill> = skills
+
+    fun names(): Set<String> = skills.mapTo(mutableSetOf()) { it.name }
 
     fun categories(): Map<String, List<Skill>> = skills.groupBy { it.category }
 

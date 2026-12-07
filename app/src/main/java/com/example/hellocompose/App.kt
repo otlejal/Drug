@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.StrictMode
 import com.example.hellocompose.chat.ChatDrafts
 import com.example.hellocompose.chat.ChatRepository
+import com.example.hellocompose.customtools.CustomToolStore
 import com.example.hellocompose.data.AgentProfileHistory
 import com.example.hellocompose.device.DeviceControl
 import com.example.hellocompose.device.TorchController
@@ -13,6 +14,7 @@ import com.example.hellocompose.memory.EntityRepository
 import com.example.hellocompose.notes.NotesRepository
 import com.example.hellocompose.phone.PhoneFiles
 import com.example.hellocompose.proactive.ProactiveScheduler
+import com.example.hellocompose.python.PythonSandbox
 import com.example.hellocompose.reminders.ReminderNotifier
 import com.example.hellocompose.reminders.ReminderRepository
 import com.example.hellocompose.runs.RunRecovery
@@ -61,6 +63,8 @@ class App : Application() {
         Sandbox.init(this)
         PhoneFiles.init(this)
         SshServerStore.init(this)
+        CustomToolStore.init(this)
+        PythonSandbox.init(this)
         ToolPolicy.load(UiPrefs.toolModes(this))
         kotlinx.coroutines.CoroutineScope(
             kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default

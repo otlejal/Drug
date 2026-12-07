@@ -26,8 +26,9 @@
 | system image | `android-35;google_apis;x86_64` | `…\Sdk\system-images` |
 | Gradle | 8.9 | `%LOCALAPPDATA%\Android\gradle\gradle-8.9` |
 | Gradle user home | — | `%LOCALAPPDATA%\Android\gradle-home` |
+| Python для Chaquopy | 3.14 | `…\Programs\Python\Python314\python.exe` |
 | AVD | Pixel_API35 (Pixel 6) | `%USERPROFILE%\.android\avd\Pixel_API35.avd` |
-| Проект | `3.16-drug` | `Documents\AndroidProjects\HelloCompose` · https://github.com/otlejal/Drug |
+| Проект | `3.17-drug` | `Documents\AndroidProjects\HelloCompose` · https://github.com/otlejal/Drug |
 
 ## Переменные окружения
 
@@ -100,6 +101,14 @@ RealTimeProtectionEnabled` должно быть `True, True`.
    затем `scripts\emulator.ps1 -Stop`.
 3. Холодная перезагрузка: `scripts\emulator.ps1 -ColdBoot`.
 4. Лог: `%USERPROFILE%\.android\avd\Pixel_API35.avd\*.log`.
+
+### Chaquopy: Python или state lock
+
+- `findDebugPythonCommand` ищет Python 3.14 (`py -3.14`, затем `python`).
+  Версия major.minor должна совпадать с `chaquopy.defaultConfig.version`.
+- При `org.gradle.parallel=true` AGP 8.7 + Chaquopy 17.2 падают с
+  «Current thread does not hold the state lock». В проекте параллельная
+  сборка выключена; не включайте её обратно без проверки.
 
 ### `aapt2`/NDK падают на пути
 Путь проекта содержит кириллицу или пробелы. Перенеси в ASCII-путь.

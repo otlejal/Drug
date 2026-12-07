@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.hellocompose.data.JarvisSettings
+import com.example.hellocompose.customtools.CustomToolStore
 import com.example.hellocompose.memory.EntityRepository
 import com.example.hellocompose.metrics.MetricsSnapshot
 import com.example.hellocompose.service.JarvisPhase
@@ -24,6 +25,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.json.JSONArray
+import org.json.JSONObject
 
 @RunWith(AndroidJUnit4::class)
 class JarvisScreenTest {
@@ -34,6 +37,7 @@ class JarvisScreenTest {
     @After
     fun tearDown() {
         EntityRepository.clear()
+        CustomToolStore.clear()
     }
 
     private val metrics = MetricsSnapshot(
@@ -286,5 +290,38 @@ class JarvisScreenTest {
             .performTextInput("#123456")
         composeRule.waitForIdle()
         org.junit.Assert.assertEquals("#123456", latest?.accentDark)
+    }
+
+    @Test
+    fun showsCustomToolsSection() {
+        CustomToolStore.clear()
+        val error = CustomToolStore.save(
+            JSONObject()
+                .put("name", "weather_demo")
+                .put("description", "Демо-инструмент для проверки списка")
+                .put(
+                    "steps",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("type", "add_note")
+                            .put("text", "Погода: {{input}}")
+                    )
+                )
+        )
+        org.junit.Assert.assertNull(error)
+
+        render()
+        composeRule.onNodeWithText("Мои инструменты").performScrollTo().performClick()
+        composeRule.onNodeWithText("weather_demo").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("custom_tools_toggle").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsPythonSettings() {
+        render(settings = JarvisSettings(apiKey = "sk-test", pythonEnabled = true))
+        composeRule.onNodeWithText("Python").performScrollTo().performClick()
+        composeRule.onNodeWithText("Встроенный Python").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("python_toggle").assertIsDisplayed()
+        composeRule.onNodeWithTag("python_test").performScrollTo().assertIsDisplayed()
     }
 }

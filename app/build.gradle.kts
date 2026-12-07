@@ -5,6 +5,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.chaquo.python")
 }
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
@@ -23,10 +24,15 @@ android {
         applicationId = "com.example.hellocompose"
         minSdk = 24
         targetSdk = 35
-        versionCode = 28
-        versionName = "3.16-drug"
+        versionCode = 29
+        versionName = "3.17-drug"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Встроенный Python (Chaquopy): только 64-битные ABI.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
     }
 
     signingConfigs {
@@ -81,6 +87,13 @@ android {
             "META-INF/DEPENDENCIES",
             "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
         )
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        // buildPython должен совпадать по major.minor (на машине сборки Python 3.14).
+        version = "3.14"
     }
 }
 

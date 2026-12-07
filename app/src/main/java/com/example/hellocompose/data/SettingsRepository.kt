@@ -83,6 +83,10 @@ data class JarvisSettings(
     val mcpServers: String = "",
     /** JSON map tool -> "off" | "ask" | "allow". */
     val toolModes: String = "",
+    /** Пользовательские инструменты create_tool. */
+    val customToolsEnabled: Boolean = true,
+    /** Встроенный Python (Chaquopy) для инструмента python_exec. */
+    val pythonEnabled: Boolean = false,
     val modelId: String = SpeechModels.DEFAULT_ID,
     val inputDeviceKey: String = "",
     /** Первый запуск: экран настройки уже пройден или пропущен. */
@@ -224,6 +228,8 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val mediaButton = stringPreferencesKey("media_button_action")
         val mcpServers = stringPreferencesKey("mcp_servers")
         val toolModes = stringPreferencesKey("tool_modes")
+        val customToolsEnabled = booleanPreferencesKey("custom_tools_enabled")
+        val pythonEnabled = booleanPreferencesKey("python_enabled")
         val voiceName = stringPreferencesKey("voice_name")
         val modelId = stringPreferencesKey("model_id")
         val inputDeviceKey = stringPreferencesKey("input_device_key")
@@ -284,6 +290,8 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             mediaButtonAction = p[Keys.mediaButton] ?: "toggle",
             mcpServers = p[Keys.mcpServers] ?: "",
             toolModes = p[Keys.toolModes] ?: "",
+            customToolsEnabled = p[Keys.customToolsEnabled] ?: true,
+            pythonEnabled = p[Keys.pythonEnabled] ?: false,
             modelId = p[Keys.modelId] ?: SpeechModels.DEFAULT_ID,
             inputDeviceKey = p[Keys.inputDeviceKey] ?: "",
             onboardingDone = p[Keys.onboardingDone] ?: false,
@@ -347,6 +355,8 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.mediaButton] = value.mediaButtonAction
             p[Keys.mcpServers] = value.mcpServers
             p[Keys.toolModes] = value.toolModes
+            p[Keys.customToolsEnabled] = value.customToolsEnabled
+            p[Keys.pythonEnabled] = value.pythonEnabled
             p[Keys.modelId] = value.modelId
             p[Keys.inputDeviceKey] = value.inputDeviceKey
             p[Keys.onboardingDone] = value.onboardingDone

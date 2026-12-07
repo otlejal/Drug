@@ -2,6 +2,8 @@ package com.example.hellocompose.ai
 
 import com.example.hellocompose.chat.HtmlArtifact
 import com.example.hellocompose.chat.HtmlArtifacts
+import com.example.hellocompose.customtools.CustomToolRunner
+import com.example.hellocompose.customtools.CustomToolStore
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.mcp.McpClient
 import com.example.hellocompose.memory.EntityRepository
@@ -44,7 +46,8 @@ object AgentRunner {
         "create_event", "call_contact", "send_sms",
         "share_text", "copy_clipboard", "media_control",
         "ssh_exec", "ssh_upload", "ssh_download",
-        "write_phone_file", "delete_phone_file"
+        "write_phone_file", "delete_phone_file",
+        "python_exec"
     )
 
     /** Инструменты, которым нужен интернет; отключаются в настройках безопасности. */
@@ -58,15 +61,18 @@ object AgentRunner {
     /** Безопасные инструменты, которым подтверждение только мешает. */
     private val ALWAYS_ALLOWED = setOf("speak")
 
+    /** Мета-инструменты пользовательских рецептов. */
+    private val CUSTOM_META_TOOLS = setOf("create_tool", "delete_tool", "list_custom_tools")
+
     /**
      * Инструменты, которые нельзя запускать параллельно: меняют состояние или
      * живой UI. Остальные независимые вызовы одного ответа идут одновременно.
      */
-    private val SERIAL_TOOLS = WRITE_TOOLS + setOf("speak", "show_html")
+    private val SERIAL_TOOLS = WRITE_TOOLS + setOf("speak", "show_html", "python_exec")
 
-    /** Вызов можно выполнять параллельно: без ask, без записи и без MCP-сессии. */
+    /** Параллельно — только встроенные безопасные чтения без ask. */
     internal fun parallelEligible(name: String, mode: String): Boolean =
-        mode != "ask" && name !in SERIAL_TOOLS && !name.startsWith("mcp__")
+        mode != "ask" && name !in SERIAL_TOOLS && SkillRegistry.has(name)
 
     data class Budget(
         val maxSteps: Int = 8,
@@ -129,7 +135,11 @@ object AgentRunner {
         traceKey: String? = null,
         source: String = "chat",
         branchId: String? = null,
-        onStep: ((Step) -> Unit)? = null
+        onStep: ((Step) -> Unit)? = null,
+        /** Белый список инструментов для подзадачи; null — все доступные. */
+        allowedTools: Set<String>? = null,
+        /** Подзадача не трогает снимок незавершённого запуска родителя. */
+        trackPending: Boolean = true
     ): Result = withContext(Dispatchers.IO) {
         val limits = budget ?: Budget(
             maxSteps = settings.agentMaxSteps.coerceIn(1, 30),
@@ -144,22 +154,24 @@ object AgentRunner {
         var speech: String? = null
 
         // Снимок запуска: если процесс умрёт, при следующем старте покажем «Продолжить».
-        PendingRunStore.begin(
-            PendingRun(
-                id = runId,
-                goal = question,
-                branchId = branchId,
-                startedAt = startedAt,
-                source = source,
-                provider = settings.resolvedProvider.name,
-                model = settings.resolvedModelId
+        if (trackPending) {
+            PendingRunStore.begin(
+                PendingRun(
+                    id = runId,
+                    goal = question,
+                    branchId = branchId,
+                    startedAt = startedAt,
+                    source = source,
+                    provider = settings.resolvedProvider.name,
+                    model = settings.resolvedModelId
+                )
             )
-        )
+        }
 
         /** Сохраняет запуск в журнал; никогда не роняет сам запуск. */
         fun record(status: String, answer: String, error: String = "") {
             val snapshot = synchronized(steps) { steps.toList() }
-            PendingRunStore.clear()
+            if (trackPending) PendingRunStore.clear()
             runCatching {
                 RunRepository.record(
                     RunRecord(
@@ -215,9 +227,11 @@ object AgentRunner {
                 links = links.distinct().take(6)
             )
             synchronized(steps) { steps += step }
-            PendingRunStore.updateSteps(
-                synchronized(steps) { steps.map { it.toRunStep() } }
-            )
+            if (trackPending) {
+                PendingRunStore.updateSteps(
+                    synchronized(steps) { steps.map { it.toRunStep() } }
+                )
+            }
             if (traceKey != null) AgentTrace.addStep(traceKey, step)
             onStep?.invoke(step)
         }
@@ -236,7 +250,9 @@ object AgentRunner {
 
             val mcpClient = McpClient(client.http)
             val networkAllowed = settings.securityAllowNetwork
-            val mcpTools = if (!networkAllowed || settings.mcpServers.isBlank()) {
+            val mcpTools = if (allowedTools != null) {
+                emptyList()
+            } else if (!networkAllowed || settings.mcpServers.isBlank()) {
                 if (!networkAllowed && settings.mcpServers.isNotBlank()) {
                     emit(Step.Kind.SYSTEM, "MCP", "Отключено в настройках безопасности")
                 }
@@ -253,10 +269,20 @@ object AgentRunner {
 
             val toolsArray = JSONArray().apply {
                 val local = SkillRegistry.definitions { skill ->
-                    networkAllowed || skill.name !in NETWORK_TOOLS
+                    (networkAllowed || skill.name !in NETWORK_TOOLS) &&
+                        (allowedTools == null || skill.name in allowedTools) &&
+                        (settings.pythonEnabled || skill.name != "python_exec") &&
+                        (settings.customToolsEnabled || skill.name !in CUSTOM_META_TOOLS)
                 }
                 for (i in 0 until local.length()) put(local.getJSONObject(i))
-                if (networkAllowed) {
+                if (settings.customToolsEnabled) {
+                    val custom = CustomToolStore.definitions { tool ->
+                        (networkAllowed || !tool.usesNetwork) &&
+                            (allowedTools == null || tool.name in allowedTools)
+                    }
+                    for (i in 0 until custom.length()) put(custom.getJSONObject(i))
+                }
+                if (networkAllowed && allowedTools == null) {
                     val remote = mcpClient.definitions(mcpTools)
                     for (i in 0 until remote.length()) put(remote.getJSONObject(i))
                 }
@@ -361,7 +387,8 @@ object AgentRunner {
                                 mcpClient,
                                 allowAsk,
                                 settings,
-                                writtenFiles
+                                writtenFiles,
+                                allowedTools
                             )
                         }.getOrElse { "Ошибка: ${it.message}" }
                         ToolOutcome(
@@ -515,10 +542,21 @@ object AgentRunner {
         mcpClient: McpClient,
         allowAsk: Boolean,
         settings: JarvisSettings,
-        writtenFiles: MutableList<String>
+        writtenFiles: MutableList<String>,
+        allowedTools: Set<String>? = null
     ): String {
+        if (allowedTools != null && name !in allowedTools) {
+            return "Инструмент недоступен в подзадаче."
+        }
+        if (name == "python_exec" && !settings.pythonEnabled) {
+            return "Python отключён: Настройки → Python."
+        }
+        val custom = CustomToolStore.get(name)
+        if (custom != null && !settings.customToolsEnabled) {
+            return "Пользовательские инструменты отключены: Настройки → Мои инструменты."
+        }
         if (!settings.securityAllowNetwork &&
-            (name in NETWORK_TOOLS || name.startsWith("mcp__"))
+            (name in NETWORK_TOOLS || name.startsWith("mcp__") || custom?.usesNetwork == true)
         ) {
             return "Сеть отключена в настройках безопасности: Настройки → Безопасность."
         }
@@ -545,6 +583,9 @@ object AgentRunner {
     }
 
     private fun modeFor(name: String, settings: JarvisSettings): String {
+        // Пользовательский инструмент по умолчанию спрашивает подтверждение,
+        // пока пользователь явно не выбрал режим в настройках.
+        if (CustomToolStore.exists(name) && !ToolPolicy.isExplicit(name)) return "ask"
         val base = ToolPolicy.mode(name)
         // Озвучка — не опасное действие: автономность не требует подтверждения,
         // но явный выбор пользователя (off/ask) уважаем.
@@ -568,9 +609,13 @@ object AgentRunner {
         mcpClient: McpClient,
         writtenFiles: MutableList<String>
     ): String {
+        val custom = CustomToolStore.get(name)
         val remote = remoteTools[name]
-        val result = if (remote != null) mcpClient.call(remote, args)
-        else SkillRegistry.execute(name, args)
+        val result = when {
+            custom != null -> CustomToolRunner.execute(custom, args)
+            remote != null -> mcpClient.call(remote, args)
+            else -> SkillRegistry.execute(name, args)
+        }
 
         if (name == "write_file") {
             val fileName = args.optString("name")

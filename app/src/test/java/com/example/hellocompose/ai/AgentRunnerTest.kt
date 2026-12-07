@@ -11,6 +11,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -182,5 +183,26 @@ class AgentRunnerTest {
         val secondBody = server.takeRequest().body.readUtf8()
         assertTrue(secondBody.contains("\"tool_call_id\":\"call_1\""))
         assertTrue(secondBody.contains("\"tool_call_id\":\"call_2\""))
+    }
+
+    @Test
+    fun filtersToolsForSubagent() = runBlocking {
+        server.enqueue(MockResponse().setBody(answerResponse("Готово")))
+
+        AgentRunner.run(
+            client = AiClient(FakeRepository(settings())),
+            settings = settings(),
+            question = "только факты",
+            allowedTools = setOf("list_facts", "search_history"),
+            source = "subagent",
+            trackPending = false
+        )
+
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(body.contains("\"list_facts\""))
+        assertTrue(body.contains("\"search_history\""))
+        assertFalse("запись недоступна подзадаче", body.contains("\"add_task\""))
+        assertFalse("сеть не входит в белый список", body.contains("\"web_search\""))
+        assertFalse(body.contains("\"mcp__"))
     }
 }
