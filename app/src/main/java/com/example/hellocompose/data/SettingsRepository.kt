@@ -43,10 +43,18 @@ data class JarvisSettings(
     val triggerCalendarSoon: Boolean = true,
     /** GPS: напоминать, когда пользователь рядом с сохранённым местом. */
     val triggerNearbyPlaces: Boolean = false,
+    /** Bluetooth: напоминать, когда подключается устройство. */
+    val triggerBluetooth: Boolean = false,
+    /** Пусто — любое устройство; иначе часть названия. */
+    val triggerBluetoothName: String = "",
+    /** «В машине»: автомобильный док или Bluetooth-аудио машины. */
+    val triggerCar: Boolean = false,
     /** Тихие часы для проактивных уведомлений (не для будильников/таймеров). */
     val quietHoursEnabled: Boolean = true,
     val quietStartMinute: Int = 23 * 60,
     val quietEndMinute: Int = 8 * 60,
+    /** Автоматически выделять и запоминать факты из диалога. */
+    val memoryAutoCapture: Boolean = true,
     val voiceName: String = "",
     /** 0 = unload models when the service stops, 5/15 = minutes, -1 = keep until process death. */
     val modelKeepAliveMinutes: Int = 0,
@@ -178,6 +186,10 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val triggerOverdueTasks = booleanPreferencesKey("trigger_overdue_tasks")
         val triggerCalendarSoon = booleanPreferencesKey("trigger_calendar_soon")
         val triggerNearbyPlaces = booleanPreferencesKey("trigger_nearby_places")
+        val triggerBluetooth = booleanPreferencesKey("trigger_bluetooth")
+        val triggerBluetoothName = stringPreferencesKey("trigger_bluetooth_name")
+        val triggerCar = booleanPreferencesKey("trigger_car")
+        val memoryAutoCapture = booleanPreferencesKey("memory_auto_capture")
         val quietHoursEnabled = booleanPreferencesKey("quiet_hours_enabled")
         val quietStartMinute = intPreferencesKey("quiet_start_minute")
         val quietEndMinute = intPreferencesKey("quiet_end_minute")
@@ -224,6 +236,10 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             triggerOverdueTasks = p[Keys.triggerOverdueTasks] ?: true,
             triggerCalendarSoon = p[Keys.triggerCalendarSoon] ?: true,
             triggerNearbyPlaces = p[Keys.triggerNearbyPlaces] ?: false,
+            triggerBluetooth = p[Keys.triggerBluetooth] ?: false,
+            triggerBluetoothName = p[Keys.triggerBluetoothName] ?: "",
+            triggerCar = p[Keys.triggerCar] ?: false,
+            memoryAutoCapture = p[Keys.memoryAutoCapture] ?: true,
             quietHoursEnabled = p[Keys.quietHoursEnabled] ?: true,
             quietStartMinute = (p[Keys.quietStartMinute] ?: (23 * 60)).coerceIn(0, 1439),
             quietEndMinute = (p[Keys.quietEndMinute] ?: (8 * 60)).coerceIn(0, 1439),
@@ -273,6 +289,10 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.triggerOverdueTasks] = value.triggerOverdueTasks
             p[Keys.triggerCalendarSoon] = value.triggerCalendarSoon
             p[Keys.triggerNearbyPlaces] = value.triggerNearbyPlaces
+            p[Keys.triggerBluetooth] = value.triggerBluetooth
+            p[Keys.triggerBluetoothName] = value.triggerBluetoothName
+            p[Keys.triggerCar] = value.triggerCar
+            p[Keys.memoryAutoCapture] = value.memoryAutoCapture
             p[Keys.quietHoursEnabled] = value.quietHoursEnabled
             p[Keys.quietStartMinute] = value.quietStartMinute
             p[Keys.quietEndMinute] = value.quietEndMinute

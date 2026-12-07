@@ -9,7 +9,8 @@ import com.example.hellocompose.reminders.ReminderPermissions
 import timber.log.Timber
 
 /**
- * Локальная проверка событий: просроченные задачи и события календаря за 15 минут.
+ * Локальная проверка событий: просроченные задачи, события календаря за 15 минут
+ * и GPS-места. Bluetooth и автомобильный док приходят отдельным receiver.
  * Работает без ИИ и сети; уведомления не приходят в тихие часы.
  */
 class TriggerWorker(

@@ -25,7 +25,7 @@ object TriggerNotifier {
             "События",
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Просроченные задачи и события календаря"
+            description = "Просроченные задачи, события календаря, места и Bluetooth"
         }
         manager.createNotificationChannel(channel)
     }
@@ -65,6 +65,8 @@ object TriggerNotifier {
                 when (candidate.kind) {
                     "event" -> "Календарь"
                     "place" -> "Рядом"
+                    "bluetooth" -> "Bluetooth"
+                    "car" -> "Машина"
                     else -> "Задачи"
                 }
             )

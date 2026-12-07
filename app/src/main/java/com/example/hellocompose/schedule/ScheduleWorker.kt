@@ -11,6 +11,7 @@ import com.example.hellocompose.chat.ChatRepository
 import com.example.hellocompose.chat.HtmlArtifact
 import com.example.hellocompose.chat.MessageStep
 import com.example.hellocompose.data.SettingsRepository
+import com.example.hellocompose.memory.FactAutoCapture
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 
@@ -67,11 +68,15 @@ class ScheduleWorker(
                     summary = history.summary,
                     allowAsk = false,
                     traceKey = branchId,
-                    source = "schedule"
+                    source = "schedule",
+                    branchId = branchId
                 )
                 status = result.status
                 answer = result.text
                 saveExchange(branchId, schedule.prompt, answer, result.steps, status, result.html)
+                runCatching {
+                    FactAutoCapture.capture(AiClient(), settings, schedule.prompt, result.text)
+                }
                 runCatching {
                     ConversationCompactor.maybeCompact(AiClient(), settings, branchId)
                 }.onFailure { Timber.w(it, "Schedule compaction failed") }

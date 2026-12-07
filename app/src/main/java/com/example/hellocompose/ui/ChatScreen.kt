@@ -111,6 +111,9 @@ import com.example.hellocompose.ui.theme.OcTheme
 import com.example.hellocompose.documents.DocumentAttachment
 import com.example.hellocompose.documents.DocumentImporter
 import com.example.hellocompose.mcp.McpClient
+import com.example.hellocompose.memory.FactAutoCapture
+import com.example.hellocompose.runs.PendingRun
+import com.example.hellocompose.runs.RunRecovery
 import com.example.hellocompose.service.JarvisService
 import com.example.hellocompose.skills.Skill
 import com.example.hellocompose.skills.SkillRegistry
@@ -439,6 +442,7 @@ private fun BranchChat(
     val trace = traces[branch.id]
 
     val speaker = remember { Speaker(context) }
+    val recoveredRun by RunRecovery.recovered.collectAsStateWithLifecycle()
     var speakingTs by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(settings.voiceName) { speaker.preferredVoice = settings.voiceName }
     DisposableEffect(Unit) {
@@ -509,7 +513,8 @@ private fun BranchChat(
                     history = history.messages,
                     summary = history.summary,
                     allowAsk = true,
-                    traceKey = branch.id
+                    traceKey = branch.id,
+                    branchId = branch.id
                 )
                 onDone(result)
                 autoSpeak(result)
@@ -517,6 +522,16 @@ private fun BranchChat(
                     result.status == AgentTrace.STATUS_BUDGET
                 ) {
                     AgentTrace.clear(branch.id)
+                    scope.launch(Dispatchers.IO) {
+                        runCatching {
+                            FactAutoCapture.capture(
+                                AiClient(),
+                                runSettings,
+                                modelQuestion,
+                                result.text
+                            )
+                        }
+                    }
                 }
                 scope.launch(Dispatchers.IO) {
                     runCatching { ConversationCompactor.maybeCompact(AiClient(), runSettings, branch.id) }
@@ -539,6 +554,40 @@ private fun BranchChat(
                 sending = false
                 job = null
             }
+        }
+    }
+
+    /** Повторяет прерванный запуск в текущей ветке, подсказывая, что уже сделано. */
+    fun resumeRun(pending: PendingRun) {
+        RunRecovery.dismiss()
+        val done = pending.steps
+            .filter { it.kind == "TOOL" && it.ok }
+            .map { it.title }
+            .distinct()
+            .take(8)
+        val prompt = buildString {
+            append("Продолжи прерванный запуск. Исходная задача: ")
+            append(pending.goal)
+            if (done.isNotEmpty()) {
+                append("\nУже выполнено: ")
+                append(done.joinToString(", "))
+            }
+            append("\nПроверь результат и заверши задачу, не повторяя уже сделанное.")
+        }
+        val history = ChatRepository.history(branch.id)
+        ChatRepository.addMessage(branch.id, "user", prompt)
+        request(prompt, null, history) { reply ->
+            ChatRepository.addMessage(
+                branch.id,
+                "assistant",
+                reply.text,
+                reply.files.firstOrNull(),
+                reply.steps.toMessageSteps(),
+                reply.status,
+                htmlPath = reply.html?.path,
+                htmlTitle = reply.html?.title.orEmpty(),
+                voiceText = reply.speech.orEmpty()
+            )
         }
     }
 
@@ -640,6 +689,17 @@ private fun BranchChat(
             state = listState,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            recoveredRun
+                ?.takeIf { it.branchId == null || it.branchId == branch.id }
+                ?.let { pending ->
+                    item(key = "recovered_run") {
+                        RecoveredRunCard(
+                            pending = pending,
+                            onContinue = { resumeRun(pending) },
+                            onDismiss = { RunRecovery.dismiss() }
+                        )
+                    }
+                }
             items(branch.messages) { message ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     MessageBubble(
@@ -1802,6 +1862,48 @@ private fun ToolPermissionRow(
                         )
                     }
                 }
+        }
+    }
+}
+
+/** Баннер «запуск прерван»: продолжить или скрыть. */
+@Composable
+private fun RecoveredRunCard(
+    pending: PendingRun,
+    onContinue: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().testTag("recovered_run_card"),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                "Запуск прерван",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Text(
+                pending.goal.ifBlank { "Без цели" },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                "Приложение закрылось во время работы. Можно продолжить с того же места.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onContinue) { Text("Продолжить") }
+                TextButton(onClick = onDismiss) { Text("Скрыть") }
+            }
         }
     }
 }

@@ -398,6 +398,7 @@ private fun StatusBadge(status: String) {
         "DONE" -> "Готово" to MaterialTheme.colorScheme.primary
         "BUDGET" -> "Лимит" to MaterialTheme.colorScheme.tertiary
         "CANCELLED" -> "Стоп" to MaterialTheme.colorScheme.onSurfaceVariant
+        "INTERRUPTED" -> "Прервано" to MaterialTheme.colorScheme.tertiary
         "FAILED" -> "Ошибка" to MaterialTheme.colorScheme.error
         else -> status to MaterialTheme.colorScheme.onSurfaceVariant
     }

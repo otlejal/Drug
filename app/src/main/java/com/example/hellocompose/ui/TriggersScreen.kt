@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.location.Location
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,6 +65,7 @@ import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.reminders.ReminderPermissions
 import com.example.hellocompose.triggers.GeoPlace
 import com.example.hellocompose.triggers.GeoPlaceRepository
+import com.example.hellocompose.triggers.BluetoothPermission
 import com.example.hellocompose.triggers.LocationTrigger
 import com.example.hellocompose.triggers.QuietHours
 import com.example.hellocompose.triggers.TriggerFire
@@ -109,11 +111,15 @@ fun TriggersScreen(
     val backgroundLocation = remember(permissionTick) {
         LocationTrigger.hasBackgroundPermission(context)
     }
+    val bluetoothGranted = remember(permissionTick) { BluetoothPermission.granted(context) }
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { permissionTick++ }
     val locationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissionTick++ }
+    val bluetoothLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
     ) { permissionTick++ }
 
     Column(
@@ -124,11 +130,11 @@ fun TriggersScreen(
     ) {
         OcTopBar(
             title = "Триггеры",
-            subtitle = "Задачи, календарь и места",
+            subtitle = "Задачи, календарь, места и Bluetooth",
             onBack = onBack
         )
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().testTag("triggers_list"),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(OcSpacing.gutter),
             verticalArrangement = Arrangement.spacedBy(OcSpacing.sm)
         ) {
@@ -187,7 +193,66 @@ fun TriggersScreen(
                                 }
                             }
                         )
+                        OcDivider()
+                        OcSwitchRow(
+                            title = "Bluetooth: подключение",
+                            subtitle = "Уведомить, когда к телефону подключится устройство",
+                            checked = settings.triggerBluetooth,
+                            onCheckedChange = { checked ->
+                                onSettingsChange(settings.copy(triggerBluetooth = checked))
+                                if (checked && Build.VERSION.SDK_INT >= 31 && !bluetoothGranted) {
+                                    bluetoothLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                                }
+                            }
+                        )
+                        if (settings.triggerBluetooth) {
+                            OutlinedTextField(
+                                value = settings.triggerBluetoothName,
+                                onValueChange = {
+                                    onSettingsChange(settings.copy(triggerBluetoothName = it))
+                                },
+                                label = { Text("Только устройство (часть имени)") },
+                                placeholder = { Text("пусто — любое устройство") },
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        start = OcSpacing.lg,
+                                        end = OcSpacing.lg,
+                                        bottom = OcSpacing.md
+                                    )
+                                    .testTag("bluetooth_name_filter")
+                            )
+                        }
+                        OcDivider()
+                        OcSwitchRow(
+                            title = "В машине",
+                            subtitle = "Автомобильный док или Bluetooth-аудио машины",
+                            checked = settings.triggerCar,
+                            onCheckedChange = { checked ->
+                                onSettingsChange(settings.copy(triggerCar = checked))
+                                if (checked && Build.VERSION.SDK_INT >= 31 && !bluetoothGranted) {
+                                    bluetoothLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                                }
+                            }
+                        )
                     }
+                }
+            }
+
+            if ((settings.triggerBluetooth || settings.triggerCar) &&
+                Build.VERSION.SDK_INT >= 31 && !bluetoothGranted
+            ) {
+                item {
+                    PermissionCard(
+                        title = "Нет доступа к Bluetooth",
+                        text = "Нужен доступ, чтобы показывать название подключённого устройства. " +
+                            "Без него триггеры Bluetooth не сработают.",
+                        action = "Разрешить",
+                        onAction = {
+                            bluetoothLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                        }
+                    )
                 }
             }
 
@@ -333,7 +398,7 @@ fun TriggersScreen(
                         Column(Modifier.weight(1f)) {
                             Text("Проверить сейчас", style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                "Запустит все правила без ожидания 15 минут.",
+                                "Проверит задачи, календарь и места без ожидания 15 минут.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = OcTheme.colors.textMuted
                             )

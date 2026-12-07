@@ -240,6 +240,7 @@ fun JarvisScreen(
             when {
                 !settings.triggersEnabled -> "Выключены"
                 settings.triggerNearbyPlaces -> "Задачи, календарь и GPS"
+                settings.triggerBluetooth || settings.triggerCar -> "Задачи, календарь и Bluetooth"
                 else -> "Задачи и календарь"
             }),
         SettingsCategory("Поведение", Icons.Outlined.Tune, "Характер и стиль"),
@@ -1098,6 +1099,23 @@ fun JarvisScreen(
                     "Факты, которые агент помнит между диалогами. Скажи: «запомни, что …».",
                     style = MaterialTheme.typography.bodySmall
                 )
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Запоминать автоматически")
+                        Text(
+                            "После ответа агент отдельным запросом выделяет устойчивые факты " +
+                                "и дописывает их в память. Тратит немного токенов.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = settings.memoryAutoCapture,
+                        onCheckedChange = {
+                            onSettingsChange(settings.copy(memoryAutoCapture = it))
+                        },
+                        modifier = Modifier.testTag("memory_auto_capture")
+                    )
+                }
                 if (facts.isEmpty()) {
                     Text("Пока пусто.", style = MaterialTheme.typography.bodySmall)
                 } else {

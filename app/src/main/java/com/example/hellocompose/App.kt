@@ -13,6 +13,7 @@ import com.example.hellocompose.notes.NotesRepository
 import com.example.hellocompose.proactive.ProactiveScheduler
 import com.example.hellocompose.reminders.ReminderNotifier
 import com.example.hellocompose.reminders.ReminderRepository
+import com.example.hellocompose.runs.RunRecovery
 import com.example.hellocompose.runs.RunRepository
 import com.example.hellocompose.schedule.AgentScheduleRepository
 import com.example.hellocompose.schedule.ScheduleNotifier
@@ -43,6 +44,7 @@ class App : Application() {
         MemoryRepository.init(this)
         ReminderRepository.init(this)
         RunRepository.init(this)
+        RunRecovery.recover(this)
         AgentScheduleRepository.init(this)
         AgentProfileHistory.init(this)
         DocumentRepository.init(this)

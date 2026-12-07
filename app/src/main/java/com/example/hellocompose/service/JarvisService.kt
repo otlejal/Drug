@@ -38,6 +38,7 @@ import com.example.hellocompose.chat.MessageStep
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.data.SettingsRepository
 import com.example.hellocompose.mic.MicDevices
+import com.example.hellocompose.memory.FactAutoCapture
 import com.example.hellocompose.model.ModelInstaller
 import com.example.hellocompose.notes.NotesRepository
 import com.example.hellocompose.speech.ModelRepository
@@ -497,7 +498,8 @@ class JarvisService : Service() {
                 summary = history.summary,
                 allowAsk = false,
                 traceKey = activeBranchId ?: "voice",
-                source = "voice"
+                source = "voice",
+                branchId = activeBranchId
             )
             writtenFiles = result.files
             agentSteps = result.steps
@@ -527,6 +529,14 @@ class JarvisService : Service() {
             val message = e.message ?: "неизвестная ошибка"
             JarvisState.update { it.copy(phase = JarvisPhase.ERROR, error = message) }
             "Не удалось получить ответ. $message"
+        }
+
+        if (localAnswer == null &&
+            (agentStatus == AgentTrace.STATUS_DONE || agentStatus == AgentTrace.STATUS_BUDGET)
+        ) {
+            scope.launch {
+                runCatching { FactAutoCapture.capture(ai, settings, withoutWake, answer) }
+            }
         }
 
         // Persist before speaking so the UI shows the answer immediately.

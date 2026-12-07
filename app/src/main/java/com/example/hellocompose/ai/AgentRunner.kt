@@ -5,6 +5,8 @@ import com.example.hellocompose.chat.HtmlArtifacts
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.mcp.McpClient
 import com.example.hellocompose.memory.MemoryRepository
+import com.example.hellocompose.runs.PendingRun
+import com.example.hellocompose.runs.PendingRunStore
 import com.example.hellocompose.runs.RunRecord
 import com.example.hellocompose.runs.RunRepository
 import com.example.hellocompose.runs.RunStep
@@ -86,6 +88,7 @@ object AgentRunner {
         budget: Budget? = null,
         traceKey: String? = null,
         source: String = "chat",
+        branchId: String? = null,
         onStep: ((Step) -> Unit)? = null
     ): Result = withContext(Dispatchers.IO) {
         val limits = budget ?: Budget(
@@ -100,9 +103,23 @@ object AgentRunner {
         var html: HtmlArtifact? = null
         var speech: String? = null
 
+        // Снимок запуска: если процесс умрёт, при следующем старте покажем «Продолжить».
+        PendingRunStore.begin(
+            PendingRun(
+                id = runId,
+                goal = question,
+                branchId = branchId,
+                startedAt = startedAt,
+                source = source,
+                provider = settings.resolvedProvider.name,
+                model = settings.resolvedModelId
+            )
+        )
+
         /** Сохраняет запуск в журнал; никогда не роняет сам запуск. */
         fun record(status: String, answer: String, error: String = "") {
             val snapshot = synchronized(steps) { steps.toList() }
+            PendingRunStore.clear()
             runCatching {
                 RunRepository.record(
                     RunRecord(
@@ -158,6 +175,9 @@ object AgentRunner {
                 links = links.distinct().take(6)
             )
             synchronized(steps) { steps += step }
+            PendingRunStore.updateSteps(
+                synchronized(steps) { steps.map { it.toRunStep() } }
+            )
             if (traceKey != null) AgentTrace.addStep(traceKey, step)
             onStep?.invoke(step)
         }
@@ -488,3 +508,14 @@ object AgentRunner {
         }
     }
 }
+
+/** Компактная копия шага для журнала запусков и снимка незавершённого запуска. */
+private fun AgentRunner.Step.toRunStep(): RunStep = RunStep(
+    kind = kind.name,
+    title = title,
+    detail = detail,
+    args = args,
+    durationMs = durationMs,
+    ok = ok,
+    links = links
+)
