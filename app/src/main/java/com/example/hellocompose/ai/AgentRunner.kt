@@ -10,6 +10,7 @@ import com.example.hellocompose.runs.PendingRunStore
 import com.example.hellocompose.runs.RunRecord
 import com.example.hellocompose.runs.RunRepository
 import com.example.hellocompose.runs.RunStep
+import com.example.hellocompose.security.SecretRedactor
 import com.example.hellocompose.skills.Sandbox
 import com.example.hellocompose.skills.SkillRegistry
 import kotlinx.coroutines.CancellationException
@@ -135,7 +136,7 @@ object AgentRunner {
                     RunRecord(
                         id = runId,
                         goal = question,
-                        answer = answer,
+                        answer = SecretRedactor.redact(answer),
                         status = status,
                         startedAt = startedAt,
                         finishedAt = System.currentTimeMillis(),
@@ -148,7 +149,7 @@ object AgentRunner {
                         inputPricePerMillion = settings.resolvedModel.inputPrice,
                         outputPricePerMillion = settings.resolvedModel.outputPrice,
                         source = source,
-                        error = error,
+                        error = SecretRedactor.redact(error),
                         steps = snapshot.map {
                             RunStep(
                                 kind = it.kind.name,
@@ -178,8 +179,8 @@ object AgentRunner {
                 index = steps.size + 1,
                 kind = kind,
                 title = title,
-                detail = detail.take(2_000),
-                args = args.take(500),
+                detail = SecretRedactor.redact(detail).take(2_000),
+                args = SecretRedactor.redact(args).take(500),
                 durationMs = durationMs,
                 ok = ok,
                 links = links.distinct().take(6)
@@ -258,7 +259,7 @@ object AgentRunner {
                 val toolCallsArray = message.optJSONArray("tool_calls")
 
                 if (toolCallsArray == null || toolCallsArray.length() == 0) {
-                    val answer = content.ifBlank { "Готово." }
+                    val answer = SecretRedactor.redact(content.ifBlank { "Готово." })
                     emit(Step.Kind.ANSWER, "Ответ", answer.take(400))
                     record(AgentTrace.STATUS_DONE, answer)
                     if (traceKey != null) AgentTrace.finish(traceKey, AgentTrace.STATUS_DONE, answer)
@@ -411,7 +412,9 @@ object AgentRunner {
         val answer = runCatching {
             val response = client.chat(settings, finalMessages, null, maxTokens = 300)
             onUsage(response)
-            client.firstMessage(response).optString("content").trim().ifBlank { "Готово." }
+            SecretRedactor.redact(
+                client.firstMessage(response).optString("content").trim().ifBlank { "Готово." }
+            )
         }.getOrElse { localSummary(steps, budget) }
 
         onAnswer(answer)

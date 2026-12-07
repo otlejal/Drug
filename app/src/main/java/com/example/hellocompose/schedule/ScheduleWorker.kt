@@ -12,6 +12,7 @@ import com.example.hellocompose.chat.HtmlArtifact
 import com.example.hellocompose.chat.MessageStep
 import com.example.hellocompose.data.SettingsRepository
 import com.example.hellocompose.memory.FactAutoCapture
+import com.example.hellocompose.security.SecretRedactor
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 
@@ -87,7 +88,7 @@ class ScheduleWorker(
             throw e
         } catch (e: Exception) {
             status = AgentTrace.STATUS_FAILED
-            answer = "Ошибка: ${e.message ?: "неизвестная ошибка"}"
+            answer = "Ошибка: ${SecretRedactor.redact(e.message ?: "неизвестная ошибка")}"
             Timber.e(e, "Scheduled agent run failed")
         } finally {
             saveExchangeIfNeeded(branchId, schedule.prompt, answer, status)

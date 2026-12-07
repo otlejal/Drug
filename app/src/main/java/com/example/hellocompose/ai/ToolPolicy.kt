@@ -19,7 +19,11 @@ object ToolPolicy {
     val revision: StateFlow<Int> = _revision
 
     fun mode(name: String): String =
-        modes[name] ?: if (name in DEFAULT_ASK) "ask" else "allow"
+        modes[name] ?: when {
+            name.startsWith("mcp__") -> "ask"
+            name in DEFAULT_ASK -> "ask"
+            else -> "allow"
+        }
 
     fun set(name: String, mode: String) {
         modes[name] = mode

@@ -90,6 +90,21 @@ class JarvisScreenTest {
         composeRule.onNodeWithText("Файлы телефона")
             .performScrollTo()
             .assertIsDisplayed()
+        composeRule.onNodeWithText("Защита от скриншотов")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun showsEncryptedBackupOption() {
+        render()
+        composeRule.onNodeWithText("Данные").performScrollTo().performClick()
+        composeRule.onNodeWithText("Экспорт с паролем")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Импорт из файла")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test

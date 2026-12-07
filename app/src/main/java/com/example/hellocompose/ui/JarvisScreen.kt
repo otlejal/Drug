@@ -80,6 +80,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.appwidget.updateAll
@@ -87,6 +88,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hellocompose.ai.AgentPrompt
+import com.example.hellocompose.backup.BackupCrypto
 import com.example.hellocompose.backup.BackupManager
 import com.example.hellocompose.data.AgentProfile
 import com.example.hellocompose.data.AgentProfileHistory
@@ -168,25 +170,47 @@ fun JarvisScreen(
     }
     var backupStatus by remember { mutableStateOf("") }
     var pendingImport by remember { mutableStateOf<BackupManager.Backup?>(null) }
+    var exportPasswordDialog by remember { mutableStateOf(false) }
+    var exportPassword by remember { mutableStateOf("") }
+    var exportPasswordRepeat by remember { mutableStateOf("") }
+    var exportPasswordError by remember { mutableStateOf("") }
+    var pendingExportPassword by remember { mutableStateOf<CharArray?>(null) }
+    var encryptedImportRaw by remember { mutableStateOf<String?>(null) }
+    var importPassword by remember { mutableStateOf("") }
+    var importPasswordError by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri != null) {
+            val password = pendingExportPassword
+            pendingExportPassword = null
             scope.launch {
                 runCatching {
                     val text = withContext(Dispatchers.IO) { BackupManager.export(context) }
+                    val payload = withContext(Dispatchers.IO) {
+                        if (password == null) text
+                        else BackupCrypto.encrypt(text, String(password))
+                    }
+                    password?.fill('\u0000')
                     withContext(Dispatchers.IO) {
                         context.contentResolver.openOutputStream(uri)?.use {
-                            it.write(text.toByteArray(Charsets.UTF_8))
+                            it.write(payload.toByteArray(Charsets.UTF_8))
                         } ?: error("не удалось открыть файл")
                     }
                 }.onSuccess {
-                    backupStatus = "Резервная копия сохранена"
+                    backupStatus = if (password == null) {
+                        "Резервная копия сохранена"
+                    } else {
+                        "Зашифрованная резервная копия сохранена. Пароль не сохраняется."
+                    }
                 }.onFailure {
                     backupStatus = "Ошибка экспорта: ${it.message}"
                 }
             }
+        } else {
+            pendingExportPassword?.fill('\u0000')
+            pendingExportPassword = null
         }
     }
     val importLauncher = rememberLauncherForActivityResult(
@@ -201,10 +225,17 @@ fun JarvisScreen(
                         }
                     } ?: error("не удалось прочитать файл")
                     if (raw.length > 20_000_000) error("файл слишком большой")
-                    BackupManager.parse(raw) ?: error("это не резервная копия «Друга»")
-                }.onSuccess {
-                    pendingImport = it
-                    backupStatus = ""
+                    if (BackupCrypto.isEncrypted(raw)) {
+                        encryptedImportRaw = raw
+                        importPassword = ""
+                        importPasswordError = ""
+                        backupStatus = ""
+                    } else {
+                        val parsed = BackupManager.parse(raw)
+                            ?: error("это не резервная копия «Друга»")
+                        pendingImport = parsed
+                        backupStatus = ""
+                    }
                 }.onFailure {
                     backupStatus = "Ошибка импорта: ${it.message}"
                 }
@@ -1220,6 +1251,14 @@ fun JarvisScreen(
                         onSettingsChange(settings.copy(securityHtmlScripts = it))
                     }
                 )
+                SecuritySwitchRow(
+                    title = "Защита от скриншотов",
+                    subtitle = "Скрывает содержимое в списке недавних и запрещает снимки экрана (FLAG_SECURE).",
+                    checked = settings.securityScreenProtection,
+                    onChange = {
+                        onSettingsChange(settings.copy(securityScreenProtection = it))
+                    }
+                )
                 Text(
                     "Файлы телефона",
                     style = MaterialTheme.typography.titleSmall,
@@ -1274,16 +1313,29 @@ fun JarvisScreen(
             Section("Данные", expanded["Данные"] == true, { toggleSection(expanded, "Данные") }, visible = currentCategory == "Данные") {
                 Text(
                     "Резервная копия заметок, задач, диалогов и журнала запусков. " +
-                        "Импорт заменит текущие данные после подтверждения.",
+                        "Импорт заменит текущие данные после подтверждения. " +
+                        "Файл можно зашифровать паролем — пароль нигде не хранится.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedButton(
                     onClick = {
+                        pendingExportPassword = null
                         exportLauncher.launch("Drug-backup-${System.currentTimeMillis()}.json")
                     },
                     modifier = Modifier.fillMaxWidth().testTag("backup_export")
                 ) {
-                    Text("Экспорт в файл")
+                    Text("Экспорт в JSON")
+                }
+                OutlinedButton(
+                    onClick = {
+                        exportPassword = ""
+                        exportPasswordRepeat = ""
+                        exportPasswordError = ""
+                        exportPasswordDialog = true
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("backup_export_encrypted")
+                ) {
+                    Text("Экспорт с паролем")
                 }
                 OutlinedButton(
                     onClick = {
@@ -1315,6 +1367,12 @@ fun JarvisScreen(
                 Text(
                     "Пример: http://192.168.1.10:8080/mcp — инструменты сервера станут доступны ИИ",
                     style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    "MCP-серверу доверяет пользователь. Инструменты MCP по умолчанию " +
+                        "спрашивают подтверждение; разрешать без вопросов — только для своих серверов.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
                 )
             }
 
@@ -1356,6 +1414,147 @@ fun JarvisScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingImport = null }) { Text("Отмена") }
+            }
+        )
+    }
+
+    if (exportPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                exportPasswordDialog = false
+                exportPassword = ""
+                exportPasswordRepeat = ""
+                exportPasswordError = ""
+            },
+            title = { Text("Пароль для резервной копии") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Пароль нигде не сохраняется. Без него зашифрованный файл " +
+                            "не открыть — сохраните его отдельно.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = exportPassword,
+                        onValueChange = { exportPassword = it },
+                        label = { Text("Пароль, минимум ${BackupCrypto.MIN_PASSWORD} символов") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = exportPasswordRepeat,
+                        onValueChange = { exportPasswordRepeat = it },
+                        label = { Text("Повторите пароль") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (exportPasswordError.isNotBlank()) {
+                        Text(
+                            exportPasswordError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    when {
+                        exportPassword.length < BackupCrypto.MIN_PASSWORD ->
+                            exportPasswordError =
+                                "Пароль должен быть не короче ${BackupCrypto.MIN_PASSWORD} символов"
+                        exportPassword != exportPasswordRepeat ->
+                            exportPasswordError = "Пароли не совпадают"
+                        else -> {
+                            pendingExportPassword = exportPassword.toCharArray()
+                            exportPasswordDialog = false
+                            exportPassword = ""
+                            exportPasswordRepeat = ""
+                            exportPasswordError = ""
+                            exportLauncher.launch(
+                                "Drug-backup-${System.currentTimeMillis()}.json"
+                            )
+                        }
+                    }
+                }) { Text("Экспортировать") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    exportPasswordDialog = false
+                    exportPassword = ""
+                    exportPasswordRepeat = ""
+                    exportPasswordError = ""
+                }) { Text("Отмена") }
+            }
+        )
+    }
+
+    encryptedImportRaw?.let { raw ->
+        AlertDialog(
+            onDismissRequest = {
+                encryptedImportRaw = null
+                importPassword = ""
+                importPasswordError = ""
+            },
+            title = { Text("Зашифрованная копия") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Введите пароль, которым шифровали файл.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = importPassword,
+                        onValueChange = { importPassword = it },
+                        label = { Text("Пароль") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (importPasswordError.isNotBlank()) {
+                        Text(
+                            importPasswordError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val password = importPassword
+                    if (password.isEmpty()) {
+                        importPasswordError = "Введите пароль"
+                    } else {
+                        scope.launch {
+                            val plain = withContext(Dispatchers.IO) {
+                                BackupCrypto.decrypt(raw, password)
+                            }
+                            if (plain == null) {
+                                importPasswordError = "Неверный пароль или повреждённый файл"
+                            } else {
+                                val parsed = runCatching { BackupManager.parse(plain) }.getOrNull()
+                                if (parsed == null) {
+                                    importPasswordError = "Это не резервная копия «Друга»"
+                                } else {
+                                    encryptedImportRaw = null
+                                    importPassword = ""
+                                    importPasswordError = ""
+                                    pendingImport = parsed
+                                }
+                            }
+                        }
+                    }
+                }) { Text("Расшифровать") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    encryptedImportRaw = null
+                    importPassword = ""
+                    importPasswordError = ""
+                }) { Text("Отмена") }
             }
         )
     }

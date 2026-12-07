@@ -39,6 +39,7 @@ import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.data.SettingsRepository
 import com.example.hellocompose.mic.MicDevices
 import com.example.hellocompose.memory.FactAutoCapture
+import com.example.hellocompose.security.SecretRedactor
 import com.example.hellocompose.model.ModelInstaller
 import com.example.hellocompose.notes.NotesRepository
 import com.example.hellocompose.speech.ModelRepository
@@ -526,7 +527,7 @@ class JarvisService : Service() {
             result.text
         } catch (e: Exception) {
             Timber.e(e, "AI request failed")
-            val message = e.message ?: "неизвестная ошибка"
+            val message = SecretRedactor.redact(e.message ?: "неизвестная ошибка")
             JarvisState.update { it.copy(phase = JarvisPhase.ERROR, error = message) }
             "Не удалось получить ответ. $message"
         }

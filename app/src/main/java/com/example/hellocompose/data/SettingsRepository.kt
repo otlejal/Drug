@@ -65,6 +65,8 @@ data class JarvisSettings(
     val securityHtmlNetwork: Boolean = false,
     /** Выполнять JavaScript в HTML-карточках. */
     val securityHtmlScripts: Boolean = true,
+    /** Запретить скриншоты и показ в recent apps (FLAG_SECURE). */
+    val securityScreenProtection: Boolean = false,
     val voiceName: String = "",
     /** 0 = unload models when the service stops, 5/15 = minutes, -1 = keep until process death. */
     val modelKeepAliveMinutes: Int = 0,
@@ -205,6 +207,7 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val securityConfirmPhoneWrites = booleanPreferencesKey("security_confirm_phone_writes")
         val securityHtmlNetwork = booleanPreferencesKey("security_html_network")
         val securityHtmlScripts = booleanPreferencesKey("security_html_scripts")
+        val securityScreenProtection = booleanPreferencesKey("security_screen_protection")
         val quietHoursEnabled = booleanPreferencesKey("quiet_hours_enabled")
         val quietStartMinute = intPreferencesKey("quiet_start_minute")
         val quietEndMinute = intPreferencesKey("quiet_end_minute")
@@ -260,6 +263,7 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             securityConfirmPhoneWrites = p[Keys.securityConfirmPhoneWrites] ?: true,
             securityHtmlNetwork = p[Keys.securityHtmlNetwork] ?: false,
             securityHtmlScripts = p[Keys.securityHtmlScripts] ?: true,
+            securityScreenProtection = p[Keys.securityScreenProtection] ?: false,
             quietHoursEnabled = p[Keys.quietHoursEnabled] ?: true,
             quietStartMinute = (p[Keys.quietStartMinute] ?: (23 * 60)).coerceIn(0, 1439),
             quietEndMinute = (p[Keys.quietEndMinute] ?: (8 * 60)).coerceIn(0, 1439),
@@ -318,6 +322,7 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.securityConfirmPhoneWrites] = value.securityConfirmPhoneWrites
             p[Keys.securityHtmlNetwork] = value.securityHtmlNetwork
             p[Keys.securityHtmlScripts] = value.securityHtmlScripts
+            p[Keys.securityScreenProtection] = value.securityScreenProtection
             p[Keys.quietHoursEnabled] = value.quietHoursEnabled
             p[Keys.quietStartMinute] = value.quietStartMinute
             p[Keys.quietEndMinute] = value.quietEndMinute

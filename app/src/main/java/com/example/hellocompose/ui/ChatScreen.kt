@@ -114,6 +114,7 @@ import com.example.hellocompose.mcp.McpClient
 import com.example.hellocompose.memory.FactAutoCapture
 import com.example.hellocompose.runs.PendingRun
 import com.example.hellocompose.runs.RunRecovery
+import com.example.hellocompose.security.SecretRedactor
 import com.example.hellocompose.service.JarvisService
 import com.example.hellocompose.skills.Skill
 import com.example.hellocompose.skills.SkillRegistry
@@ -539,7 +540,7 @@ private fun BranchChat(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val message = e.message ?: "неизвестная ошибка"
+                val message = SecretRedactor.redact(e.message ?: "неизвестная ошибка")
                 error = message
                 onDone(
                     AgentRunner.Result(

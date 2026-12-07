@@ -8,6 +8,7 @@ import android.media.AudioDeviceInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -177,9 +178,18 @@ fun JarvisApp(
 
     val status by JarvisState.status.collectAsStateWithLifecycle()
     val savedSettings by repository.settings.collectAsStateWithLifecycle(initialValue = JarvisSettings())
-
     var editedSettings by remember { mutableStateOf<JarvisSettings?>(null) }
     val settings = editedSettings ?: savedSettings
+
+    val activityWindow = (LocalView.current.context as? Activity)?.window
+    LaunchedEffect(savedSettings.securityScreenProtection) {
+        if (activityWindow == null) return@LaunchedEffect
+        if (savedSettings.securityScreenProtection) {
+            activityWindow.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            activityWindow.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
 
     // Настройки применяются сами: после короткой паузы сохраняем последнюю версию.
     LaunchedEffect(savedSettings, editedSettings) {

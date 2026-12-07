@@ -1,8 +1,8 @@
 # ТЗ: ИИ-агент «Друг»
 
-- **Версия:** 2.2
-- **Статус:** P0, P1 и P2 реализованы полностью. Готовы аудит, стриминг, расписание, HTML-карточки, настройка поведения, документы, Markdown, голос как инструмент, утренняя сводка, поиск по истории, календарь, контакты, звонки, SMS, резервные копии, устойчивое кодовое слово, живые настройки, несколько провайдеров, новый дизайн, докачка моделей, редактирование заметок, событийные триггеры, GPS-места, Bluetooth и «в машине», тихие часы, ретраи 429/5xx, автоматическое запоминание фактов, восстановление прерванных запусков, SSH-серверы, доступ к файлам телефона и настройки безопасности.
-- **Версия приложения:** `3.12-drug` (`versionCode 24`).
+- **Версия:** 2.3
+- **Статус:** P0, P1 и P2 реализованы полностью. Готовы аудит, стриминг, расписание, HTML-карточки, настройка поведения, документы, Markdown, голос как инструмент, утренняя сводка, поиск по истории, календарь, контакты, звонки, SMS, резервные копии, устойчивое кодовое слово, живые настройки, несколько провайдеров, новый дизайн, докачка моделей, редактирование заметок, событийные триггеры, GPS-места, Bluetooth и «в машине», тихие часы, ретраи 429/5xx, автоматическое запоминание фактов, восстановление прерванных запусков, SSH-серверы, доступ к файлам телефона, настройки безопасности, шифрованные бэкапы и собственная подпись release.
+- **Версия приложения:** `3.13-drug` (`versionCode 25`).
 - **Основание:** [`AGENT.md`](AGENT.md) — разбор текущего состояния и пробелов.
 - **Напоминания и таймеры:** отдельное ТЗ — [`REMINDERS.md`](REMINDERS.md).
 
@@ -136,6 +136,7 @@
 | AG-43 | SSH-серверы (**готово**) | отдельная страница «SSH-серверы»: имя, хост, порт, пользователь, пароль или приватный ключ (RSA/ECDSA/Ed25519) с парольной фразой; пароли и ключи шифруются Android Keystore; отпечаток ключа сервера запоминается при первом подключении (TOFU) и проверяется дальше; инструменты `list_ssh_servers`, `ssh_exec` (таймаут, лимит вывода 16 КБ), `ssh_upload` и `ssh_download` (SFTP, до 5 МБ); проверка подключения на странице |
 | AG-44 | Файлы телефона и экран «Файлы» (**готово**) | доступ через SAF к выбранной папке или специальное разрешение «Все файлы» на всё общее хранилище; инструменты `list_phone_files`, `read_phone_file`, `write_phone_file`, `delete_phone_file`; пути только относительные, выход за корень запрещён, запись до 5 МБ, чтение до 2 МБ, удаление только файлов; экран «Файлы» показывает песочницу с размерами и удалением, выбранную папку и её содержимое |
 | AG-45 | Настройки безопасности (**готово**) | отдельная страница: сетевые инструменты агента, подтверждение `ssh_upload`, подтверждение записи/удаления файлов телефона, HTML-загрузка из интернета и JavaScript в карточках; песочница с квотами (5 МБ файл, 20 МБ всего, 200 файлов), защита от молчаливой перезаписи, SSRF-проверка `fetch_url` по всем DNS-адресам с ручными редиректами, `allowBackup=false` |
+| AG-46 | Дополнительная защита (**готово**) | MCP-инструменты по умолчанию `ask`; редакция ключей/паролей/токенов в трассе, ответах и журнале; опция `FLAG_SECURE` от скриншотов и recent apps; парольное шифрование бэкапа (PBKDF2 + AES-256-GCM, пароль не хранится); `FileProvider` ограничен `sandbox/`, `images/`, `documents/`; release подписан собственным keystore (не debug) |
 
 ### P3 — потом
 
@@ -197,6 +198,8 @@ ChatScreen / JarvisService / ScheduleWorker
 | `skills/CalendarContactSkills.kt` | календарь, контакты, звонки и SMS |
 | `skills/CommunicationRoutes.kt` | нормализация номеров и tel/sms URI |
 | `backup/BackupManager.kt` | экспорт/импорт заметок, диалогов и журнала |
+| `backup/BackupCrypto.kt` | парольное шифрование бэкапа |
+| `security/SecretRedactor.kt` | редакция секретов в трассе, ответах и журнале |
 | `chat/ChatDrafts.kt` | черновики и последняя ветка |
 | `speech/SpeechText.kt` | очистка Markdown для озвучки |
 | `skills/VoiceSkills.kt` | инструмент `speak` |
@@ -241,7 +244,8 @@ ChatScreen / JarvisService / ScheduleWorker
 | Провайдеры | DataStore `ai_providers`, `active_provider_id`, `active_model` | JSON; ключи `enc:v1:…` через Keystore |
 | SSH-серверы | `filesDir/ssh_servers.json` | имя, хост, порт, пользователь; пароль, ключ и парольная фраза — `enc:v1:…`; отпечаток ключа сервера `hostKey` |
 | Доступ к файлам телефона | SharedPreferences `phone_files` → `tree_uri`; «Все файлы» — системное разрешение | SAF-папка с постоянным доступом; путь только относительный |
-| Настройки безопасности | DataStore `security_allow_network`, `security_confirm_ssh_uploads`, `security_confirm_phone_writes`, `security_html_network`, `security_html_scripts` | сеть агента, подтверждения и HTML |
+| Настройки безопасности | DataStore `security_allow_network`, `security_confirm_ssh_uploads`, `security_confirm_phone_writes`, `security_html_network`, `security_html_scripts`, `security_screen_protection` | сеть агента, подтверждения, HTML и защита экрана |
+| Шифрованный бэкап | выбранный файл | JSON `format=drug-backup-enc`, PBKDF2 + AES-256-GCM; пароль не хранится |
 | Модель ветки | `conversations.json` | `providerId`, `model` (пусто — глобальная) |
 | Модель расписания | `schedules.json` | `providerId`, `model` (пусто — глобальная) |
 | Тариф запуска | `runs.json` | `provider`, `model`, `inputPricePerMillion`, `outputPricePerMillion` |
@@ -309,7 +313,7 @@ ChatScreen / JarvisService / ScheduleWorker
 ## 9. Критерии приёмки
 
 - [x] Сборка `assembleDebug` проходит.
-- [x] JVM-тесты проходят: **209 тестов, 0 падений**, включая `AgentRunnerTest` (5 тестов), `ProviderTest`, `TriggerRulesTest`, `BluetoothTriggerRulesTest`, `FactAutoCaptureTest`, `PendingRunTest`, `GeoDistanceTest`, `QuietHoursTest`, `SshServerTest`, `SshFormatTest`, `SshClientIntegrationTest` (живой SSH-сервер), `FetchUrlGuardTest`, `PhoneFilesPathTest` и ретраи Anthropic/OpenAI.
+- [x] JVM-тесты проходят: **222 теста, 0 падений**, включая `AgentRunnerTest` (5 тестов), `ProviderTest`, `TriggerRulesTest`, `BluetoothTriggerRulesTest`, `FactAutoCaptureTest`, `PendingRunTest`, `GeoDistanceTest`, `QuietHoursTest`, `SshServerTest`, `SshFormatTest`, `SshClientIntegrationTest` (живой SSH-сервер), `FetchUrlGuardTest`, `PhoneFilesPathTest`, `BackupCryptoTest`, `SecretRedactorTest`, `ToolPolicyTest` и ретраи Anthropic/OpenAI.
 - [x] Инструмент вызывается, результат возвращается модели, ответ сохраняется.
 - [x] При исчерпании шагов возвращается отчёт, а не ошибка.
 - [x] Память и правила агента попадают в системный промпт.
@@ -387,6 +391,14 @@ ChatScreen / JarvisService / ScheduleWorker
       и link-local, а `HtmlArtifactsTest` — CSP без сети и с внешними ресурсами.
 - [x] JVM: `AgentRunnerTest` проверяет, что при выключенной сети инструменты
       `fetch_url`, `web_search`, `ssh_exec` не попадают в запрос к модели.
+- [x] JVM: `BackupCryptoTest` проверяет шифрование/расшифровку бэкапа, неверный пароль,
+      повреждённый файл и случайную соль; `SecretRedactorTest` — ключи, пароли, JWT,
+      приватные ключи; `ToolPolicyTest` — MCP по умолчанию `ask`.
+- [x] На эмуляторе: «Экспорт с паролем» создал `drug-backup-enc` без открытого текста;
+      импорт спросил пароль, расшифровал и показал счётчики.
+- [x] На эмуляторе: включённая «Защита от скриншотов» добавила `SECURE` в флаги окна.
+- [x] Release подписан собственным сертификатом `CN=Drug` (не debug), проверено
+      `apksigner verify --print-certs`.
 - [ ] На устройстве: голосовой запрос проходит через агента. Код `handleQuery`
       вызывает `AgentRunner`, распознавание проверено отдельно; акустический прогон
       через TTS на этом телефоне упирается в эхо-подавление микрофона — нужен тест
