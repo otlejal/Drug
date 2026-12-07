@@ -16,6 +16,8 @@ Jetpack Compose (Material 3), пакет `com.example.hellocompose`. Модел�
 и MCP-инструменты, ведёт заметки/задачи, работает как ассистент Android. Собирается и
 запускается полностью из командной строки, без Android Studio.
 
+Репозиторий: https://github.com/otlejal/Drug · последний APK — в `dist/`.
+
 ## TL;DR
 
 ```powershell
@@ -24,7 +26,7 @@ cd C:\Users\otlejal\Documents\AndroidProjects\HelloCompose
 . .\scripts\env.ps1        # переменные окружения (если запускаешь Gradle вручную)
 .\scripts\build.ps1        # собрать debug APK
 .\scripts\install.ps1      # поставить APK на телефон/эмулятор (+ обход MIUI)
-.\scripts\test.ps1         # JVM-тесты
+.\scripts\test.ps1         # JVM-тесты (81)
 .\scripts\test.ps1 -All    # + UI-тесты на эмуляторе/устройстве
 .\scripts\test.ps1 -All -Serial BUMZZ5FQ9PN7WWZP   # то же на подключённом телефоне
 .\scripts\emulator.ps1     # поднять AVD Pixel_API35 и дождаться загрузки
@@ -53,6 +55,7 @@ adb logcat                 # логи (adb уже в PATH после . scripts\e
 HelloCompose/
 ├── AGENTS.md, README.md
 ├── docs/                      ← проект, бэклог, окружение, отладка, тесты
+├── dist/                      ← последний release APK + SHA256
 ├── scripts/                   ← env/build/test/emulator.ps1
 ├── run-app.ps1                ← сборка + запуск на эмуляторе
 ├── app/
@@ -61,10 +64,11 @@ HelloCompose/
 │       ├── main/java/com/example/hellocompose/
 │       │   ├── MainActivity.kt, App.kt
 │       │   ├── service/   speech/   ai/   skills/   mcp/
-│       │   ├── chat/      notes/    ui/   widget/   tile/
-│       │   ├── assistant/ model/    metrics/        mic/
-│       │   └── ui/theme/Theme.kt
-│       ├── test/…                          JVM-тесты
+│       │   ├── chat/      notes/    schedule/ reminders/
+│       │   ├── documents/ memory/   runs/     data/
+│       │   ├── ui/        widget/   tile/     assistant/
+│       │   └── model/     metrics/  mic/      ui/theme/Theme.kt
+│       ├── test/…                          JVM-тесты (81 тест)
 │       └── androidTest/…                   Compose UI-тесты
 └── build.gradle.kts, settings.gradle.kts, gradle.properties, local.properties
 ```
@@ -77,16 +81,20 @@ HelloCompose/
 2. **`JAVA_HOME` = JDK 17.** Не подменять на 21/8, не полагаться на системный `java`.
 3. **Сборка — только `gradlew.bat`**, чтобы версия Gradle совпадала у всех.
 4. **Логирование — через Timber** (`Timber.d/w/e`), не `Log.d`. Тег = имя класса.
-5. **Состояние экранов — во ViewModel** с `StateFlow`. ViewModel не должен тянуть
-   Android-зависимости, чтобы тестироваться на JVM (см. `CounterViewModel`).
+5. **Состояние экранов — во ViewModel** с `StateFlow`, где это применимо. Логику,
+   которую можно оторвать от Android, выноси в чистый Kotlin и тестируй на JVM
+   (см. `app/src/test`).
 6. **Debug-тулинг не удалять:** `leakcanary-android`, `ui-tooling`, `ui-test-manifest`
    объявлены как `debugImplementation` — они не попадают в release.
 7. **`BuildConfig` включён** (`buildFeatures.buildConfig = true`). Если добавишь
    свою константу — объявляй через `buildConfigField`.
-8. **Перед словом «готово»** — `.\scripts\test.ps1 -All` и результат `ALL GREEN`.
+8. **Перед словом «готово»** — `.\scripts\test.ps1 -All` и результат `ALL GREEN`
+   (сейчас 81 JVM-тест, 0 падений).
 9. **Секреты и ключи — не в репозиторий.** `local.properties` уже в `.gitignore`.
 10. **Не ставь Android Studio** без явной просьбы владельца: она тянет второй SDK
     и ломает общий тулчейн. Всё, что нужно, есть в CLI.
+11. **Билд-артефакты не коммитить.** `build/`, `.gradle/`, `*.apk` игнорируются;
+    единственное исключение — последний релиз в `dist/` (`!dist/*.apk`).
 
 ## Definition of Done
 

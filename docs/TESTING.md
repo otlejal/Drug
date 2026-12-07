@@ -1,22 +1,58 @@
 # Тесты
 
-Два уровня, оба обязательны перед «готово».
+Два уровня: быстрые JVM-тесты и instrumented/Compose-тесты на эмуляторе.
 
 ## Уровни
 
 | Уровень | Где | Скорость | Что проверяет |
 |---|---|---|---|
-| **JVM (unit)** | `app/src/test/java/…` | секунды | логика: ViewModel, маппинг, валидация |
-| **Instrumented** | `app/src/androidTest/java/…` | ~1 мин | реальный UI на эмуляторе, интеграция с Android |
+| **JVM (unit)** | `app/src/test/java/…` | секунды | логику без Android: промпты, цикл агента, парсинг, планировщики, HTML, документы |
+| **Instrumented** | `app/src/androidTest/java/…` | ~1 мин | реальный Compose-UI и Vosk на эмуляторе |
 
-Сейчас покрыто: `CounterViewModel` (3 теста) и `GreetingScreen` (3 UI-теста).
+Текущее состояние: **81 JVM-тест, 0 падений**. Instrumented-тесты есть, но на
+Xiaomi/HyperOS блокируются системой — гонять на эмуляторе.
+
+## JVM-тесты
+
+| Файл | Тестов | Что покрывает |
+|---|---:|---|
+| `wake/WakeWordMatcherTest` | 10 | кодовое слово: регистр, пунктуация, «ё», ослышки, латиница, ложные срабатывания |
+| `ai/AiClientTest` | 6 | OpenAI-совместимый ответ, SSE-стриминг, tool_calls, ошибки HTTP, отсутствие ключа |
+| `ai/AgentRunnerTest` | 4 | вызов инструмента, финальный отчёт при бюджете, отмена HTTP, память и правила в промпте |
+| `ai/AgentPromptTest` | 3 | профиль поведения, примеры, порядок слоёв промпта |
+| `ai/AgentTraceTest` | 2 | накопление стрима и очистка после финала |
+| `chat/HtmlArtifactsTest` | 6 | маркеры HTML, запрет небезопасных путей, CSP, санитайзер, тема |
+| `data/AgentProfileTest` | 4 | значения по умолчанию, JSON, миграция, настройки |
+| `documents/DocumentTextTest` | 4 | UTF-8, UTF-16, CP1251, очистка и обрезка текста |
+| `mcp/McpClientTest` | 3 | discovery, вызов инструмента, ошибка сервера |
+| `metrics/MetricsSamplerTest` | 7 | CPU/RAM/GPU-парсинг, проценты, мусор |
+| `reminders/ReminderScheduleTest` | 6 | ежедневные, будни, свои дни, интервал, перенос после «Готово» |
+| `runs/RunRecordTest` | 3 | стоимость по тарифу, отсутствие usage, подсчёт шагов |
+| `schedule/ScheduleTimeTest` | 5 | следующий запуск, будни, свои дни, описание |
+| `skills/FetchUrlSkillTest` | 3 | извлечение текста, блокировка локальных адресов, схемы |
+| `skills/ScheduleSkillsTest` | 3 | разбор времени, повторов и дней |
+| `skills/WebSearchSkillTest` | 2 | DuckDuckGo-редирект и сниппеты, фильтр приватных ссылок |
+| `speech/SpeechModelsTest` | 5 | каталог моделей, уникальность id, HTTPS, fallback |
+| `speech/SpeechTextTest` | 5 | очистка Markdown и кода для озвучки, таблицы, обрезка |
+| **Итого** | **81** | |
+
+Вспомогательный файл `ai/FakeRepository.kt` — фейковый источник настроек для
+`AgentRunnerTest`.
+
+## Instrumented-тесты
+
+| Файл | Что проверяет |
+|---|---|
+| `JarvisScreenTest` | заголовок, состояние прослушивания, метрики, переключатели настроек |
+| `SanityTest` | instrumentation вообще запускается (без Activity) |
+| `VoskWakeWordTest` | офлайн-распознавание кодового слова на реальной модели |
 
 ## Запуск
 
 ```powershell
 . .\scripts\env.ps1
-.\scripts\test.ps1            # только JVM (быстро, без устройства)
-.\scripts\test.ps1 -All       # JVM + UI на эмуляторе (сам поднимет AVD)
+.\scripts\test.ps1            # только JVM
+.\scripts\test.ps1 -All       # JVM + UI на эмуляторе Pixel_API35
 ```
 
 Или напрямую:
@@ -26,6 +62,12 @@
 .\gradlew.bat connectedDebugAndroidTest
 ```
 
+Один тест:
+
+```powershell
+.\gradlew.bat testDebugUnitTest --tests "com.example.hellocompose.ai.AgentRunnerTest"
+```
+
 Отчёты:
 - JVM: `app\build\reports\tests\testDebugUnitTest\index.html`
 - UI: `app\build\reports\androidTest\connected\debug\index.html`
@@ -33,52 +75,50 @@
 
 ## Как писать
 
-### Unit-тест (логика)
+### Unit-тест
+
+- тестируй чистый Kotlin без `Context` и Android-фреймворка;
+- состояние читай через `StateFlow.value`;
+- сеть — только `MockWebServer`, без реальных запросов;
+- для корутин — `kotlinx-coroutines-test` (`runTest`);
+- планировщики времени проверяй на фиксированном `now`, а не на текущих часах.
+
+Пример:
 
 ```kotlin
-class FeatureViewModelTest {
-    @Test fun doesTheThing() {
-        val vm = FeatureViewModel()
-        vm.doIt()
-        assertEquals(expected, vm.state.value)
-    }
+@Test
+fun dailyReturnsTomorrowIfTimeHasPassed() {
+    val next = ReminderSchedule.nextAfter(now, reminder)
+    assertEquals(expected, next)
 }
 ```
 
-Требования:
-- тестируй **чистый Kotlin**, без `Context` и Android-фреймворка;
-- состояние — `StateFlow`, читай `.value`;
-- никаких `Thread.sleep`; для корутин — `kotlinx-coroutines-test` (`runTest`).
-
-### UI-тест (Compose)
+### Compose-тест
 
 ```kotlin
-@RunWith(AndroidJUnit4::class)
-class ScreenTest {
-    @get:Rule val rule = createComposeRule()
+@get:Rule val rule = createComposeRule()
 
-    @Test fun showsContent() {
-        rule.setContent { MaterialTheme { MyScreen(fakeState) } }
-        rule.onNodeWithText("Текст").assertIsDisplayed()
-        rule.onNodeWithText("Кнопка").performClick()
-        rule.onNodeWithText("Результат").assertIsDisplayed()
-    }
+@Test
+fun showsContent() {
+    rule.setContent { MaterialTheme { MyScreen(fakeState) } }
+    rule.onNodeWithText("Текст").assertIsDisplayed()
+    rule.onNodeWithTag("submit").performClick()
 }
 ```
 
 Правила:
-- передавай в composable **явное состояние/ViewModel**, не полагайся на DI из Activity;
-- ищи элементы по тексту или `testTag` (`Modifier.testTag("submit")`),
-  тогда `onNodeWithTag("submit")`;
-- избегай `Thread.sleep` — Compose-тест сам синхронизируется с кадрами;
-- один тест = один сценарий, без «заодно проверю ещё три».
+- передавай в composable явное состояние, не полагайся на DI из Activity;
+- ищи по тексту или `testTag`;
+- не используй `Thread.sleep` — Compose сам синхронизируется с кадрами;
+- один тест = один сценарий.
 
-## Что считать «плохим» тестом
+## Что считать плохим тестом
 
 - зависит от порядка запуска и общего состояния;
-- ждёт реальную сеть;
-- проверяет реализацию (внутренние методы), а не поведение;
-- падает «иногда» — такой тест хуже отсутствующего.
+- ждёт реальную сеть или реальный API-ключ;
+- проверяет реализацию, а не поведение;
+- падает «иногда» — такой тест хуже отсутствующего;
+- для проверки TTS/микрофона требует живого человека без явной пометки.
 
 ## Instrumented-тесты на Xiaomi / HyperOS
 
@@ -96,21 +136,22 @@ I ActivityTaskManager: START ... cmp=com.example.hellocompose/.MainActivity ... 
 Варианты:
 
 1. **Отключить «Оптимизацию MIUI»** — *Настройки → Дополнительные настройки →
-   Для разработчиков → Оптимизация MIUI* = выкл., перезагрузка. После этого
-   `connectedDebugAndroidTest` работает на телефоне.
-2. **Разрешить автозапуск** приложения — *Настройки → Приложения → Hello Compose →
-   Автозапуск* = вкл. Помогает не всегда.
+   Для разработчиков → Оптимизация MIUI* = выкл., перезагрузка.
+2. **Разрешить автозапуск** приложения.
 3. **Оставить UI-тесты на эмуляторе** (по умолчанию так и есть):
    `.\scripts\test.ps1 -All` без `-Serial` гоняет их на `Pixel_API35`.
-   На телефоне проверяй вручную: `.\scripts\install.ps1 -Serial <serial>`,
-   затем `adb shell input tap`, скриншот, `logcat` (см. `docs/DEBUGGING.md`).
+   На телефоне проверяй вручную через `adb shell input tap`, скриншоты и `logcat`
+   (см. [`DEBUGGING.md`](DEBUGGING.md)).
 
-Проверка, что instrumentation в принципе жива (без активности):
-`SanityTest` должен пройти за миллисекунды.
+Проверка, что instrumentation в принципе жива: `SanityTest` должен пройти за
+миллисекунды.
 
 ## Перед коммитом
 
 ```powershell
 .\scripts\test.ps1 -All
-# ожидаемо: ALL GREEN, unit tests=N failures=0, instr tests=N failures=0
+# ожидаемо: ALL GREEN, unit tests=81 failures=0
 ```
+
+Если менялись только доки или ресурсы — достаточно `testDebugUnitTest`, но перед
+релизом всё равно прогнать `assembleRelease` и установку на устройство.

@@ -136,11 +136,11 @@ adb emu avd snapshot save clean0       # быстрый снапшот (опци
 | Симптом | Начать с |
 |---|---|
 | Приложение падает при старте | `adb logcat -b crash -d` |
-| Кнопка «не работает» | UI-тест в `GreetingScreenTest`, затем `input tap` + скриншот |
+| Кнопка «не работает» | UI-тест в `JarvisScreenTest`, затем `input tap` + скриншот |
 | UI подвисает | `adb logcat -s StrictMode:*`, затем `dumpsys gfxinfo` |
 | Растёт память | LeakCanary (`logcat -s LeakCanary`), `dumpsys meminfo` |
 | Сборка падает | полный вывод `.\gradlew.bat assembleDebug --stacktrace` |
-| Тест flaky | запусти одиночно: `.\gradlew.bat connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=…GreetingScreenTest` |
+| Тест flaky | запусти одиночно: `.\gradlew.bat connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.hellocompose.JarvisScreenTest` |
 | Ничего не понятно | скриншот + `uiautomator dump` + `logcat --pid` в одном прогоне |
 
 ## Физическое устройство (Xiaomi / HyperOS)

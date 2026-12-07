@@ -27,7 +27,7 @@
 | Gradle | 8.9 | `%LOCALAPPDATA%\Android\gradle\gradle-8.9` |
 | Gradle user home | — | `%LOCALAPPDATA%\Android\gradle-home` |
 | AVD | Pixel_API35 (Pixel 6) | `%USERPROFILE%\.android\avd\Pixel_API35.avd` |
-| Проект | — | `Documents\AndroidProjects\HelloCompose` |
+| Проект | `3.1-drug` | `Documents\AndroidProjects\HelloCompose` · https://github.com/otlejal/Drug |
 
 ## Переменные окружения
 

@@ -4,13 +4,16 @@
 вызов инструментов, заметки/задачи, виджет и настраиваемое оформление.
 
 > Это не чат-бот: модель получает цель, вызывает локальные и MCP-инструменты,
-> видит результат и продолжает до ответа. Текущий уровень — «ассистент с
-> инструментами» (L1–L2). Чего не хватает до полноценного агента (план, память,
-> отмена, триггеры, аудит) — в отдельном документе [`AGENT.md`](AGENT.md).
+> видит результат и продолжает до ответа. Текущий уровень — **L2–L3**: есть цикл
+> с бюджетом, память, отмена, трасса, аудит и запуск по расписанию. Чего не хватает
+> до полностью автономного агента (проактивность, ретраи, фоновая очередь,
+> семантическая память) — в [`AGENT.md`](AGENT.md).
 
 - **Название на устройстве:** Друг
 - **Пакет:** `com.example.hellocompose`
 - **versionName / versionCode:** `3.1-drug` / `13`
+- **Репозиторий:** https://github.com/otlejal/Drug
+- **Последний APK:** [`dist/Drug-3.1-drug.apk`](../dist/Drug-3.1-drug.apk)
 - Внутренние имена классов и файлов остались историческими (`Jarvis*`) — это нормально,
   к переименованию не обязательно.
 
@@ -148,7 +151,7 @@ AudioRecord 16 кГц mono
 | Состояние | режим, последний вопрос/ответ, ошибки, CPU/RAM/GPU-метрики |
 | Прослушивание | вкл/выкл, фон/оверлей, ассистент, порог громкости, микрофон, кнопка наушников |
 | Модель | выбор и скачивание модели, хранение в RAM |
-| Голос | когда озвучивать (Авто / Всегда / Никогда), продолжение диалога, выбор TTS-голоса с предпрослушиванием «Привет, я друг!», стоп-фраза |
+| Голос | когда озвучивать (Авто / Всегда / Никогда), продолжение диалога, выбор TTS-голоса с предпрослушиванием «Привет, я друг!», кнопка «Прекратить говорить» |
 | ИИ | API key, Base URL, модель, кодовое слово, «характер и стиль», авто-открытие экрана |
 | Агент | журнал запусков, расписание задач, автономность (всё/изменения/авто), лимиты шагов, секунд и вызовов, тариф для оценки стоимости, разрешение камеры для фонарика |
 | Поведение | обращение (вы/ты), длина ответа, HTML для сводок, уточнения, примеры, доп. инструкции, предпросмотр мастер-промпта, история изменений и отмена |
@@ -164,9 +167,9 @@ AudioRecord 16 кГц mono
 
 ### 2.7 Инструменты ИИ и MCP
 
-Цикл выполнения — `ai/AgentRunner.kt`: до 8 шагов, 90 секунд и 12 вызовов
-инструментов. При исчерпании бюджета агент не падает с ошибкой, а отчитывается,
-что успел. Пока идёт работа, внизу диалога переливается «Работает» и есть кнопка
+Цикл выполнения — `ai/AgentRunner.kt`: по умолчанию до 8 шагов, 90 секунд и 12 вызовов
+инструментов; лимиты настраиваются в «Агент» (1–30 шагов, 10–600 с, 1–50 вызовов).
+При исчерпании бюджета агент не падает с ошибкой, а отчитывается, что успел. Пока идёт работа, внизу диалога переливается «Работает» и есть кнопка
 «Стоп» (отменяет HTTP-запрос). После выполнения под ответом остаётся компактная
 строка «Использовано N шагов»: по клику раскрываются инструменты, аргументы,
 результат и длительность. Шаги хранятся вместе с сообщением и переживают
@@ -179,12 +182,14 @@ AudioRecord 16 кГц mono
 | Категория | Инструменты |
 |---|---|
 | Заметки | `add_note`, `list_notes` |
+| Задачи | `add_task`, `list_tasks`, `complete_task` |
 | Память | `remember_fact`, `list_facts`, `forget_fact` |
 | Напоминания | `set_reminder`, `set_timer`, `list_reminders`, `cancel_reminder`, `snooze_reminder` |
 | Расписание | `create_schedule`, `list_schedules`, `update_schedule`, `delete_schedule`, `run_schedule_now` |
-| Интерфейс | `show_html` — красивые HTML-карточки прямо в чате |
+| Интерфейс | `show_html` — HTML-карточки прямо в чате |
 | Документы | `read_document` — чтение приложенного PDF/TXT порциями |
-| Задачи | `add_task`, `list_tasks`, `complete_task` |
+| Поведение | `get_agent_profile`, `update_agent_profile`, `reset_agent_profile` |
+| Голос | `speak` — короткая устная версия ответа |
 | Файлы | `write_file`, `list_files`, `read_file` |
 | Интернет | `web_search` (DuckDuckGo, сниппеты без ключа), `fetch_url` (текст страницы, локальные адреса блокируются) |
 | Устройство | `device_info`, `open_app`, `open_url`, `set_alarm`, `set_volume`, `torch`, `share_text`, `copy_clipboard`, `media_control` |
@@ -201,10 +206,11 @@ AudioRecord 16 кГц mono
   количество инструментов, обновление, общий переключатель и права
   Выкл/Спросить/Да для каждого MCP-инструмента.
 - **Журнал запусков** (Настройки → Агент → «Журнал запусков»): цель, статус,
-  длительность, шаги, ошибки, источник (чат/голос), модель, входные/выходные
+  длительность, шаги, ошибки, источник (чат/голос/расписание), модель, входные/выходные
   токены и оценка стоимости. Последние 100 запусков хранятся в `filesDir/runs.json`
   и переживают перезапуск. Стоимость считается по тарифу из настроек
-  (по умолчанию DeepSeek Flash, пиковые часы).
+  (по умолчанию 0.30 / 1.20 $ за 1 млн входных/выходных токенов, модель
+  `deepseek-chat`; тариф можно изменить).
 - **Фонарик** (`torch`, `on/off/toggle`) через Camera2. Android требует разрешение
   `CAMERA`; кнопка «Разрешить фонарик» — в настройках «Агент». Состояние отслеживается
   через `TorchCallback`, поэтому переключение не путается, если фонарик выключила система.
@@ -245,12 +251,12 @@ AudioRecord 16 кГц mono
 - В шапке карточки — **«Развернуть»**: полноэкранный режим с тем же WebView.
 - HTML сохраняется вместе с сообщением и переживает перезапуск; хранятся последние
   50 файлов.
-- Если провайдер/модель не умеет генерировать HTML, инструмент доступен вручную
-  через «Инструменты ИИ».
+- Если модель не вызвала `show_html`, попросите карточку явно: «покажи таблицей».
 
 ### 2.7.2 Расписание агента
 
-- Настройки → **Агент → Расписание агента**.
+- **Левое меню → «Расписание агента»** (пункт под «Заметки и задачи») или
+  Настройки → **Агент → Расписание агента**.
 - Своё название, задача для агента, время, повтор: ежедневно / по будням / выбранные дни.
 - Точное время ставит `AlarmManager`, сам запуск выполняет `WorkManager`
   (`ScheduleWorker`), поэтому процесс не нужно держать открытым.
@@ -270,7 +276,7 @@ AudioRecord 16 кГц mono
 
 ### 2.7.3 Документы PDF/TXT
 
-- В чате кнопка **📄** открывает системный выбор файла (PDF или TXT).
+- В чате скрепка **📎 → «Документ»** открывает системный выбор файла (PDF или TXT).
 - Файл копируется в `filesDir/documents`, текст извлекается сразу:
   - PDF — `pdfbox-android`, до 300 страниц;
   - TXT — UTF-8 / UTF-16 / Windows-1251.
@@ -307,6 +313,8 @@ AudioRecord 16 кГц mono
 - «Настроить позже» закрывает экран; вернуться можно в настройках.
 - Release-сборка: `assembleRelease`, версия `3.1-drug`, подписана локальным
   debug-ключом (можно ставить поверх debug без потери данных).
+- Последний APK лежит в [`dist/`](../dist/) и в GitHub-репозитории
+  https://github.com/otlejal/Drug; в README — прямая ссылка на скачивание.
 - Для публикации в Google Play нужен отдельный keystore.
 
 ### 2.11 Иконка и имя
@@ -327,29 +335,44 @@ app/src/main/java/com/example/hellocompose/
 ├── App.kt                      Application: репозитории, обновление виджета, Timber
 ├── MainActivity.kt             навигация, тема, акценты, статус-бар, debug-интенты
 ├── service/
-│   ├── JarvisService.kt        FGS microphone, wake → command → AI → TTS, media session
+│   ├── JarvisService.kt        FGS microphone, wake → command → AI → TTS, follow-up
 │   ├── JarvisState.kt          состояние (StateFlow) + фазы
 │   ├── ListeningRegistry.kt    «слушает» для плитки (в процессе)
 │   └── JarvisControlReceiver.kt, JarvisMediaButtonReceiver.kt
-├── speech/                     Vosk-модели, ModelRepository, Speaker/TTS, VoiceCatalog
+├── speech/                     Vosk-модели, ModelRepository, Speaker/TTS, SpeechText
 ├── ai/
-│   ├── AiClient.kt             /chat/completions, vision, tool loop, MCP
+│   ├── AgentRunner.kt          цикл, бюджет, инструменты, speak
+│   ├── AgentPrompt.kt          слои промпта и режимы
+│   ├── AiClient.kt             /chat/completions, vision, SSE, tool-calls
+│   ├── AgentTrace.kt           живая трасса
 │   ├── ToolPolicy.kt           off/ask/allow + revision для UI
 │   └── ToolApproval.kt         подтверждение инструментов
 ├── skills/
 │   ├── Skill.kt                интерфейс (name, description, parameters, category)
 │   ├── SkillRegistry.kt        список, definitions, execute
 │   ├── BuiltInSkills.kt        заметки, задачи, device_info
-│   └── FileSkills.kt           песочница + write/list/read
+│   ├── VoiceSkills.kt          speak
+│   └── …                       память, напоминания, расписание, HTML, интернет, устройство
 ├── mcp/McpClient.kt            Streamable HTTP MCP
-├── chat/                       ChatRepository, Branch, ChatMessage, ChatImages
+├── chat/
+│   ├── ChatRepository.kt       ветки, сообщения, voiceText, шаги
+│   ├── ChatDrafts.kt           черновики и последняя ветка
+│   └── HtmlArtifacts.kt        HTML-песочница
 ├── notes/NotesRepository.kt    tasks/notes, filesDir/notes.json
+├── schedule/                   расписания, AlarmManager, WorkManager, CRUD-инструменты
 ├── reminders/                  модель, AlarmManager, уведомления, boot, TTS
+├── documents/                  импорт PDF/TXT и read_document
+├── memory/                     факты о пользователе
+├── runs/                       журнал запусков и стоимость
+├── data/                       настройки, AgentProfile, история поведения
 ├── ui/
-│   ├── ChatScreen.kt           чат, drawer, вложения, инструменты по категориям
-│   ├── NotesScreen.kt          pager «Задачи/Заметки», бургер, корзины, свайпы
+│   ├── ChatScreen.kt           чат, drawer, вложения, Markdown, озвучка
+│   ├── NotesScreen.kt          pager «Задачи/Заметки/Напоминания»
+│   ├── SchedulesScreen.kt      расписания
+│   ├── RunsScreen.kt           журнал запусков
 │   ├── JarvisScreen.kt         настройки, категории, тема, акценты
-│   ├── JarvisNavDrawer.kt      общее меню (как в диалогах) + DrawerContent
+│   ├── JarvisNavDrawer.kt      общее меню + DrawerContent
+│   ├── MarkdownText.kt         Markwon-рендер сообщений
 │   └── theme/Theme.kt          тёмная/светлая схемы, пресеты акцентов
 ├── widget/                     TasksWidget (MIUI-стиль), JarvisWidget, refresh-receiver
 ├── tile/                       JarvisTileService + StartListeningActivity
@@ -366,19 +389,27 @@ app/src/main/java/com/example/hellocompose/
 | Что | Где |
 |---|---|
 | Настройки | DataStore `jarvis_settings` (`files/datastore/...`) |
-| Ветки диалогов | `filesDir/conversations.json` |
+| Ветки диалогов | `filesDir/conversations.json` (включая `voiceText` и шаги) |
+| Черновики и последняя ветка | `SharedPreferences` `chat_session` |
 | Заметки и задачи | `filesDir/notes.json` |
 | Напоминания и таймеры | `filesDir/reminders.json` |
+| Расписания агента | `filesDir/schedules.json` |
+| Журнал запусков | `filesDir/runs.json` (последние 100) |
+| Факты памяти | `filesDir/facts.json` |
+| Документы | `filesDir/documents/`, `documents.json` |
+| HTML-карточки | `filesDir/html/` (последние 50) |
+| История поведения | `filesDir/agent_profile_history.json` |
 | Песочница ИИ | `filesDir/sandbox/` |
 | Vosk-модели | `filesDir/models/<id>/` (`small-ru-0.22`, `ru-0.42`) |
 | Политика инструментов | JSON в настройках (`toolModes`) |
 | MCP-серверы | строка URL в настройках (`mcpServers`) |
 
 Ключевые настройки: `apiKey`, `baseUrl`, `model`, `systemPrompt`, `wakeWord`,
-`autoOpen`, `openUiOnVoiceCommand`, `speakEnabled`, `voiceName`,
+`autoOpen`, `openUiOnVoiceCommand`, `voiceReplyMode`, `followUpEnabled`, `voiceName`,
 `modelKeepAliveMinutes`, `wakeRmsThreshold`, `mediaButtonAction`,
 `modelId`, `inputDeviceKey`, `mcpServers`, `toolModes`, `themeMode`,
-`accentDark`, `accentLight`.
+`accentDark`, `accentLight`, `agentProfile`, `agentMaxSteps`, `agentMaxSeconds`,
+`agentMaxToolCalls`, `agentAutonomy`.
 
 ---
 
@@ -395,6 +426,9 @@ app/src/main/java/com/example/hellocompose/
 - **Vosk:** работает на CPU; GPU не используется.
 - **Полная модель:** ~1.2 ГБ RAM, скачивание по файлам (7z целиком может не хватить памяти).
 - **Без root:** нет доступа к системным заметкам MIUI и SQLite системы.
+- **Сканы без текстового слоя:** OCR не поддерживается; читаются только PDF с текстом и TXT.
+- **Vosk-модели и API-ключ** не входят в APK — скачиваются/вводятся при первом запуске.
+- **Debug-подпись:** release APK подписан локальным debug-ключом; для Play нужен свой keystore.
 - **Часы Redmi Watch 6 Active:** RTOS, сторонние приложения не поддерживаются; микрофон/
   динамик — только через HFP.
 - **Самописные инструменты ИИ и Python-песочница** — не реализованы (см. бэклог).
@@ -409,7 +443,7 @@ adb logcat | Select-String "JarvisService|Tool |FATAL"
 
 # Голосовой тест без микрофона (debug)
 adb shell am broadcast -p com.example.hellocompose `
-  -a com.example.hellocompose.DEBUG_SPEAK --es text "робот который час"
+  -a com.example.hellocompose.DEBUG_SPEAK --es text "джарвис который час"
 
 # Настройки (debug)
 adb shell am broadcast -p com.example.hellocompose `
@@ -423,13 +457,27 @@ adb shell am broadcast -p com.example.hellocompose `
 .\scripts\test.ps1 -All              # + instrumented на эмуляторе
 ```
 
-Текущие JVM-тесты: `WakeWordMatcherTest`, `SpeechModelsTest`, `MetricsSamplerTest`,
-`AiClientTest`. UI-тесты: `JarvisScreenTest`, `SanityTest`, `VoskWakeWordTest`
+Текущие JVM-тесты: **81 тест, 0 падений** — промпт и профиль, цикл агента,
+SSE/tool-calls, память и сводка, трасса, HTML-песочница, документы, MCP, расписания,
+напоминания, стоимость запусков, Markdown-очистка для озвучки, кодовое слово.
+Подробный список — в [`TESTING.md`](TESTING.md).
+UI-тесты: `JarvisScreenTest`, `SanityTest`, `VoskWakeWordTest`
 (на Xiaomi instrumented-тесты блокируются HyperOS — гонять на эмуляторе).
 
 ---
 
 ## 7. Что осталось
 
-Формального ТЗ не было — требования собирались по ходу. Актуальный список
-«что ещё сделать» и отложенные договорённости — в [`BACKLOG.md`](BACKLOG.md).
+- **AG-19 — проактивные предложения**: утренняя сводка и уведомления о просроченных
+  задачах. Сейчас это можно собрать вручную расписанием агента.
+- **Надёжность:** ретраи 429/5xx, восстановление незавершённого запуска после смерти
+  процесса, параллельные вызовы инструментов.
+- **Память:** семантический поиск по прошлым диалогам и автоматическое извлечение фактов.
+- **P2.5-полировка:** тема/настройки виджета, экспорт и импорт, докачка моделей,
+  локализация, свой HEX-акцент, UI-тесты новых экранов.
+- **Инструменты:** календарь/контакты/звонки, OCR, браузерная автоматизация.
+- **Отложено владельцем:** `create_tool`, Python-песочница, системные заметки MIUI.
+- **Живой голосовой тест:** TTS с динамика гасится эхо-подавлением микрофона; нужен
+  прогон живым голосом.
+
+Актуальный список «что ещё сделать» и договорённости — в [`BACKLOG.md`](BACKLOG.md).
