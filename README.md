@@ -1,9 +1,9 @@
-> **⬇️ [Скачать последний APK — 3.25-drug](https://github.com/otlejal/Drug/raw/redesign/mobile/dist/Drug-3.25-drug.apk)**<br>
-> Android 7.0+ · только 64-бит · 78,1 МБ · SHA256 `E725054B1AE16E35DC95AA20AD9C73BC4AE89D1B6273D27A29994E85DBEA8BC9`
+> **⬇️ [Скачать последний APK — 3.26-drug](https://github.com/otlejal/Drug/raw/redesign/mobile/dist/Drug-3.26-drug.apk)**<br>
+> Android 7.0+ · только 64-бит · 78,1 МБ · SHA256 `7BE28E3512E636E95C64AF0C835991D47EE162A5736992903BDEAA218C6E1D20`
 >
 > ⚠️ Подпись сменилась в 3.13: если у вас 3.12 или раньше, обновление поверх
-> невозможно. Сделайте «Экспорт в JSON», удалите приложение, установите 3.25
-> и импортируйте бэкап. С 3.13 на 3.25 обновление обычное.
+> невозможно. Сделайте «Экспорт в JSON», удалите приложение, установите 3.26
+> и импортируйте бэкап. С 3.13 на 3.26 обновление обычное.
 
 # Друг (Jarvis)
 
@@ -240,15 +240,15 @@ scripts/                           env / build / test / emulator
 | [docs/DEBUGGING.md](docs/DEBUGGING.md) | logcat, краши, ANR, Perfetto, LeakCanary |
 | [docs/TESTING.md](docs/TESTING.md) | unit- и UI-тесты, как писать |
 | [docs/SECURITY.md](docs/SECURITY.md) | безопасность: данные, разрешения, инструменты, риски, что менять |
-| [mockups/app.html](mockups/app.html) | полная HTML-галерея экранов: 24 экрана, тёмная и светлая темы |
+| [mockups/app.html](mockups/app.html) | полная HTML-галерея экранов: 25 экранов, тёмная и светлая темы |
 | [AGENTS.md](AGENTS.md) | правила для ИИ-агентов, стек, Definition of Done |
 
 ## Текущий релиз
 
-- **Версия:** `3.25-drug` (`versionCode 37`)
-- **Файл:** [`dist/Drug-3.25-drug.apk`](dist/Drug-3.25-drug.apk)
+- **Версия:** `3.26-drug` (`versionCode 38`)
+- **Файл:** [`dist/Drug-3.26-drug.apk`](dist/Drug-3.26-drug.apk)
 - **Размер:** 54,2 МБ
-- **SHA256:** `E725054B1AE16E35DC95AA20AD9C73BC4AE89D1B6273D27A29994E85DBEA8BC9`
+- **SHA256:** `7BE28E3512E636E95C64AF0C835991D47EE162A5736992903BDEAA218C6E1D20`
 - **Тесты:** 266 JVM-тестов и 63 instrumented-теста, падений нет.
 - **Подпись:** собственный ключ `CN=Drug` (SHA-256 сертификата
   `a82a8f7934d3314f9b2922b9d7a4e27f3ef194af2351a1a2fc334ca80491c2ef`).

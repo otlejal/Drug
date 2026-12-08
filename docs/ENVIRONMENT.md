@@ -28,7 +28,7 @@
 | Gradle user home | — | `%LOCALAPPDATA%\Android\gradle-home` |
 | Python для Chaquopy | 3.14 | `…\Programs\Python\Python314\python.exe` |
 | AVD | Pixel_API35 (Pixel 6) | `%USERPROFILE%\.android\avd\Pixel_API35.avd` |
-| Проект | `3.25-drug` | `Documents\AndroidProjects\HelloCompose` · https://github.com/otlejal/Drug |
+| Проект | `3.26-drug` | `Documents\AndroidProjects\HelloCompose` · https://github.com/otlejal/Drug |
 
 ## Переменные окружения
 

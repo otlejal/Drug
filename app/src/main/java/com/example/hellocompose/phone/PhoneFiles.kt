@@ -28,6 +28,8 @@ object PhoneFiles {
     private const val MAX_READ_BYTES = 2L * 1024 * 1024
     private const val MAX_WRITE_BYTES = 5L * 1024 * 1024
     private const val MAX_LIST = 300
+    private const val MAX_STATS_FILES = 5_000
+    private const val MAX_STATS_DEPTH = 5
 
     private lateinit var appContext: Context
     private lateinit var prefs: SharedPreferences
@@ -122,6 +124,72 @@ object PhoneFiles {
         Mode.SAF -> listSaf(relativePath)
         Mode.ALL_FILES -> listFiles(relativePath)
         Mode.NONE -> throw noAccess()
+    }
+
+    data class FolderStats(
+        val bytes: Long,
+        val files: Int,
+        /** Достигнут лимит обхода: размер и число файлов могут быть больше. */
+        val capped: Boolean
+    )
+
+    /** Размер выбранной папки и число файлов. Обход ограничен, чтобы не зависнуть. */
+    fun folderStats(relativePath: String = ""): FolderStats = when (mode()) {
+        Mode.SAF -> statsSaf(relativePath)
+        Mode.ALL_FILES -> statsFiles(relativePath)
+        Mode.NONE -> throw noAccess()
+    }
+
+    private fun statsSaf(relativePath: String): FolderStats {
+        val root = resolveDirectory(relativePath)
+        var bytes = 0L
+        var files = 0
+        var capped = false
+        val queue = java.util.ArrayDeque<Pair<DocumentFile, Int>>()
+        queue.add(root to 0)
+        while (queue.isNotEmpty() && !capped) {
+            val (dir, depth) = queue.removeFirst()
+            val children = runCatching { dir.listFiles() }.getOrNull() ?: continue
+            for (child in children) {
+                if (files >= MAX_STATS_FILES) {
+                    capped = true
+                    break
+                }
+                if (child.isDirectory) {
+                    if (depth < MAX_STATS_DEPTH) queue.add(child to depth + 1)
+                } else if (child.isFile) {
+                    bytes += child.length()
+                    files += 1
+                }
+            }
+        }
+        return FolderStats(bytes, files, capped)
+    }
+
+    private fun statsFiles(relativePath: String): FolderStats {
+        val root = resolveFile(relativePath)
+        var bytes = 0L
+        var files = 0
+        var capped = false
+        val queue = java.util.ArrayDeque<Pair<File, Int>>()
+        queue.add(root to 0)
+        while (queue.isNotEmpty() && !capped) {
+            val (dir, depth) = queue.removeFirst()
+            val children = runCatching { dir.listFiles() }.getOrNull() ?: continue
+            for (child in children) {
+                if (files >= MAX_STATS_FILES) {
+                    capped = true
+                    break
+                }
+                if (child.isDirectory) {
+                    if (depth < MAX_STATS_DEPTH) queue.add(child to depth + 1)
+                } else if (child.isFile) {
+                    bytes += child.length()
+                    files += 1
+                }
+            }
+        }
+        return FolderStats(bytes, files, capped)
     }
 
     private fun listSaf(relativePath: String): List<Entry> {

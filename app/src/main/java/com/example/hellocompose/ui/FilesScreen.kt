@@ -72,6 +72,7 @@ fun FilesScreen(onBack: () -> Unit) {
     var deleting by remember { mutableStateOf<File?>(null) }
     var phoneEntries by remember { mutableStateOf<List<PhoneFiles.Entry>>(emptyList()) }
     var phoneError by remember { mutableStateOf("") }
+    var folderStats by remember { mutableStateOf<PhoneFiles.FolderStats?>(null) }
     val files = remember(tick) { Sandbox.list() }
     val used = remember(tick, files) { files.sumOf { it.length() } }
     val phoneAccess = remember(tick) { PhoneFiles.hasAccess() }
@@ -90,6 +91,7 @@ fun FilesScreen(onBack: () -> Unit) {
         if (!phoneAccess) {
             phoneEntries = emptyList()
             phoneError = ""
+            folderStats = null
             return@LaunchedEffect
         }
         val result = withContext(Dispatchers.IO) {
@@ -101,6 +103,9 @@ fun FilesScreen(onBack: () -> Unit) {
         }.onFailure {
             phoneEntries = emptyList()
             phoneError = it.message.orEmpty()
+        }
+        folderStats = withContext(Dispatchers.IO) {
+            runCatching { PhoneFiles.folderStats() }.getOrNull()
         }
     }
 
@@ -130,6 +135,13 @@ fun FilesScreen(onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = OcTheme.colors.textMuted
                         )
+                        LimitRow("Один файл", "до ${Sandbox.formatSize(Sandbox.MAX_FILE_BYTES)}")
+                        LimitRow(
+                            "Вся песочница",
+                            "${Sandbox.formatSize(used)} из ${Sandbox.formatSize(Sandbox.MAX_TOTAL_BYTES)}"
+                        )
+                        LimitRow("Файлов", "${files.size} из ${Sandbox.MAX_FILES}")
+                        LimitRow("Перезапись", "создаёт копию")
                         Text(
                             "Занято: ${Sandbox.formatSize(used)} из " +
                                 Sandbox.formatSize(Sandbox.MAX_TOTAL_BYTES) +
@@ -235,6 +247,20 @@ fun FilesScreen(onBack: () -> Unit) {
                                 "Доступ: ${PhoneFiles.displayName()}",
                                 style = MaterialTheme.typography.bodyMedium
                             )
+                            folderStats?.let { stats ->
+                                Text(
+                                    "Размер папки: " +
+                                        (if (stats.capped) "≥ " else "") +
+                                        Sandbox.formatSize(stats.bytes) +
+                                        " · файлов: ${stats.files}" +
+                                        (if (stats.capped) "+" else ""),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = FontFamily.Monospace
+                                    ),
+                                    color = OcTheme.colors.textMuted,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            }
                             Text(
                                 "Агент может читать, записывать и удалять файлы в этом доступе. " +
                                     "Запись и удаление подтверждаются, если включено в " +
@@ -319,6 +345,25 @@ fun FilesScreen(onBack: () -> Unit) {
             dismissButton = {
                 TextButton(onClick = { deleting = null }) { Text("Отмена") }
             }
+        )
+    }
+}
+
+@Composable
+private fun LimitRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = OcTheme.colors.textMuted
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+            color = OcTheme.colors.textFaint
         )
     }
 }

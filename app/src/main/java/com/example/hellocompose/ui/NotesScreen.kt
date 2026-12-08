@@ -476,49 +476,51 @@ private fun TaskCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .combinedClickable(onClick = onToggle, onLongClick = onEdit)
-                .padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+                .padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 Modifier
-                    .size(26.dp)
+                    .size(18.dp)
                     .background(
-                        if (task.done) MaterialTheme.colorScheme.surfaceVariant
+                        if (task.done) MaterialTheme.colorScheme.primary
                         else Color.Transparent,
-                        RoundedCornerShape(7.dp)
+                        CircleShape
                     )
                     .border(
                         1.5.dp,
                         if (task.done) Color.Transparent
                         else MaterialTheme.colorScheme.outline,
-                        RoundedCornerShape(7.dp)
+                        CircleShape
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    if (task.done) "✓" else "",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 16.sp
-                )
+                if (task.done) {
+                    Text(
+                        "✓",
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontSize = 11.sp
+                    )
+                }
             }
             Column(
-                Modifier.weight(1f).padding(vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                Modifier.weight(1f).padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
                     task.text,
                     color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant
                     else MaterialTheme.colorScheme.onSurface,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium
+                    fontSize = 14.5.sp,
+                    lineHeight = 19.sp
                 )
                 val overdue = !task.done && task.dueAt > 0 &&
                     task.dueAt < System.currentTimeMillis()
@@ -540,7 +542,7 @@ private fun TaskCard(
                     painter = painterResource(R.drawable.ic_delete),
                     contentDescription = "Удалить задачу",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }

@@ -168,7 +168,9 @@ fun RemindersPage(modifier: Modifier = Modifier) {
                 reminder = reminder,
                 now = now,
                 onToggle = { enabled -> toggle(context, reminder, enabled) },
-                onDelete = { remove(context, reminder) }
+                onDelete = { remove(context, reminder) },
+                onComplete = { complete(context, reminder) },
+                onSnooze = { snooze(context, reminder) }
             )
         }
 
@@ -216,6 +218,16 @@ private fun remove(context: Context, reminder: Reminder) {
     ReminderRepository.delete(reminder.id)
 }
 
+private fun complete(context: Context, reminder: Reminder) {
+    ReminderNotifier.cancel(context, reminder)
+    ReminderRepository.complete(reminder.id)?.let { ReminderScheduler.schedule(context, it) }
+}
+
+private fun snooze(context: Context, reminder: Reminder) {
+    ReminderNotifier.cancel(context, reminder)
+    ReminderRepository.snooze(reminder.id, 10)?.let { ReminderScheduler.schedule(context, it) }
+}
+
 @Composable
 private fun PermissionCard(
     title: String,
@@ -245,25 +257,27 @@ private fun ReminderCard(
     reminder: Reminder,
     now: Long,
     onToggle: (Boolean) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onComplete: (() -> Unit)? = null,
+    onSnooze: (() -> Unit)? = null
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+            Modifier.fillMaxWidth().padding(start = 12.dp, top = 9.dp, bottom = 9.dp, end = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
                 Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
                     reminder.text,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 14.5.sp,
+                    lineHeight = 19.sp,
                     color = if (reminder.enabled) MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -278,6 +292,12 @@ private fun ReminderCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
+                    if (onComplete != null && onSnooze != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(onClick = onComplete) { Text("Готово") }
+                            TextButton(onClick = onSnooze) { Text("Отложить") }
+                        }
+                    }
                 }
                 if (reminder.isTimer && reminder.enabled && !reminder.pending && reminder.triggerAt > now) {
                     Text(
@@ -297,7 +317,7 @@ private fun ReminderCard(
                     painter = painterResource(R.drawable.ic_delete),
                     contentDescription = "Удалить напоминание",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }

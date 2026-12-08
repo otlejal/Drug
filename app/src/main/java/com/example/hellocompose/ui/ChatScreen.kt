@@ -109,6 +109,8 @@ import com.example.hellocompose.chat.MessageStep
 import com.example.hellocompose.customtools.CustomToolStore
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.ui.components.OcMenuButton
+import com.example.hellocompose.ui.components.OcSegmented
+import com.example.hellocompose.ui.components.OcTopBar
 import com.example.hellocompose.ui.theme.MonoFamily
 import com.example.hellocompose.ui.theme.OcTheme
 import com.example.hellocompose.documents.DocumentAttachment
@@ -1708,11 +1710,28 @@ private fun ToolsDialog(
     val mcpTools = mcpDiscovery?.tools ?: emptyList()
     val mcpServersStatus = mcpDiscovery?.servers ?: emptyList()
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text("Инструменты ИИ") },
-        text = {
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            color = MaterialTheme.colorScheme.background
+        ) {
             Column {
+                OcTopBar(
+                    title = "Инструменты ИИ",
+                    subtitle = "Выкл · Спросить · Да",
+                    onBack = onDismiss
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
                 Text(
                     "Категорию можно включить целиком или настроить каждый инструмент: " +
                         "Выкл · Спросить · Да.",
@@ -1736,7 +1755,7 @@ private fun ToolsDialog(
                     ) { Text("Спросить всё") }
                 }
                 LazyColumn(
-                    modifier = Modifier.heightIn(max = 420.dp).padding(top = 8.dp)
+                    modifier = Modifier.weight(1f).padding(top = 8.dp)
                 ) {
                     grouped.forEach { (category, list) ->
                         item(key = "category_$category") {
@@ -1891,11 +1910,9 @@ private fun ToolsDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Закрыть") }
         }
-    )
+    }
+}
 }
 
 @Composable
@@ -1926,30 +1943,22 @@ private fun ToolPermissionRow(
 ) {
     val current = remember(revision, policyKey) { ToolPolicy.mode(policyKey) }
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(name, fontWeight = FontWeight.Medium)
+        Text(name, fontWeight = FontWeight.Medium, fontSize = 14.5.sp)
         Text(
             description,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2
         )
-        Row {
-            listOf("off" to "Выкл", "ask" to "Спросить", "allow" to "Да")
-                .forEach { (mode, label) ->
-                    TextButton(onClick = {
-                        ToolPolicy.set(policyKey, mode)
-                        onChanged()
-                    }) {
-                        Text(
-                            label,
-                            color = if (current == mode) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = if (current == mode) FontWeight.SemiBold
-                            else FontWeight.Normal
-                        )
-                    }
-                }
-        }
+        OcSegmented(
+            options = listOf("off" to "Выкл", "ask" to "Спросить", "allow" to "Да"),
+            selected = current,
+            onSelect = {
+                ToolPolicy.set(policyKey, it)
+                onChanged()
+            },
+            modifier = Modifier.padding(top = 6.dp)
+        )
     }
 }
 

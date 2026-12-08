@@ -197,6 +197,7 @@ main { max-width: 1620px; margin: 0 auto; padding: 26px 28px 80px; }
 .task .body { flex: 1; }
 .task .name { font-size: 14px; line-height: 20px; }
 .task .sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.task .trash { margin-left: auto; padding-left: 6px; color: var(--faint); font-size: 14px; }
 
 .kv { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
 .kv .k { color: var(--muted); }
@@ -259,7 +260,7 @@ main { max-width: 1620px; margin: 0 auto; padding: 26px 28px 80px; }
 <header class="toolbar">
   <div>
     <div class="board-title">Друг — макет приложения</div>
-    <div class="board-sub">24 экрана · тёмная и светлая темы · реальные шрифты, цвета и размеры</div>
+    <div class="board-sub">25 экранов · тёмная и светлая темы · реальные шрифты, цвета и размеры</div>
   </div>
   <div class="toolbar-actions">
     <nav class="jump">
@@ -624,11 +625,11 @@ main { max-width: 1620px; margin: 0 auto; padding: 26px 28px 80px; }
         </div>
         <div class="content" style="gap:9px">
           <div class="tabs"><div class="tab active">Задачи</div><div class="tab">Заметки</div><div class="tab">Напоминания</div></div>
-          <div class="task"><div class="check"></div><div class="body"><div class="name">Заехать к бабушке</div><div class="sub">до пятницы, 11 декабря</div></div></div>
-          <div class="task"><div class="check"></div><div class="body"><div class="name">Сдать отчёт по проекту</div><div class="sub danger">просрочено · вчера</div></div></div>
-          <div class="task"><div class="check"></div><div class="body"><div class="name">Купить молоко и хлеб</div><div class="sub">без срока</div></div></div>
+          <div class="task"><div class="check"></div><div class="body"><div class="name">Заехать к бабушке</div><div class="sub">до пятницы, 11 декабря</div></div><span class="trash">✕</span></div>
+          <div class="task"><div class="check"></div><div class="body"><div class="name">Сдать отчёт по проекту</div><div class="sub danger">просрочено · вчера</div></div><span class="trash">✕</span></div>
+          <div class="task"><div class="check"></div><div class="body"><div class="name">Купить молоко и хлеб</div><div class="sub">без срока</div></div><span class="trash">✕</span></div>
           <div class="section-label">Выполнено</div>
-          <div class="task" style="opacity:.6"><div class="check done"></div><div class="body"><div class="name" style="text-decoration:line-through">Позвонить врачу</div><div class="sub">сегодня 10:15</div></div></div>
+          <div class="task" style="opacity:.6"><div class="check done"></div><div class="body"><div class="name" style="text-decoration:line-through">Позвонить врачу</div><div class="sub">сегодня 10:15</div></div><span class="trash">✕</span></div>
           <div class="note-card"><div class="n-title">Идеи для отпуска</div><div class="n-body">Сочи, июнь. Проверить билеты и отель.</div></div>
           <div class="note-card"><div class="n-title">Сервер</div><div class="n-body">Обновить Docker и проверить бэкапы.</div></div>
           <div style="flex:1"></div>
@@ -748,12 +749,16 @@ main { max-width: 1620px; margin: 0 auto; padding: 26px 28px 80px; }
           <div class="box stack">
             <div class="spread"><div class="row-title">Песочница ИИ</div><span class="badge">3 файла · 1,2 МБ</span></div>
             <div class="progress"><span style="width:18%"></span></div>
+            <div class="kv"><span class="k">Один файл</span><span class="v">до 5 МБ</span></div>
+            <div class="kv"><span class="k">Вся песочница</span><span class="v">1,2 из 20 МБ</span></div>
+            <div class="kv"><span class="k">Файлов</span><span class="v">3 из 200</span></div>
             <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-doc"/></svg></div><div class="row-main"><div class="row-title">tasks-2026-12-08.txt</div><div class="row-sub">12 КБ · сегодня 09:01</div></div><span class="ic sm chev">✕</span></div>
             <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-doc"/></svg></div><div class="row-main"><div class="row-title">weather.json</div><div class="row-sub">2 КБ · вчера 18:20</div></div><span class="ic sm chev">✕</span></div>
           </div>
           <div class="box stack">
             <div class="spread"><div class="row-title">Папка телефона</div><span class="badge ok">Documents</span></div>
             <div class="small muted">SAF-доступ только к выбранной папке.</div>
+            <div class="mono small faint">Размер папки: 1,6 МБ · файлов: 24</div>
             <div class="row tight"><div class="row-main"><div class="row-title">смета.xlsx</div><div class="row-sub">84 КБ</div></div></div>
             <div class="row tight"><div class="row-main"><div class="row-title">договор.pdf</div><div class="row-sub">1,4 МБ</div></div></div>
           </div>
@@ -795,6 +800,38 @@ main { max-width: 1620px; margin: 0 auto; padding: 26px 28px 80px; }
           <div style="flex:1"></div>
           <div class="caption-note">Пароли и ключи шифруются Android Keystore. Отпечаток сервера запоминается при первом подключении.</div>
         </div>
+      </div>
+    </div>
+
+    <!-- 25. Заметки -->
+    <div class="card">
+      <div class="caption"><b>25.</b> Заметки</div>
+      <div class="phone">
+        <div class="status"><span>19:12</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-menu"/></svg></div>
+          <div class="grow"><div class="title">Заметки</div><div class="sub">2 заметки</div></div>
+        </div>
+        <div class="content" style="gap:9px">
+          <div class="tabs"><div class="tab">Задачи</div><div class="tab active">Заметки</div><div class="tab">Напоминания</div></div>
+          <div class="note-card">
+            <div class="n-title">Идеи для отпуска</div>
+            <div class="n-body">Сочи, июнь. Проверить билеты и отель. Взять загранпаспорт.</div>
+            <div class="mono small faint" style="margin-top:6px">сегодня 18:20</div>
+          </div>
+          <div class="note-card">
+            <div class="n-title">Сервер</div>
+            <div class="n-body">Обновить Docker, проверить бэкапы и место на диске.</div>
+            <div class="mono small faint" style="margin-top:6px">вчера 21:04</div>
+          </div>
+          <div class="note-card">
+            <div class="n-title">Книги</div>
+            <div class="n-body">Дочитать «Проект Аве Мария», потом взяться за системный дизайн.</div>
+            <div class="mono small faint" style="margin-top:6px">07.12 12:30</div>
+          </div>
+          <div style="flex:1"></div>
+        </div>
+        <div class="fab"><svg class="ic"><use href="#i-plus"/></svg></div>
       </div>
     </div>
 
