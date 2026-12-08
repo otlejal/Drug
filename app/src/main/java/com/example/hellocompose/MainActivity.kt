@@ -61,6 +61,7 @@ import com.example.hellocompose.ui.RunsScreen
 import com.example.hellocompose.ui.SchedulesScreen
 import com.example.hellocompose.ui.SshServersScreen
 import com.example.hellocompose.ui.TriggersScreen
+import com.example.hellocompose.ui.UpdatesScreen
 import com.example.hellocompose.ui.theme.JarvisTheme
 import com.example.hellocompose.ui.theme.accentColor
 import com.example.hellocompose.widget.JarvisWidget
@@ -79,6 +80,7 @@ class MainActivity : ComponentActivity() {
     private val notesRequests = MutableStateFlow(0)
     private val newTaskRequests = MutableStateFlow(0)
     private val remindersRequests = MutableStateFlow(0)
+    private val updateRequests = MutableStateFlow(0)
     private val branchRequests = MutableStateFlow(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,6 +98,7 @@ class MainActivity : ComponentActivity() {
                 notesRequests,
                 newTaskRequests,
                 remindersRequests,
+                updateRequests,
                 branchRequests
             )
         }
@@ -126,6 +129,9 @@ class MainActivity : ComponentActivity() {
             notesRequests.value += 1
             remindersRequests.value += 1
         }
+        if (intent.getBooleanExtra(EXTRA_OPEN_UPDATES, false)) {
+            updateRequests.value += 1
+        }
         intent.getStringExtra(EXTRA_OPEN_BRANCH)
             ?.takeIf { it.isNotBlank() }
             ?.let { branchId ->
@@ -139,6 +145,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_NOTES = "com.example.hellocompose.EXTRA_OPEN_NOTES"
         const val EXTRA_NEW_TASK = "com.example.hellocompose.EXTRA_NEW_TASK"
         const val EXTRA_OPEN_REMINDERS = "com.example.hellocompose.EXTRA_OPEN_REMINDERS"
+        const val EXTRA_OPEN_UPDATES = "com.example.hellocompose.EXTRA_OPEN_UPDATES"
         const val EXTRA_OPEN_BRANCH = "com.example.hellocompose.EXTRA_OPEN_BRANCH"
 
         fun startIntent(context: android.content.Context): Intent =
@@ -156,6 +163,7 @@ fun JarvisApp(
     notesRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
     newTaskRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
     remindersRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
+    updateRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
     branchRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) }
 ) {
     val context = LocalContext.current
@@ -387,6 +395,7 @@ fun JarvisApp(
     val openNotesRequest by notesRequests.collectAsStateWithLifecycle()
     val newTaskRequest by newTaskRequests.collectAsStateWithLifecycle()
     val remindersRequest by remindersRequests.collectAsStateWithLifecycle()
+    val updateRequest by updateRequests.collectAsStateWithLifecycle()
     val branchRequest by branchRequests.collectAsStateWithLifecycle()
     var showSettings by remember { mutableStateOf(false) }
     var showNotes by remember { mutableStateOf(false) }
@@ -396,6 +405,7 @@ fun JarvisApp(
     var showTriggers by remember { mutableStateOf(false) }
     var showSsh by remember { mutableStateOf(false) }
     var showFiles by remember { mutableStateOf(false) }
+    var showUpdates by remember { mutableStateOf(false) }
     var pendingNewTask by remember { mutableStateOf(false) }
     var pendingRemindersPage by remember { mutableStateOf(false) }
 
@@ -412,6 +422,18 @@ fun JarvisApp(
         if (remindersRequest > 0) {
             pendingRemindersPage = true
             showNotes = true
+        }
+    }
+    LaunchedEffect(updateRequest) {
+        if (updateRequest > 0) {
+            showNotes = false
+            showRuns = false
+            showSchedules = false
+            showProviders = false
+            showTriggers = false
+            showSsh = false
+            showFiles = false
+            showUpdates = true
         }
     }
     LaunchedEffect(startRequest) {
@@ -567,6 +589,10 @@ fun JarvisApp(
                 }
             )
 
+            showUpdates -> UpdatesScreen(
+                onBack = { showUpdates = false }
+            )
+
             showRuns -> RunsScreen(
                 settings = settings,
                 onBack = {
@@ -674,6 +700,9 @@ fun JarvisApp(
                 onOpenFiles = {
                     showSettings = false
                     showFiles = true
+                },
+                onOpenUpdates = {
+                    showUpdates = true
                 },
                 torchPermissionGranted = cameraGranted,
                 onRequestTorchPermission = {

@@ -1,0 +1,9 @@
+{
+  "versionCode": 39,
+  "versionName": "3.27-drug",
+  "apkUrl": "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.27-drug.apk",
+  "sha256": "432931f41fc56c62b93f7f62d9a4350bb614ef7785b25d26237a6f6aab6c070c",
+  "sizeBytes": 81887991,
+  "publishedAt": "2026-12-08T23:27:52Z",
+  "notes": "Экран «Обновления»: автопроверка версии на GitHub, скачивание APK, проверка SHA-256 и установка."
+}

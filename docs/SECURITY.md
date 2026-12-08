@@ -1,7 +1,7 @@
 # Безопасность «Друга»
 
 **Версия документа:** 1.14  
-**Актуально для:** `3.26-drug` (`versionCode 38`)  
+**Актуально для:** `3.27-drug` (`versionCode 39`)  
 **Код:** `app/src/main/java/com/example/hellocompose`  
 **Назначение:** единая карта того, что уже защищено, где границы, какие есть
 риски и что менять, если добавляешь новую возможность.
@@ -138,6 +138,7 @@ TLS-сертификаты проверяются стандартно (OkHttp/W
 | `SEND_SMS` | прямая SMS | runtime | без него открывается SMS-приложение |
 | `READ_CALENDAR`, `WRITE_CALENDAR` | события и триггеры | runtime | — |
 | `MANAGE_EXTERNAL_STORAGE` | режим «Все файлы» | специальное | Play ограничивает; включается вручную |
+| `REQUEST_INSTALL_PACKAGES` | установка скачанного APK обновления | специальное | открывает системный установщик; Play ограничивает |
 | `SYSTEM_ALERT_WINDOW` | открыть UI из фона при «Автооткрытии» | специальное | окон поверх других приложений код не рисует |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | стабильная работа на Xiaomi и др. | специальное | системный диалог |
 
@@ -389,8 +390,15 @@ TLS-сертификаты проверяются стандартно (OkHttp/W
 10. **Debug-логи.** В debug пишутся голосовые запросы целиком и имена
     инструментов; не публикуйте debug-логи.
 11. **FileProvider.** Наружу отдаются только `sandbox/`, `images/` и `documents/`;
-    остальные файлы `filesDir` недоступны через content URI.
-12. **Cleartext разрешён.** `usesCleartextTraffic="true"` нужен для `fetch_url`
+    остальные файлы `filesDir` недоступны через content URI. Системному
+    установщику временно отдаётся только скачанный APK из `cache/updates/`
+    с флагом `FLAG_GRANT_READ_URI_PERMISSION`.
+12. **Автообновление.** APK качается только с GitHub по HTTPS, размер и
+    SHA-256 сверяются с `dist/latest.json`; при расхождении файл удаляется.
+    Подпись установщик проверяет сам: APK с другим ключом поверх не встанет.
+    Тихая установка без root невозможна — система всегда спрашивает
+    подтверждение.
+13. **Cleartext разрешён.** `usesCleartextTraffic="true"` нужен для `fetch_url`
     по `http://` и пользовательских Base URL. HTTPS по умолчанию, но HTTP не
     запрещён.
 
@@ -573,7 +581,7 @@ debug-ключом.
 | Файлы телефона вживую | `PhoneFilesLiveTest` (нужен выданный доступ) |
 | Безопасность, FLAG_SECURE, шифрованный бэкап в UI | `JarvisScreenTest`, `FilesScreenTest` |
 
-Всего: **266 JVM-тестов** и **63 instrumented-теста** (4 Vosk-теста
+Всего: **281 JVM-тест** и **67 instrumented-тестов** (4 Vosk-теста
 пропускаются без модели).
 
 ---
@@ -617,6 +625,7 @@ debug-ключом.
 | 2026-12-07 | Парольное шифрование ручного бэкапа (PBKDF2 + AES-256-GCM) |
 | 2026-12-07 | `FileProvider` ограничен `sandbox/`, `images/`, `documents/` |
 | 2026-12-07 | Release подписан собственным keystore `CN=Drug` (3.13+) |
+| 2026-12-09 | Автообновление: HTTPS GitHub, SHA-256, системный установщик, `REQUEST_INSTALL_PACKAGES` |
 
 ---
 
@@ -629,7 +638,8 @@ debug-ключом.
 
 1. **P2:** пиннинг IP для `fetch_url` (закрыть DNS rebinding).
 2. **P2:** опциональное шифрование песочницы и документов.
-3. **P2:** отдельная сборка без `MANAGE_EXTERNAL_STORAGE` для Google Play.
+3. **P2:** отдельная сборка без `MANAGE_EXTERNAL_STORAGE` и
+   `REQUEST_INSTALL_PACKAGES` для Google Play (автообновление отключить).
 4. **P3:** журнал чувствительных действий (SSH-команды, запись файлов) в
    отдельном экране.
 5. **P3:** пере-редакция старых сообщений и заметок при экспорте бэкапа.
@@ -667,4 +677,4 @@ debug-ключом.
 | `skills/SubagentSkills.kt` | read-only whitelist, запрет вложенности |
 | `ai/ToolPolicy.kt` | MCP `ask`, `off/ask/allow` |
 | `AndroidManifest.xml` | разрешения, `allowBackup`, `exported` |
-| `res/xml/file_paths.xml` | что отдаёт FileProvider (sandbox/images/documents) |
+| `res/xml/file_paths.xml` | что отдаёт FileProvider (sandbox/images/documents + APK обновления) |

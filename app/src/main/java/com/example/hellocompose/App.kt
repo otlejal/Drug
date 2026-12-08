@@ -24,6 +24,9 @@ import com.example.hellocompose.schedule.ScheduleNotifier
 import com.example.hellocompose.schedule.ScheduleScheduler
 import com.example.hellocompose.skills.Sandbox
 import com.example.hellocompose.ssh.SshServerStore
+import com.example.hellocompose.update.UpdateNotifier
+import com.example.hellocompose.update.UpdateWorker
+import com.example.hellocompose.update.Updater
 import com.example.hellocompose.ai.ToolPolicy
 import com.example.hellocompose.service.UiPrefs
 import androidx.glance.appwidget.updateAll
@@ -66,6 +69,10 @@ class App : Application() {
         CustomToolStore.init(this)
         PythonSandbox.init(this)
         ToolPolicy.load(UiPrefs.toolModes(this))
+        UpdateNotifier.ensureChannel(this)
+        Updater.init(this)
+        UpdateWorker.schedule(this)
+        Updater.autoCheckOnStart(this)
         kotlinx.coroutines.CoroutineScope(
             kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default
         ).launch {

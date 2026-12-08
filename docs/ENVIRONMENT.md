@@ -28,7 +28,7 @@
 | Gradle user home | — | `%LOCALAPPDATA%\Android\gradle-home` |
 | Python для Chaquopy | 3.14 | `…\Programs\Python\Python314\python.exe` |
 | AVD | Pixel_API35 (Pixel 6) | `%USERPROFILE%\.android\avd\Pixel_API35.avd` |
-| Проект | `3.26-drug` | `Documents\AndroidProjects\HelloCompose` · https://github.com/otlejal/Drug |
+| Проект | `3.27-drug` | `Documents\AndroidProjects\HelloCompose` · https://github.com/otlejal/Drug |
 
 ## Переменные окружения
 
@@ -133,6 +133,19 @@ RealTimeProtectionEnabled` должно быть `True, True`.
 
 При нескольких устройствах задавай цель явно: `adb -s <serial> …` или
 `$env:ANDROID_SERIAL`.
+
+## Автообновление
+
+`dist/latest.json` создаётся `scripts\latest.ps1` после release:
+
+```powershell
+.\scripts\latest.ps1 -Notes "Что нового"
+```
+
+Скрипт читает `versionCode`/`versionName` из `app/build.gradle.kts`, считает
+SHA-256 и размер APK. Приложение запрашивает
+`https://raw.githubusercontent.com/otlejal/Drug/main/dist/latest.json`,
+сравнивает `versionCode` и качает APK только с GitHub по HTTPS.
 
 ## Чего сознательно нет
 

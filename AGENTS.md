@@ -29,6 +29,7 @@ cd C:\Users\otlejal\Documents\AndroidProjects\HelloCompose
 .\scripts\test.ps1         # JVM-тесты
 .\scripts\test.ps1 -All    # + instrumented на эмуляторе
 .\scripts\install.ps1      # установить на подключённое устройство
+.\scripts\latest.ps1       # dist/latest.json для автообновления
 .\scripts\emulator.ps1     # поднять Pixel_API35 и дождаться загрузки
 .\run-app.ps1              # сборка → эмулятор → установка → запуск
 ```
@@ -49,19 +50,20 @@ $env:PATH="$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:LOCALAPPDATA
 
 | Что | Значение |
 |---|---|
-| Версия | `3.26-drug` (`versionCode 38`) |
-| APK | `dist/Drug-3.26-drug.apk`, 78,1 МБ |
-| SHA256 | `7BE28E3512E636E95C64AF0C835991D47EE162A5736992903BDEAA218C6E1D20` |
-| Тесты | **266 JVM**, **63 instrumented** (4 Vosk пропускаются без модели) |
-| Эмулятор | `Pixel_API35`, установлена 3.26 |
-| Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), установлена 3.26 |
+| Версия | `3.27-drug` (`versionCode 39`) |
+| APK | `dist/Drug-3.27-drug.apk`, 78,1 МБ |
+| SHA256 | `432931F41FC56C62B93F7F62D9A4350BB614EF7785B25D26237A6F6AAB6C070C` |
+| Тесты | **281 JVM**, **67 instrumented** (4 Vosk пропускаются без модели) |
+| Эмулятор | `Pixel_API35`, установлена 3.27 |
+| Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), установлена 3.27 |
 | Подпись | собственный keystore `CN=Drug`, обновления с 3.13 обычные |
 
 Реализовано: мультипровайдерный ИИ, стриминг, расписания, событийные триггеры,
 GPS/Bluetooth, утренняя и вечерняя сводки, память фактов и сущностей, поиск по
 истории с локальными векторами, SSH, файлы телефона, шифрованный бэкап,
 пользовательские инструменты `create_tool`, подагенты, встроенный Python,
-параллельные вызовы, время и скорость ответа, полная дизайн-система по макетам.
+параллельные вызовы, время и скорость ответа, автообновление с GitHub, полная
+дизайн-система по макетам.
 
 ## 4. Стек
 
@@ -87,11 +89,11 @@ HelloCompose/
 ├── AGENTS.md, README.md
 ├── docs/                      ТЗ, архитектура, безопасность, тесты, окружение
 ├── mockups/                   HTML-макеты и реальные скриншоты
-│   ├── app.html               25 экранов, тёмная/светлая темы
+│   ├── app.html               26 экранов, тёмная/светлая темы
 │   ├── fonts.css              Inter + IBM Plex Mono (data URI)
 │   ├── chat-meta*.html/png    макет и скриншот метаданных сообщений
-├── dist/                      последний APK + SHA256
-├── scripts/                   env/build/test/emulator/install.ps1
+├── dist/                      последний APK + latest.json + SHA256
+├── scripts/                   env/build/test/emulator/install/latest.ps1
 ├── app/
 │   ├── build.gradle.kts       версия, Chaquopy, ABI, подпись
 │   └── src/
@@ -109,6 +111,7 @@ HelloCompose/
 │       │   ├── triggers/      задачи, календарь, GPS, Bluetooth
 │       │   ├── schedule/      расписания агента
 │       │   ├── ssh/, phone/, documents/, backup/, runs/
+│       │   ├── update/        проверка, загрузка APK и установщик
 │       │   └── service/, speech/, mcp/, model/, widget/, tile/, metrics/
 │       ├── main/python/drug_python.py   песочница Python
 │       ├── test/                        JVM-тесты
@@ -117,11 +120,11 @@ HelloCompose/
 
 ## 6. Дизайн и макеты
 
-- Эталон — [`mockups/app.html`](mockups/app.html), **25 экранов**: онбординг,
+- Эталон — [`mockups/app.html`](mockups/app.html), **26 экранов**: онбординг,
   чат, выполнение, меню, настройки, провайдеры, агент, инструменты,
   проактивность, триггеры, задачи, заметки, напоминания, расписания, запуски,
   файлы, SSH, безопасность, память, поведение, свои инструменты, Python,
-  виджет, модели, состояние.
+  виджет, модели, состояние, обновления.
 - Макет можно открыть в браузере; кнопка «Светлая тема» переключает всю галерею.
   Шрифты встроены, интернет не нужен.
 - Копия для браузера в текущем workspace:
@@ -166,6 +169,8 @@ Chat / голос / расписание
 В `filesDir`: `notes.json`, `conversations.json`, `runs.json`, `facts.json`,
 `entities.json`, `custom_tools.json`, `schedules.json`, `places.json`,
 `ssh_servers.json`, `trigger_log.json`, `html/`, `sandbox/`, `documents/`.
+Скачанный APK обновления — во временном `cacheDir/updates/` (система может
+очистить кэш, тогда файл скачается заново).
 Секреты провайдеров и SSH — `enc:v1:` через Android Keystore.
 
 В ручной бэкап входят заметки, задачи, диалоги и журнал. **Не входят:**
@@ -195,15 +200,19 @@ Chat / голос / расписание
 14. **Python на машине сборки — 3.14.** Другая версия ломает Chaquopy.
 15. **APK только 64-битный.** Не добавляй 32-битные ABI без пересборки Python.
 16. **Перед «готово»** — тесты и проверка на эмуляторе/телефоне.
+17. **После release обнови `dist/latest.json`** (`scripts/latest.ps1`):
+    `versionCode`, SHA-256 и ссылка должны совпадать с APK, иначе обновление
+    не установится или будет скачиваться заново.
 
 ## 10. Definition of Done
 
 - `assembleDebug` и `assembleRelease` проходят.
-- JVM-тесты: **266+, 0 падений**.
-- Instrumented: **63+, 0 падений** (4 Vosk могут пропускаться).
+- JVM-тесты: **281+, 0 падений**.
+- Instrumented: **67+, 0 падений** (4 Vosk могут пропускаться).
 - Приложение запускается на `Pixel_API35`, в `logcat -b crash` нет падений.
 - Если менялся экран — есть скриншот из приложения или обновлён макет.
 - Release подписан `CN=Drug`, `dist/SHA256.txt` обновлён.
+- `dist/latest.json` описывает тот же APK: версия, SHA-256 и размер совпадают.
 - Документы обновлены: `docs/TZ.md`, `docs/TESTING.md`, `README.md`,
   при необходимости `docs/SECURITY.md` и `docs/BACKLOG.md`.
 - Коммит и пуш в `main` и `redesign/mobile`.
@@ -230,6 +239,13 @@ Chat / голос / расписание
   блокируются системой — гоняй на эмуляторе.
 - **GitHub:** APK 78 МБ вызывает предупреждение о large files; raw-ссылка
   иногда отдаёт неполный файл сразу после пуша — проверь `curl -L` и размер.
+- **Google Play не любит `REQUEST_INSTALL_PACKAGES` и `MANAGE_EXTERNAL_STORAGE`:**
+  для Play-сборки автообновление и доступ ко всем файлам нужно отключить
+  (или заменить на Play In-App Updates) и описать политику.
+- **`dist/latest.json` кэшируется GitHub CDN** на несколько минут. После пуша
+  проверь `curl -L` и подожди обновления кэша; принудительно — параметр `?t=`.
+- **Автообновление не может быть тихим.** Системный установщик всегда требует
+  подтверждения; `REQUEST_INSTALL_PACKAGES` лишь разрешает открыть его.
 - **Макеты большие:** `fonts.css` ~1.8 МБ (data URI), `chat-meta.html` ~1.8 МБ.
   Это нормально, не «оптимизируй» без просьбы.
 - **Бэкап неполный:** SSH, custom tools, Python-файлы и сущности памяти
@@ -242,8 +258,9 @@ Chat / голос / расписание
 Приоритеты владельца:
 
 1. **Живой голосовой тест** через агента (TTS-эхо мешает автоматическому).
-2. **Google Play:** отдельная сборка без `MANAGE_EXTERNAL_STORAGE`, политика
-   доступа к файлам.
+2. **Google Play:** отдельная сборка без `MANAGE_EXTERNAL_STORAGE` и
+   `REQUEST_INSTALL_PACKAGES`; автообновление отключить (или Play In-App
+   Updates), описать политику доступа к файлам.
 3. **Xiaomi/HyperOS:** фоновый GPS требует «Всегда» + автозапуск и
    «Без ограничений».
 4. Опционально: нейросетевые эмбеддинги, подагенты с записью, усиление
@@ -257,7 +274,7 @@ Chat / голос / расписание
 
 | Файл | О чём |
 |---|---|
-| [`docs/TZ.md`](docs/TZ.md) | формальное ТЗ, требования AG-01…AG-63, критерии приёмки |
+| [`docs/TZ.md`](docs/TZ.md) | формальное ТЗ, требования AG-01…AG-64, критерии приёмки |
 | [`docs/JARVIS.md`](docs/JARVIS.md) | что умеет приложение, архитектура, данные, ограничения |
 | [`docs/AGENT.md`](docs/AGENT.md) | агентность: что есть, чего не хватает, план |
 | [`docs/BACKLOG.md`](docs/BACKLOG.md) | сделано, отложено, открытые вопросы |

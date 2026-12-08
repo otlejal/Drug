@@ -58,6 +58,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.Tune
@@ -93,6 +94,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hellocompose.ai.AgentPrompt
+import com.example.hellocompose.BuildConfig
 import com.example.hellocompose.backup.BackupCrypto
 import com.example.hellocompose.backup.BackupManager
 import com.example.hellocompose.data.AgentProfile
@@ -165,6 +167,7 @@ fun JarvisScreen(
     onOpenTriggers: () -> Unit = {},
     onOpenSsh: () -> Unit = {},
     onOpenFiles: () -> Unit = {},
+    onOpenUpdates: () -> Unit = {},
     torchPermissionGranted: Boolean = false,
     onRequestTorchPermission: () -> Unit = {},
     contactsCalendarGranted: Boolean = false,
@@ -335,7 +338,9 @@ fun JarvisScreen(
         SettingsCategory("Файлы", Icons.Outlined.FolderOpen, "Песочница и телефон"),
         SettingsCategory("Безопасность", Icons.Outlined.Security, "Сеть, доступ и HTML"),
         SettingsCategory("Навыки и MCP", Icons.Outlined.Extension,
-            if (settings.mcpServers.isBlank()) "Локальные инструменты" else "MCP настроен")
+            if (settings.mcpServers.isBlank()) "Локальные инструменты" else "MCP настроен"),
+        SettingsCategory("Обновления", Icons.Outlined.SystemUpdate,
+            "Версия ${BuildConfig.VERSION_NAME}")
     )
     val visibleCategories = if (settingsQuery.isBlank()) categories else categories.filter {
         it.title.contains(settingsQuery, ignoreCase = true)
@@ -409,6 +414,8 @@ fun JarvisScreen(
                                 onOpenSsh()
                             } else if (category.title == "Файлы") {
                                 onOpenFiles()
+                            } else if (category.title == "Обновления") {
+                                onOpenUpdates()
                             } else {
                                 currentCategory = category.title
                                 settingsQuery = ""

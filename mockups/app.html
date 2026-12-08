@@ -136,6 +136,9 @@ main { max-width: 1620px; margin: 0 auto; padding: 26px 28px 80px; }
 .badge.warn { background: rgba(242,207,118,.13); color: var(--warning); }
 .badge.err { background: rgba(241,116,113,.13); color: var(--danger); }
 
+.bar { height: 6px; border-radius: 999px; background: var(--layer2); overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+
 .field { border: 1px solid var(--border); background: var(--deep); border-radius: 10px; padding: 8px 11px; font-size: 14px; color: var(--text); }
 .field.search { display: flex; align-items: center; gap: 8px; }
 .field.search .placeholder { color: var(--muted); font-size: 13px; }
@@ -260,7 +263,7 @@ main { max-width: 1620px; margin: 0 auto; padding: 26px 28px 80px; }
 <header class="toolbar">
   <div>
     <div class="board-title">Друг — макет приложения</div>
-    <div class="board-sub">25 экранов · тёмная и светлая темы · реальные шрифты, цвета и размеры</div>
+    <div class="board-sub">26 экранов · тёмная и светлая темы · реальные шрифты, цвета и размеры</div>
   </div>
   <div class="toolbar-actions">
     <nav class="jump">
@@ -446,6 +449,7 @@ main { max-width: 1620px; margin: 0 auto; padding: 26px 28px 80px; }
           <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-db"/></svg></div><div class="row-main"><div class="row-title">Память</div><div class="row-sub">Факты и сводки</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
           <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-folder"/></svg></div><div class="row-main"><div class="row-title">Данные</div><div class="row-sub">Резервная копия</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
           <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-code"/></svg></div><div class="row-main"><div class="row-title">Python</div><div class="row-sub">Выключен</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-download"/></svg></div><div class="row-main"><div class="row-title">Обновления</div><div class="row-sub">Версия 3.27-drug</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
           <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-shield"/></svg></div><div class="row-main"><div class="row-title">Безопасность</div><div class="row-sub">Сеть, доступ и HTML</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
           <div class="caption-note" style="text-align:center;margin-top:auto">Изменения сохраняются автоматически</div>
         </div>
@@ -1089,6 +1093,44 @@ main { max-width: 1620px; margin: 0 auto; padding: 26px 28px 80px; }
           <div class="row"><div class="row-main"><div class="row-title">Продолжать диалог 10 секунд</div></div><div class="switch on"></div></div>
           <div style="flex:1"></div>
           <div class="caption-note">Голосовой сервис работает в фоне через foreground-уведомление.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 26. Обновления -->
+    <div class="card">
+      <div class="caption"><b>26.</b> Обновления · GitHub</div>
+      <div class="phone">
+        <div class="status"><span>19:12</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">Обновления</div><div class="sub">Версия 3.27-drug</div></div>
+        </div>
+        <div class="content" style="gap:11px">
+          <div class="box stack">
+            <div class="small muted">Установлено</div>
+            <div style="font-size:22px;font-weight:600;line-height:27px">3.27-drug</div>
+            <div class="small muted">Код сборки 39 · обновления с GitHub</div>
+          </div>
+          <div class="box stack" style="gap:0">
+            <div class="row"><div class="row-main"><div class="row-title">Проверять автоматически</div><div class="row-sub">При запуске и раз в 12 часов</div></div><div class="switch on"></div></div>
+            <div class="row"><div class="row-main"><div class="row-title">Скачивать сразу</div><div class="row-sub">В фоне, без установки</div></div><div class="switch"></div></div>
+          </div>
+          <div class="box stack">
+            <div class="spread"><div style="font-size:16px;font-weight:600">Доступно 3.28-drug</div><div class="chip soft">новое</div></div>
+            <div class="small muted">78,1 МБ · 3.27-drug → 3.28-drug</div>
+            <div class="small">Экран обновлений, проверка SHA-256 и установка прямо с GitHub.</div>
+            <div class="bar"><span style="width:62%"></span></div>
+            <div class="small muted">Скачиваю… 62%</div>
+            <button class="btn full">Скачиваю…</button>
+            <div class="small accent" style="text-align:center">Проверить снова</div>
+          </div>
+          <div class="box stack">
+            <div class="row-title">Установка из «Друга»</div>
+            <div class="small muted">Android просит разрешить установку APK из этого приложения. Без этого шага системный установщик не откроется.</div>
+            <button class="btn primary full">Разрешить установку</button>
+          </div>
+          <div class="caption-note">Файл скачивается только с GitHub по HTTPS и проверяется по SHA-256. Подпись новой сборки должна совпадать с установленной.</div>
         </div>
       </div>
     </div>
