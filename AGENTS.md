@@ -52,7 +52,7 @@ $env:PATH="$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:LOCALAPPDATA
 |---|---|
 | Версия | `3.27-drug` (`versionCode 39`) |
 | APK | `dist/Drug-3.27-drug.apk`, 78,1 МБ |
-| SHA256 | `432931F41FC56C62B93F7F62D9A4350BB614EF7785B25D26237A6F6AAB6C070C` |
+| SHA256 | `45D740C0AF01496874A48E0FF46747467A9B213717B1130F0FF077D53D99F4BC` |
 | Тесты | **281 JVM**, **67 instrumented** (4 Vosk пропускаются без модели) |
 | Эмулятор | `Pixel_API35`, установлена 3.27 |
 | Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), установлена 3.27 |

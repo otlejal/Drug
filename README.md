@@ -1,5 +1,5 @@
 > **⬇️ [Скачать последний APK — 3.27-drug](https://github.com/otlejal/Drug/raw/main/dist/Drug-3.27-drug.apk)**<br>
-> Android 7.0+ · только 64-бит · 78,1 МБ · SHA256 `432931F41FC56C62B93F7F62D9A4350BB614EF7785B25D26237A6F6AAB6C070C`
+> Android 7.0+ · только 64-бит · 78,1 МБ · SHA256 `45D740C0AF01496874A48E0FF46747467A9B213717B1130F0FF077D53D99F4BC`
 >
 > ⚠️ Подпись сменилась в 3.13: если у вас 3.12 или раньше, обновление поверх
 > невозможно. Сделайте «Экспорт в JSON», удалите приложение, установите 3.27
@@ -271,7 +271,7 @@ scripts/                           env / build / test / emulator
 - **Версия:** `3.27-drug` (`versionCode 39`)
 - **Файл:** [`dist/Drug-3.27-drug.apk`](dist/Drug-3.27-drug.apk)
 - **Размер:** 78,1 МБ
-- **SHA256:** `432931F41FC56C62B93F7F62D9A4350BB614EF7785B25D26237A6F6AAB6C070C`
+- **SHA256:** `45D740C0AF01496874A48E0FF46747467A9B213717B1130F0FF077D53D99F4BC`
 - **Тесты:** 281 JVM-тест и 67 instrumented-тестов, падений нет.
 - **Манифест обновлений:** [`dist/latest.json`](dist/latest.json)
 - **Подпись:** собственный ключ `CN=Drug` (SHA-256 сертификата

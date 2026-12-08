@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
@@ -46,6 +48,8 @@ object Updater {
 
     private var initialized = false
     private var checker: UpdateChecker = UpdateChecker()
+    private val checkMutex = Mutex()
+    private val downloadMutex = Mutex()
 
     @Synchronized
     fun init(context: Context) {
@@ -116,7 +120,10 @@ object Updater {
     }
 
     /** Блокирующая проверка для WorkManager и тестов. */
-    suspend fun checkNow(context: Context, manual: Boolean): UpdateInfo? {
+    suspend fun checkNow(context: Context, manual: Boolean): UpdateInfo? =
+        checkMutex.withLock { checkNowLocked(context, manual) }
+
+    private suspend fun checkNowLocked(context: Context, manual: Boolean): UpdateInfo? {
         init(context)
         val app = context.applicationContext
         _state.update {
@@ -207,7 +214,10 @@ object Updater {
         }
     }
 
-    private suspend fun downloadNow(context: Context, info: UpdateInfo) {
+    private suspend fun downloadNow(context: Context, info: UpdateInfo) =
+        downloadMutex.withLock { downloadLocked(context, info) }
+
+    private suspend fun downloadLocked(context: Context, info: UpdateInfo) {
         val dest = apkFile(context, info)
         cleanupCache(context, info.versionCode)
         _state.update {
