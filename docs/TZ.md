@@ -1,8 +1,8 @@
 # ТЗ: ИИ-агент «Друг»
 
-- **Версия:** 2.9
-- **Статус:** P0, P1, P2 и P3 реализованы. Готовы аудит, стриминг, расписание, HTML-карточки, настройка поведения, документы, Markdown, голос как инструмент, утренняя и вечерняя сводки, поиск по истории с локальными векторами, календарь, контакты, звонки, SMS, резервные копии, устойчивое кодовое слово, живые настройки, несколько провайдеров, новый дизайн, докачка моделей, редактирование заметок, событийные триггеры, GPS-места, Bluetooth и «в машине», тихие часы, ретраи 429/5xx, автоматическое запоминание фактов, память по сущностям, восстановление прерванных запусков, SSH-серверы, доступ к файлам телефона, настройки безопасности, шифрованные бэкапы, тема виджетов, свой HEX-акцент, параллельные вызовы, пользовательские инструменты create_tool, подагенты с параллельными ветками, встроенный Python (Chaquopy) и собственная подпись release.
-- **Версия приложения:** `3.19-drug` (`versionCode 31`).
+- **Версия:** 2.10
+- **Статус:** P0, P1, P2 и P3 реализованы. Готовы аудит, стриминг, расписание, HTML-карточки, настройка поведения, документы, Markdown, голос как инструмент, утренняя и вечерняя сводки, поиск по истории с локальными векторами, календарь, контакты, звонки, SMS, резервные копии, устойчивое кодовое слово, живые настройки, несколько провайдеров, новый дизайн, докачка моделей, редактирование заметок, событийные триггеры, GPS-места, Bluetooth и «в машине», тихие часы, ретраи 429/5xx, автоматическое запоминание фактов, память по сущностям, восстановление прерванных запусков, SSH-серверы, доступ к файлам телефона, настройки безопасности, шифрованные бэкапы, тема виджетов, свой HEX-акцент, параллельные вызовы, пользовательские инструменты create_tool, подагенты с параллельными ветками, встроенный Python (Chaquopy), время сообщений и скорость ответа и собственная подпись release.
+- **Версия приложения:** `3.20-drug` (`versionCode 32`).
 - **Основание:** [`AGENT.md`](AGENT.md) — разбор текущего состояния и пробелов.
 - **Напоминания и таймеры:** отдельное ТЗ — [`REMINDERS.md`](REMINDERS.md).
 
@@ -155,6 +155,7 @@
 | AG-54 | Подагенты и параллельные ветки (**готово**) | `skills/SubagentSkills.kt`: `run_subagent` — узкая цель, бюджет 2–8 шагов, белый список только чтения/поиска, без вложенности; `run_parallel_branches` — 2–4 ветки одновременно; `allowAsk=false`, запись и MCP недоступны, `trackPending=false` не ломает снимок родителя |
 | AG-55 | Встроенный Python (**готово**) | Chaquopy 17.2 + Python 3.14, инструмент `python_exec`; сеть и процессы по умолчанию отключены и включаются отдельными тумблерами `python_allow_network`/`python_allow_processes`; тумблер «Дать Python все права»; настраиваемые таймаут (1–300 с), лимиты кода, вывода и ошибки; запуск по подтверждению, «Проверить Python»; только 64-битные ABI |
 | AG-56 | Максимальные права инструментов (**готово**) | В диалоге «Инструменты ИИ» кнопки «Разрешить все» и «Спросить всё»: разом меняют режимы всех локальных и пользовательских инструментов; MCP остаётся по своим правилам |
+| AG-57 | Время и скорость сообщений (**готово**) | У каждого сообщения есть время: сегодня `18:42`, вчера `вчера 18:42`, старше `07.12 18:42`. Под ответом ИИ — `18:42 · 142 ток · 8,4 с · 17 ток/с`. Время генерации считается только по вызовам модели, без инструментов; completion-токены берутся из usage, без usage показывается только время и длительность. Хранится в `conversations.json` (`promptTokens`, `completionTokens`, `generationMs`) |
 
 ### P3 — потом
 
@@ -262,7 +263,7 @@ ChatScreen / JarvisService / ScheduleWorker
 | Python-файлы пользователя | `filesDir/python/` (рекомендуется) | код выполняется в процессе; сеть и процессы отключены |
 | Заметки и задачи | `filesDir/notes.json` | у задачи есть `dueAt` (epoch ms, 0 = без срока) |
 | Состояние утренней сводки | `SharedPreferences` `proactive_state` | последний день отправки |
-| Сводка и сообщения ветки | `filesDir/conversations.json` | `summary`, `summaryUpTo`, `messages[]`; у ответа есть `voiceText` |
+| Сводка и сообщения ветки | `filesDir/conversations.json` | `summary`, `summaryUpTo`, `messages[]`; у ответа есть `voiceText`, `promptTokens`, `completionTokens`, `generationMs` |
 | Черновики и последняя ветка | `SharedPreferences` `chat_session` | `draft_<branchId>`, `last_branch` |
 | Трасса запуска | память процесса (`AgentTrace`) | живые шаги текущего запуска |
 | Журнал запусков | `filesDir/runs.json` | `[{id,goal,status,steps,tokens,…}]`, последние 100 |
@@ -366,7 +367,7 @@ ChatScreen / JarvisService / ScheduleWorker
 ## 9. Критерии приёмки
 
 - [x] Сборка `assembleDebug` проходит.
-- [x] JVM-тесты проходят: **259 тестов, 0 падений**, включая `AgentRunnerTest` (7 тестов), `ProviderTest`, `TriggerRulesTest`, `BluetoothTriggerRulesTest`, `FactAutoCaptureTest`, `EntityRepositoryTest`, `EveningSummaryTest`, `PendingRunTest`, `GeoDistanceTest`, `QuietHoursTest`, `SshServerTest`, `SshFormatTest`, `SshClientIntegrationTest` (живой SSH-сервер), `FetchUrlGuardTest`, `PhoneFilesPathTest`, `BackupCryptoTest`, `SecretRedactorTest`, `ToolPolicyTest`, `ToolBatchTest`, `AccentColorsTest`, `CustomToolTest`, `SubagentToolsTest` и ретраи Anthropic/OpenAI.
+- [x] JVM-тесты проходят: **266 тестов, 0 падений**, включая `AgentRunnerTest` (8 тестов), `ProviderTest`, `TriggerRulesTest`, `BluetoothTriggerRulesTest`, `FactAutoCaptureTest`, `EntityRepositoryTest`, `EveningSummaryTest`, `PendingRunTest`, `GeoDistanceTest`, `QuietHoursTest`, `SshServerTest`, `SshFormatTest`, `SshClientIntegrationTest` (живой SSH-сервер), `FetchUrlGuardTest`, `PhoneFilesPathTest`, `BackupCryptoTest`, `SecretRedactorTest`, `ToolPolicyTest`, `ToolBatchTest`, `AccentColorsTest`, `CustomToolTest`, `SubagentToolsTest`, `MessageMetaTest` и ретраи Anthropic/OpenAI.
 - [x] Инструмент вызывается, результат возвращается модели, ответ сохраняется.
 - [x] При исчерпании шагов возвращается отчёт, а не ошибка.
 - [x] Память и правила агента попадают в системный промпт.
@@ -489,6 +490,11 @@ ChatScreen / JarvisService / ScheduleWorker
 - [x] На эмуляторе: `JarvisScreenTest` показывает в разделе Python тумблеры
       «Разрешить сеть», «Разрешить процессы», «Дать Python все права» и поля
       лимитов.
+- [x] JVM: `MessageMetaTest` проверяет время сегодня/вчера/раньше, строку
+      `18:42 · 142 ток · 8,4 с · 17 ток/с`, скрытие токенов без usage и
+      группировку тысяч; `AgentRunnerTest` — usage и время генерации.
+- [x] На эмуляторе: `ChatUiTest` показывает `142 ток`, `8,4 с` и `17 ток/с`
+      под ответом, а скриншот `chat-meta.png` совпадает с макетом.
 - [x] Release подписан собственным сертификатом `CN=Drug` (не debug), проверено
       `apksigner verify --print-certs`.
 - [ ] На устройстве: голосовой запрос проходит через агента. Код `handleQuery`

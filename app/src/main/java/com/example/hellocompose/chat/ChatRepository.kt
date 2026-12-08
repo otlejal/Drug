@@ -37,7 +37,11 @@ data class ChatMessage(
     val documentId: String? = null,
     val documentName: String = "",
     /** Короткая устная версия ответа (инструмент speak). */
-    val voiceText: String = ""
+    val voiceText: String = "",
+    /** Токены и время генерации модели для ответа. */
+    val promptTokens: Int = 0,
+    val completionTokens: Int = 0,
+    val generationMs: Long = 0L
 )
 
 data class Branch(
@@ -178,7 +182,10 @@ object ChatRepository {
         htmlTitle: String = "",
         documentId: String? = null,
         documentName: String = "",
-        voiceText: String = ""
+        voiceText: String = "",
+        promptTokens: Int = 0,
+        completionTokens: Int = 0,
+        generationMs: Long = 0L
     ): Long {
         val ts = System.currentTimeMillis()
         synchronized(lock) {
@@ -204,7 +211,10 @@ object ChatRepository {
                             htmlTitle = htmlTitle,
                             documentId = documentId,
                             documentName = documentName,
-                            voiceText = voiceText
+                            voiceText = voiceText,
+                            promptTokens = promptTokens,
+                            completionTokens = completionTokens,
+                            generationMs = generationMs
                         )
                     )
                 }
@@ -267,7 +277,10 @@ object ChatRepository {
         traceStatus: String = "DONE",
         htmlPath: String? = null,
         htmlTitle: String = "",
-        voiceText: String = ""
+        voiceText: String = "",
+        promptTokens: Int = 0,
+        completionTokens: Int = 0,
+        generationMs: Long = 0L
     ): Branch {
         val active = activeBranchId.value
         val targetId = if (active != null && branch(active) != null) {
@@ -285,7 +298,10 @@ object ChatRepository {
             traceStatus,
             htmlPath = htmlPath,
             htmlTitle = htmlTitle,
-            voiceText = voiceText
+            voiceText = voiceText,
+            promptTokens = promptTokens,
+            completionTokens = completionTokens,
+            generationMs = generationMs
         )
         return branch(targetId) ?: createBranch(question)
     }
@@ -334,6 +350,9 @@ object ChatRepository {
                             .put("documentId", message.documentId)
                             .put("documentName", message.documentName)
                             .put("voiceText", message.voiceText)
+                    .put("promptTokens", message.promptTokens)
+                    .put("completionTokens", message.completionTokens)
+                    .put("generationMs", message.generationMs)
                     )
                 }
                 array.put(
@@ -398,7 +417,10 @@ object ChatRepository {
                                     htmlTitle = m.optString("htmlTitle", ""),
                                     documentId = m.optString("documentId", "").ifBlank { null },
                                     documentName = m.optString("documentName", ""),
-                                    voiceText = m.optString("voiceText", "")
+                                    voiceText = m.optString("voiceText", ""),
+                                    promptTokens = m.optInt("promptTokens", 0),
+                                    completionTokens = m.optInt("completionTokens", 0),
+                                    generationMs = m.optLong("generationMs", 0L)
                                 )
                             )
                         }

@@ -54,6 +54,15 @@ class AgentRunnerTest {
     private fun answerResponse(text: String): String =
         """{"choices":[{"message":{"role":"assistant","content":"$text"}}]}"""
 
+    private fun answerWithUsage(
+        text: String,
+        prompt: Int = 10,
+        completion: Int = 20
+    ): String =
+        """{"choices":[{"message":{"role":"assistant","content":"$text"}}],
+            "usage":{"prompt_tokens":$prompt,"completion_tokens":$completion,
+            "total_tokens":${prompt + completion}}}"""
+
     @Test
     fun runsToolAndReturnsAnswer() = runBlocking {
         server.enqueue(MockResponse().setBody(toolCallResponse("device_info")))
@@ -204,5 +213,24 @@ class AgentRunnerTest {
         assertFalse("запись недоступна подзадаче", body.contains("\"add_task\""))
         assertFalse("сеть не входит в белый список", body.contains("\"web_search\""))
         assertFalse(body.contains("\"mcp__"))
+    }
+
+    @Test
+    fun reportsTokenUsageAndGenerationTime() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setBody(answerWithUsage("Готово", prompt = 12, completion = 34))
+                .setBodyDelay(80, TimeUnit.MILLISECONDS)
+        )
+
+        val result = AgentRunner.run(
+            client = AiClient(FakeRepository(settings())),
+            settings = settings(),
+            question = "сколько токенов"
+        )
+
+        assertEquals(12, result.promptTokens)
+        assertEquals(34, result.completionTokens)
+        assertTrue("время генерации ${result.generationMs} мс", result.generationMs >= 50)
     }
 }

@@ -104,7 +104,11 @@ object AgentRunner {
         val runId: String,
         val html: HtmlArtifact? = null,
         /** Короткая устная версия, заданная инструментом speak. */
-        val speech: String? = null
+        val speech: String? = null,
+        val promptTokens: Int = 0,
+        val completionTokens: Int = 0,
+        /** Время генерации модели без инструментов, мс. */
+        val generationMs: Long = 0L
     )
 
     /** Вызов из ответа модели, подготовленный к выполнению. */
@@ -150,6 +154,7 @@ object AgentRunner {
         val steps = mutableListOf<Step>()
         val startedAt = System.currentTimeMillis()
         val usage = UsageCounter()
+        var generationMs = 0L
         var html: HtmlArtifact? = null
         var speech: String? = null
 
@@ -297,7 +302,8 @@ object AgentRunner {
                 if (System.currentTimeMillis() - startedAt > limits.maxSeconds * 1_000L) {
                     return@withContext finalize(
                         client, settings, messages, limits, steps, writtenFiles, runId, traceKey,
-                        onUsage = usage::add,
+                        usage = usage,
+                        generationMs = generationMs,
                         onAnswer = { record(AgentTrace.STATUS_BUDGET, it) },
                         html = html,
                         speech = speech
@@ -305,9 +311,11 @@ object AgentRunner {
                 }
                 rounds += 1
 
+                val llmStarted = System.currentTimeMillis()
                 val response = client.chatStream(settings, messages, toolsArray) { delta ->
                     if (traceKey != null) AgentTrace.appendStream(traceKey, delta)
                 }
+                generationMs += System.currentTimeMillis() - llmStarted
                 usage.add(response)
                 val message = client.firstMessage(response)
                 val rawContent = message.optString("content")
@@ -326,7 +334,10 @@ object AgentRunner {
                         status = AgentTrace.STATUS_DONE,
                         runId = runId,
                         html = html,
-                        speech = speech
+                        speech = speech,
+                        promptTokens = usage.promptTokens,
+                        completionTokens = usage.completionTokens,
+                        generationMs = generationMs
                     )
                 }
 
@@ -435,7 +446,8 @@ object AgentRunner {
 
             finalize(
                 client, settings, messages, limits, steps, writtenFiles, runId, traceKey,
-                onUsage = usage::add,
+                usage = usage,
+                generationMs = generationMs,
                 onAnswer = { record(AgentTrace.STATUS_BUDGET, it) },
                 html = html,
                 speech = speech
@@ -484,7 +496,8 @@ object AgentRunner {
         writtenFiles: List<String>,
         runId: String,
         traceKey: String?,
-        onUsage: (JSONObject) -> Unit,
+        usage: UsageCounter,
+        generationMs: Long,
         onAnswer: (String) -> Unit,
         html: HtmlArtifact? = null,
         speech: String? = null
@@ -502,13 +515,15 @@ object AgentRunner {
                 )
         )
 
+        val finalStarted = System.currentTimeMillis()
         val answer = runCatching {
             val response = client.chat(settings, finalMessages, null, maxTokens = 300)
-            onUsage(response)
+            usage.add(response)
             SecretRedactor.redact(
                 client.firstMessage(response).optString("content").trim().ifBlank { "Готово." }
             )
         }.getOrElse { localSummary(steps, budget) }
+        val totalGenerationMs = generationMs + (System.currentTimeMillis() - finalStarted)
 
         onAnswer(answer)
         if (traceKey != null) AgentTrace.finish(traceKey, AgentTrace.STATUS_BUDGET, answer)
@@ -519,7 +534,10 @@ object AgentRunner {
             status = AgentTrace.STATUS_BUDGET,
             runId = runId,
             html = html,
-            speech = speech
+            speech = speech,
+            promptTokens = usage.promptTokens,
+            completionTokens = usage.completionTokens,
+            generationMs = totalGenerationMs
         )
     }
 

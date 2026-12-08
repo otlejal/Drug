@@ -1,9 +1,9 @@
-> **⬇️ [Скачать последний APK — 3.19-drug](https://github.com/otlejal/Drug/raw/redesign/mobile/dist/Drug-3.19-drug.apk)**<br>
-> Android 7.0+ · только 64-бит · 78,1 МБ · SHA256 `7EE93C4230DF6EB0BB74C6E7710DFE0F2692EF9478382F1AF978C66FCC406D31`
+> **⬇️ [Скачать последний APK — 3.20-drug](https://github.com/otlejal/Drug/raw/redesign/mobile/dist/Drug-3.20-drug.apk)**<br>
+> Android 7.0+ · только 64-бит · 78,1 МБ · SHA256 `F57849B79D767C6E4AAD9363DC3454E0B296025E83CD033C5EC1CD84B71EA4F9`
 >
 > ⚠️ Подпись сменилась в 3.13: если у вас 3.12 или раньше, обновление поверх
-> невозможно. Сделайте «Экспорт в JSON», удалите приложение, установите 3.19
-> и импортируйте бэкап. С 3.13 на 3.19 обновление обычное.
+> невозможно. Сделайте «Экспорт в JSON», удалите приложение, установите 3.20
+> и импортируйте бэкап. С 3.13 на 3.20 обновление обычное.
 
 # Друг (Jarvis)
 
@@ -244,11 +244,11 @@ scripts/                           env / build / test / emulator
 
 ## Текущий релиз
 
-- **Версия:** `3.19-drug` (`versionCode 31`)
-- **Файл:** [`dist/Drug-3.19-drug.apk`](dist/Drug-3.19-drug.apk)
+- **Версия:** `3.20-drug` (`versionCode 32`)
+- **Файл:** [`dist/Drug-3.20-drug.apk`](dist/Drug-3.20-drug.apk)
 - **Размер:** 54,2 МБ
-- **SHA256:** `7EE93C4230DF6EB0BB74C6E7710DFE0F2692EF9478382F1AF978C66FCC406D31`
-- **Тесты:** 259 JVM-тестов и 60 instrumented-тестов, падений нет.
+- **SHA256:** `F57849B79D767C6E4AAD9363DC3454E0B296025E83CD033C5EC1CD84B71EA4F9`
+- **Тесты:** 266 JVM-тестов и 62 instrumented-теста, падений нет.
 - **Подпись:** собственный ключ `CN=Drug` (SHA-256 сертификата
   `a82a8f7934d3314f9b2922b9d7a4e27f3ef194af2351a1a2fc334ca80491c2ef`).
 

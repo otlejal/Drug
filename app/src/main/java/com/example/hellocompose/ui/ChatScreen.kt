@@ -108,6 +108,7 @@ import com.example.hellocompose.chat.MessageStep
 import com.example.hellocompose.customtools.CustomToolStore
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.ui.components.OcMenuButton
+import com.example.hellocompose.ui.theme.MonoFamily
 import com.example.hellocompose.ui.theme.OcTheme
 import com.example.hellocompose.documents.DocumentAttachment
 import com.example.hellocompose.documents.DocumentImporter
@@ -127,8 +128,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import androidx.core.content.FileProvider
 import java.io.File
@@ -588,7 +587,10 @@ private fun BranchChat(
                 reply.status,
                 htmlPath = reply.html?.path,
                 htmlTitle = reply.html?.title.orEmpty(),
-                voiceText = reply.speech.orEmpty()
+                voiceText = reply.speech.orEmpty(),
+                promptTokens = reply.promptTokens,
+                completionTokens = reply.completionTokens,
+                generationMs = reply.generationMs
             )
         }
     }
@@ -614,7 +616,10 @@ private fun BranchChat(
                 reply.status,
                 htmlPath = reply.html?.path,
                 htmlTitle = reply.html?.title.orEmpty(),
-                voiceText = reply.speech.orEmpty()
+                voiceText = reply.speech.orEmpty(),
+                promptTokens = reply.promptTokens,
+                completionTokens = reply.completionTokens,
+                generationMs = reply.generationMs
             )
         }
     }
@@ -638,7 +643,10 @@ private fun BranchChat(
                 reply.status,
                 htmlPath = reply.html?.path,
                 htmlTitle = reply.html?.title.orEmpty(),
-                voiceText = reply.speech.orEmpty()
+                voiceText = reply.speech.orEmpty(),
+                promptTokens = reply.promptTokens,
+                completionTokens = reply.completionTokens,
+                generationMs = reply.generationMs
             )
         }
     }
@@ -723,8 +731,11 @@ private fun BranchChat(
                             null
                         }
                     )
-                    if (message.role == "assistant" && message.steps.isNotEmpty()) {
-                        MessageTrace(message)
+                    if (message.role == "assistant") {
+                        if (message.steps.isNotEmpty()) {
+                            MessageTrace(message)
+                        }
+                        MessageMetaLine(message)
                     }
                 }
             }
@@ -952,7 +963,10 @@ private fun BranchChat(
                             reply.status,
                             htmlPath = reply.html?.path,
                             htmlTitle = reply.html?.title.orEmpty(),
-                            voiceText = reply.speech.orEmpty()
+                            voiceText = reply.speech.orEmpty(),
+                            promptTokens = reply.promptTokens,
+                            completionTokens = reply.completionTokens,
+                            generationMs = reply.generationMs
                         )
                     }
                 },
@@ -984,6 +998,19 @@ private fun MessageTrace(message: ChatMessage) {
         open = open,
         onToggle = { open = !open },
         onStop = {}
+    )
+}
+
+/** Время сообщения и скорость ответа: «18:42 · 142 ток · 8,4 с · 17 ток/с». */
+@Composable
+private fun MessageMetaLine(message: ChatMessage) {
+    val text = com.example.hellocompose.chat.MessageMeta.line(message)
+    if (text.isBlank()) return
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFamily),
+        color = if (OcTheme.colors.isDark) OcTheme.colors.textFaint else OcTheme.colors.textMuted,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
     )
 }
 
@@ -1417,6 +1444,15 @@ private fun MessageBubble(
                         color = colors.userBubbleText.copy(alpha = 0.7f)
                     )
                     body()
+                    val time = com.example.hellocompose.chat.MessageMeta.time(message.ts)
+                    if (time.isNotBlank()) {
+                        Text(
+                            time,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.userBubbleText.copy(alpha = 0.7f),
+                            modifier = Modifier.align(Alignment.End)
+                        )
+                    }
                 }
             }
         }

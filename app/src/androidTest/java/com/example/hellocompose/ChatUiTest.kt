@@ -1,11 +1,15 @@
 package com.example.hellocompose
 
 import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -16,11 +20,13 @@ import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.ui.ChatShell
 import com.example.hellocompose.ui.theme.JarvisTheme
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.FileOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class ChatUiTest {
@@ -88,5 +94,78 @@ class ChatUiTest {
 
         composeRule.onNodeWithTag("html_fullscreen").performClick()
         composeRule.onNodeWithText("Закрыть").assertIsDisplayed().performClick()
+    }
+
+    @Test
+    fun showsAnswerSpeedAndTokens() {
+        ChatRepository.addMessage(
+            branchId,
+            "assistant",
+            "Ответ со статистикой",
+            autoTitle = false,
+            completionTokens = 142,
+            generationMs = 8_400
+        )
+        composeRule.setContent {
+            JarvisTheme(darkTheme = true) {
+                ChatShell(
+                    settings = JarvisSettings(apiKey = "sk-test"),
+                    onOpenSettings = {},
+                    onOpenNotes = {},
+                    onOpenSchedules = {},
+                    onSaveToolModes = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("142 ток", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("8,4 с", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("17 ток/с", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun capturesMessageMetaScreenshot() {
+        val shotBranch = ChatRepository.createBranch("добавь задачу заехать бабушке")
+        try {
+            ChatRepository.addMessage(
+                shotBranch.id,
+                "user",
+                "добавь задачу заехать бабушке",
+                autoTitle = false
+            )
+            ChatRepository.addMessage(
+                shotBranch.id,
+                "assistant",
+                "Готово. Задача добавлена в список дел:\n\n" +
+                    "Заехать к бабушке — без срока\n\n" +
+                    "Срок не указал, чтобы не придумывать дату за вас.",
+                autoTitle = false,
+                completionTokens = 142,
+                generationMs = 8_400
+            )
+            ChatRepository.activeBranchId.value = shotBranch.id
+            composeRule.setContent {
+                JarvisTheme(darkTheme = true) {
+                    ChatShell(
+                        settings = JarvisSettings(apiKey = "sk-test"),
+                        onOpenSettings = {},
+                        onOpenNotes = {},
+                        onOpenSchedules = {},
+                        onSaveToolModes = {}
+                    )
+                }
+            }
+            composeRule.waitForIdle()
+
+            val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+            val file = File(context.getExternalFilesDir(null), "chat-meta.png")
+            FileOutputStream(file).use {
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+            assertTrue(bitmap.width > 0 && file.length() > 0)
+        } finally {
+            ChatRepository.activeBranchId.value = branchId
+            ChatRepository.deleteBranch(shotBranch.id)
+        }
     }
 }
