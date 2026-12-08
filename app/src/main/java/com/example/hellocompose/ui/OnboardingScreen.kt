@@ -1,6 +1,7 @@
 package com.example.hellocompose.ui
 
 import android.Manifest
+import com.example.hellocompose.ui.components.OcFilterChip
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -166,7 +167,7 @@ fun OnboardingScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 ProviderPresets.all.take(3).forEach { preset ->
-                    androidx.compose.material3.FilterChip(
+                    OcFilterChip(
                         selected = providerName == preset.name &&
                             protocol == preset.protocol &&
                             baseUrl == preset.baseUrl,

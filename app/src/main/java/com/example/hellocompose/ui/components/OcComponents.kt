@@ -200,6 +200,27 @@ fun OcBadge(
 }
 
 @Composable
+fun OcFilterChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = OcTheme.colors
+    androidx.compose.material3.FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = label,
+        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+            selectedContainerColor = colors.bgAccent,
+            selectedLabelColor = colors.onAccent,
+            selectedLeadingIconColor = colors.onAccent
+        ),
+        modifier = modifier
+    )
+}
+
+@Composable
 fun OcSegmented(
     options: List<Pair<String, String>>,
     selected: String,
@@ -220,7 +241,7 @@ fun OcSegmented(
                 modifier = Modifier
                     .weight(1f)
                     .background(
-                        if (active) colors.bgBase else Color.Transparent,
+                        if (active) colors.bgAccent else Color.Transparent,
                         RoundedCornerShape(8.dp)
                     )
                     .clickable { onSelect(value) }
@@ -232,7 +253,7 @@ fun OcSegmented(
                     fontSize = 11.5.sp,
                     lineHeight = 15.sp,
                     fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
-                    color = if (active) colors.textBase else colors.textMuted,
+                    color = if (active) colors.onAccent else colors.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

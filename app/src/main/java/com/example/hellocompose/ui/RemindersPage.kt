@@ -1,6 +1,7 @@
 package com.example.hellocompose.ui
 
 import android.Manifest
+import com.example.hellocompose.ui.components.OcFilterChip
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
@@ -344,12 +345,12 @@ fun ReminderDialog(
                     modifier = Modifier.fillMaxWidth().testTag("reminder_text")
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
+                    OcFilterChip(
                         selected = kind == ReminderKind.REMINDER,
                         onClick = { kind = ReminderKind.REMINDER },
                         label = { Text("Напоминание") }
                     )
-                    FilterChip(
+                    OcFilterChip(
                         selected = kind == ReminderKind.TIMER,
                         onClick = { kind = ReminderKind.TIMER },
                         label = { Text("Таймер") }
@@ -363,7 +364,7 @@ fun ReminderDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         listOf(1, 5, 10, 15, 30, 60).forEach { minutes ->
-                            FilterChip(
+                            OcFilterChip(
                                 selected = timerMinutes == minutes,
                                 onClick = { timerMinutes = minutes },
                                 label = { Text("$minutes мин") }
@@ -384,7 +385,7 @@ fun ReminderDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         listOf(1, 5, 10, 30, 60).forEach { minutes ->
-                            FilterChip(
+                            OcFilterChip(
                                 selected = !useCustomTime && quickMinutes == minutes,
                                 onClick = {
                                     useCustomTime = false
@@ -423,7 +424,7 @@ fun ReminderDialog(
                             RepeatMode.WEEKLY to "Свои дни",
                             RepeatMode.INTERVAL to "Интервал"
                         ).forEach { (mode, label) ->
-                            FilterChip(
+                            OcFilterChip(
                                 selected = repeat == mode,
                                 onClick = { repeat = mode },
                                 label = { Text(label) }
@@ -438,7 +439,7 @@ fun ReminderDialog(
                             val names = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
                             names.forEachIndexed { index, name ->
                                 val day = index + 1
-                                FilterChip(
+                                OcFilterChip(
                                     selected = weekdays.contains(day),
                                     onClick = {
                                         weekdays = if (weekdays.contains(day)) weekdays - day

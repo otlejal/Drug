@@ -1,6 +1,7 @@
 package com.example.hellocompose.ui
 
 import android.Manifest
+import com.example.hellocompose.ui.components.OcFilterChip
 import android.app.TimePickerDialog
 import android.content.Context
 import android.os.Build
@@ -484,17 +485,17 @@ private fun ScheduleEditor(
 
                 Text("Повтор", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
+                    OcFilterChip(
                         selected = repeat == ScheduleRepeat.DAILY,
                         onClick = { repeat = ScheduleRepeat.DAILY },
                         label = { Text("Ежедневно") }
                     )
-                    FilterChip(
+                    OcFilterChip(
                         selected = repeat == ScheduleRepeat.WEEKDAYS,
                         onClick = { repeat = ScheduleRepeat.WEEKDAYS },
                         label = { Text("Будни") }
                     )
-                    FilterChip(
+                    OcFilterChip(
                         selected = repeat == ScheduleRepeat.CUSTOM,
                         onClick = { repeat = ScheduleRepeat.CUSTOM },
                         label = { Text("Свои дни") }
@@ -509,7 +510,7 @@ private fun ScheduleEditor(
                         listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
                             .forEachIndexed { index, label ->
                                 val day = index + 1
-                                FilterChip(
+                                OcFilterChip(
                                     selected = day in days,
                                     onClick = {
                                         days = if (day in days) days - day else days + day
