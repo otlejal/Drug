@@ -52,8 +52,8 @@ $env:PATH="$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:LOCALAPPDATA
 |---|---|
 | Версия | `3.27-drug` (`versionCode 39`) |
 | APK | `dist/Drug-3.27-drug.apk`, 78,1 МБ |
-| SHA256 | `45D740C0AF01496874A48E0FF46747467A9B213717B1130F0FF077D53D99F4BC` |
-| Тесты | **281 JVM**, **67 instrumented** (4 Vosk пропускаются без модели) |
+| SHA256 | `8A542C4D9A4B4B2E776B70C62F9E89CB2B7A4207220A372D95ABFD1A82388775` |
+| Тесты | **282 JVM**, **67 instrumented** (4 Vosk пропускаются без модели) |
 | Эмулятор | `Pixel_API35`, установлена 3.27 |
 | Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), установлена 3.27 |
 | Подпись | собственный keystore `CN=Drug`, обновления с 3.13 обычные |
@@ -207,7 +207,7 @@ Chat / голос / расписание
 ## 10. Definition of Done
 
 - `assembleDebug` и `assembleRelease` проходят.
-- JVM-тесты: **281+, 0 падений**.
+- JVM-тесты: **282+, 0 падений**.
 - Instrumented: **67+, 0 падений** (4 Vosk могут пропускаться).
 - Приложение запускается на `Pixel_API35`, в `logcat -b crash` нет падений.
 - Если менялся экран — есть скриншот из приложения или обновлён макет.
@@ -242,8 +242,10 @@ Chat / голос / расписание
 - **Google Play не любит `REQUEST_INSTALL_PACKAGES` и `MANAGE_EXTERNAL_STORAGE`:**
   для Play-сборки автообновление и доступ ко всем файлам нужно отключить
   (или заменить на Play In-App Updates) и описать политику.
-- **`dist/latest.json` кэшируется GitHub CDN** на несколько минут. После пуша
-  проверь `curl -L` и подожди обновления кэша; принудительно — параметр `?t=`.
+- **`dist/latest.json` через raw-ссылку кэшируется GitHub CDN** на несколько
+  минут. Приложение сначала спрашивает GitHub API (`contents?ref=main`), а raw
+  использует как резерв; если версия не появилась сразу — подожди или проверь
+  `curl -L` с `?t=`.
 - **Автообновление не может быть тихим.** Системный установщик всегда требует
   подтверждения; `REQUEST_INSTALL_PACKAGES` лишь разрешает открыть его.
 - **Макеты большие:** `fonts.css` ~1.8 МБ (data URI), `chat-meta.html` ~1.8 МБ.

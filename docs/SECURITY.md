@@ -581,7 +581,7 @@ debug-ключом.
 | Файлы телефона вживую | `PhoneFilesLiveTest` (нужен выданный доступ) |
 | Безопасность, FLAG_SECURE, шифрованный бэкап в UI | `JarvisScreenTest`, `FilesScreenTest` |
 
-Всего: **281 JVM-тест** и **67 instrumented-тестов** (4 Vosk-теста
+Всего: **282 JVM-теста** и **67 instrumented-тестов** (4 Vosk-теста
 пропускаются без модели).
 
 ---

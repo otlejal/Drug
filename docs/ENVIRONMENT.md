@@ -144,7 +144,8 @@ RealTimeProtectionEnabled` должно быть `True, True`.
 
 Скрипт читает `versionCode`/`versionName` из `app/build.gradle.kts`, считает
 SHA-256 и размер APK. Приложение запрашивает
-`https://raw.githubusercontent.com/otlejal/Drug/main/dist/latest.json`,
+`https://api.github.com/repos/otlejal/Drug/contents/dist/latest.json?ref=main`
+(с резервной raw-ссылкой, если API недоступен или исчерпан лимит),
 сравнивает `versionCode` и качает APK только с GitHub по HTTPS.
 
 ## Чего сознательно нет

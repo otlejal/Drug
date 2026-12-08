@@ -9,7 +9,7 @@
 | **JVM (unit)** | `app/src/test/java/…` | секунды | логику без Android: промпты, цикл агента, парсинг, планировщики, HTML, документы |
 | **Instrumented** | `app/src/androidTest/java/…` | ~1 мин | реальный Compose-UI и Vosk на эмуляторе |
 
-Текущее состояние: **281 JVM-тест, 0 падений** и **67 instrumented-тестов, 0 падений**
+Текущее состояние: **282 JVM-теста, 0 падений** и **67 instrumented-тестов, 0 падений**
 на эмуляторе `Pixel_API35`. На Xiaomi/HyperOS instrumented-тесты блокируются системой —
 гонять на эмуляторе.
 
@@ -65,8 +65,8 @@
 | `skills/CommunicationRoutesTest` | 5 | номер/имя, нормализация, tel/sms URI, совпадение по номеру, конец события |
 | `backup/BackupManagerTest` | 6 | разбор бэкапа, версия, обязательные секции, счётчики, пустой бэкап |
 | `update/UpdateInfoTest` | 9 | разбор манифеста, HTTPS и хосты GitHub, SHA-256, лимит размера, сравнение версий, JSON туда-обратно |
-| `update/UpdateCheckerTest` | 6 | MockWebServer: манифест, 404, битый JSON, скачивание с проверкой SHA-256, удаление при расхождении, запрет чужого URL |
-| **Итого** | **281** | |
+| `update/UpdateCheckerTest` | 7 | MockWebServer: манифест, резервная raw-ссылка, 404, битый JSON, скачивание с проверкой SHA-256, удаление при расхождении, запрет чужого URL |
+| **Итого** | **282** | |
 
 Вспомогательный файл `ai/FakeRepository.kt` — фейковый источник настроек для
 `AgentRunnerTest`.

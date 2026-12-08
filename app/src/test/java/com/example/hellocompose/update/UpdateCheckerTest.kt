@@ -56,23 +56,47 @@ class UpdateCheckerTest {
                 manifest("https://github.com/otlejal/Drug/raw/main/dist/Drug-3.27-drug.apk")
             )
         )
-        val checker = UpdateChecker(manifestUrl = server.url("/latest.json").toString())
+        val checker = UpdateChecker(
+            manifestUrl = server.url("/latest.json").toString(),
+            fallbackManifestUrl = ""
+        )
         val info = checker.fetch()
         assertEquals(39, info?.versionCode)
         assertEquals("3.27-drug", info?.versionName)
     }
 
     @Test
+    fun fallsBackToRawWhenApiFails() {
+        server.enqueue(MockResponse().setResponseCode(403))
+        server.enqueue(
+            MockResponse().setBody(
+                manifest("https://github.com/otlejal/Drug/raw/main/dist/Drug-3.27-drug.apk")
+            )
+        )
+        val checker = UpdateChecker(
+            manifestUrl = server.url("/api.json").toString(),
+            fallbackManifestUrl = server.url("/raw.json").toString()
+        )
+        assertEquals(39, checker.fetch()?.versionCode)
+    }
+
+    @Test
     fun returnsNullOnServerError() {
         server.enqueue(MockResponse().setResponseCode(404))
-        val checker = UpdateChecker(manifestUrl = server.url("/latest.json").toString())
+        val checker = UpdateChecker(
+            manifestUrl = server.url("/latest.json").toString(),
+            fallbackManifestUrl = ""
+        )
         assertNull(checker.fetch())
     }
 
     @Test
     fun returnsNullOnBrokenJson() {
         server.enqueue(MockResponse().setBody("{oops"))
-        val checker = UpdateChecker(manifestUrl = server.url("/latest.json").toString())
+        val checker = UpdateChecker(
+            manifestUrl = server.url("/latest.json").toString(),
+            fallbackManifestUrl = ""
+        )
         assertNull(checker.fetch())
     }
 
@@ -91,7 +115,7 @@ class UpdateCheckerTest {
         val dest = File(folder.root, "updates/app.apk")
         val progress = mutableListOf<Float>()
 
-        UpdateChecker(manifestUrl = url, urlValidator = { true })
+        UpdateChecker(manifestUrl = url, fallbackManifestUrl = "", urlValidator = { true })
             .download(info, dest) { progress += it }
 
         assertTrue(dest.exists())
@@ -113,7 +137,7 @@ class UpdateCheckerTest {
             sizeBytes = bytes.size.toLong()
         )
         val dest = File(folder.root, "updates/bad.apk")
-        val checker = UpdateChecker(manifestUrl = url, urlValidator = { true })
+        val checker = UpdateChecker(manifestUrl = url, fallbackManifestUrl = "", urlValidator = { true })
 
         assertThrows(RuntimeException::class.java) {
             checker.download(info, dest)

@@ -374,7 +374,7 @@ ChatScreen / JarvisService / ScheduleWorker
 ## 9. Критерии приёмки
 
 - [x] Сборка `assembleDebug` проходит.
-- [x] JVM-тесты проходят: **281 тест, 0 падений**, включая `AgentRunnerTest` (8 тестов), `ProviderTest`, `TriggerRulesTest`, `BluetoothTriggerRulesTest`, `FactAutoCaptureTest`, `EntityRepositoryTest`, `EveningSummaryTest`, `PendingRunTest`, `GeoDistanceTest`, `QuietHoursTest`, `SshServerTest`, `SshFormatTest`, `SshClientIntegrationTest` (живой SSH-сервер), `FetchUrlGuardTest`, `PhoneFilesPathTest`, `BackupCryptoTest`, `SecretRedactorTest`, `ToolPolicyTest`, `ToolBatchTest`, `AccentColorsTest`, `CustomToolTest`, `SubagentToolsTest`, `MessageMetaTest`, `UpdateInfoTest`, `UpdateCheckerTest` (MockWebServer) и ретраи Anthropic/OpenAI.
+- [x] JVM-тесты проходят: **282 теста, 0 падений**, включая `AgentRunnerTest` (8 тестов), `ProviderTest`, `TriggerRulesTest`, `BluetoothTriggerRulesTest`, `FactAutoCaptureTest`, `EntityRepositoryTest`, `EveningSummaryTest`, `PendingRunTest`, `GeoDistanceTest`, `QuietHoursTest`, `SshServerTest`, `SshFormatTest`, `SshClientIntegrationTest` (живой SSH-сервер), `FetchUrlGuardTest`, `PhoneFilesPathTest`, `BackupCryptoTest`, `SecretRedactorTest`, `ToolPolicyTest`, `ToolBatchTest`, `AccentColorsTest`, `CustomToolTest`, `SubagentToolsTest`, `MessageMetaTest`, `UpdateInfoTest`, `UpdateCheckerTest` (MockWebServer) и ретраи Anthropic/OpenAI.
 - [x] Инструмент вызывается, результат возвращается модели, ответ сохраняется.
 - [x] При исчерпании шагов возвращается отчёт, а не ошибка.
 - [x] Память и правила агента попадают в системный промпт.

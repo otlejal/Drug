@@ -379,9 +379,9 @@ AudioRecord 16 кГц mono
 - Манифест [`dist/latest.json`](../dist/latest.json) лежит рядом с APK и хранит
   `versionCode`, `versionName`, `apkUrl`, `sha256`, `sizeBytes`, `publishedAt`
   и `notes`. Его создаёт `scripts/latest.ps1`.
-- `update/UpdateChecker` читает манифест, сравнивает `versionCode` и качает APK
-  только с GitHub по HTTPS. Размер и SHA-256 проверяются; при расхождении файл
-  удаляется и не устанавливается.
+- `update/UpdateChecker` читает манифест через GitHub API (raw — резерв),
+  сравнивает `versionCode` и качает APK только с GitHub по HTTPS. Размер и
+  SHA-256 проверяются; при расхождении файл удаляется и не устанавливается.
 - `update/Updater` держит состояние экрана и прогресс, устанавливает APK через
   `FileProvider` и `ACTION_VIEW`. `UpdateWorker` проверяет раз в 12 часов,
   `UpdateNotifier` показывает уведомление.

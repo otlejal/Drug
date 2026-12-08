@@ -13,15 +13,28 @@ import java.util.concurrent.TimeUnit
 class UpdateChecker(
     private val client: OkHttpClient = defaultClient(),
     private val manifestUrl: String = DEFAULT_MANIFEST_URL,
+    private val fallbackManifestUrl: String = FALLBACK_MANIFEST_URL,
     private val urlValidator: (String) -> Boolean = UpdateInfo::isAllowedUrl
 ) {
 
-    /** Возвращает описание последней сборки или null, если не удалось прочитать. */
+    /**
+     * Возвращает описание последней сборки или null, если не удалось прочитать.
+     *
+     * Основной источник — GitHub API: он отдаёт ветку без задержки CDN.
+     * Если API недоступен (лимит запросов, сеть), пробуем raw-ссылку.
+     */
     fun fetch(): UpdateInfo? {
+        fetchFrom(manifestUrl, "application/vnd.github.raw")?.let { return it }
+        if (fallbackManifestUrl.isBlank()) return null
+        return fetchFrom(fallbackManifestUrl, "application/json")
+    }
+
+    private fun fetchFrom(url: String, accept: String): UpdateInfo? {
+        if (url.isBlank()) return null
         val request = Request.Builder()
-            .url(manifestUrl)
+            .url(url)
             .header("Cache-Control", "no-cache")
-            .header("Accept", "application/json")
+            .header("Accept", accept)
             .build()
         return runCatching {
             client.newCall(request).execute().use { response ->
@@ -95,6 +108,8 @@ class UpdateChecker(
 
     companion object {
         const val DEFAULT_MANIFEST_URL =
+            "https://api.github.com/repos/otlejal/Drug/contents/dist/latest.json?ref=main"
+        const val FALLBACK_MANIFEST_URL =
             "https://raw.githubusercontent.com/otlejal/Drug/main/dist/latest.json"
 
         private const val MAX_MANIFEST_CHARS = 64_000
