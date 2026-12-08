@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -32,6 +34,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.hellocompose.ui.theme.OcSpacing
 import com.example.hellocompose.ui.theme.OcTheme
 
@@ -45,8 +48,8 @@ fun OcCard(
     val clickable = if (onClick == null) modifier else modifier.clickable(onClick = onClick)
     Surface(
         modifier = clickable,
-        shape = MaterialTheme.shapes.large,
-        color = colors.bgBase,
+        shape = RoundedCornerShape(12.dp),
+        color = colors.layer01,
         border = BorderStroke(1.dp, colors.borderBase),
         content = content
     )
@@ -82,14 +85,14 @@ fun OcListRow(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = OcSpacing.lg, vertical = OcSpacing.md),
+            .padding(horizontal = OcSpacing.lg, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
             Box(
                 modifier = Modifier
-                    .size(32.dp)
-                    .background(colors.layer02, CircleShape),
+                    .size(33.dp)
+                    .background(colors.layer02, RoundedCornerShape(9.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(icon, contentDescription = null, tint = colors.iconMuted, modifier = Modifier.size(18.dp))
@@ -99,8 +102,8 @@ fun OcListRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
+                fontSize = 14.5.sp,
+                lineHeight = 19.sp,
                 color = colors.textBase,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -108,7 +111,8 @@ fun OcListRow(
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
                     color = colors.textMuted,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -118,7 +122,7 @@ fun OcListRow(
         if (!value.isNullOrBlank()) {
             Text(
                 text = value,
-                style = MaterialTheme.typography.bodySmall,
+                fontSize = 11.5.sp,
                 color = colors.textMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -128,6 +132,14 @@ fun OcListRow(
         if (trailing != null) {
             Spacer(Modifier.width(OcSpacing.sm))
             trailing()
+        } else if (onClick != null) {
+            Spacer(Modifier.width(OcSpacing.xs))
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = colors.textFaint,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
@@ -143,19 +155,21 @@ fun OcSwitchRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = OcSpacing.lg, vertical = OcSpacing.md),
+            .padding(horizontal = OcSpacing.lg, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
+                fontSize = 14.5.sp,
+                lineHeight = 19.sp,
                 color = OcTheme.colors.textBase
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
                     color = OcTheme.colors.textMuted
                 )
             }
@@ -220,8 +234,8 @@ fun OcTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = OcSpacing.sm),
+                .height(60.dp)
+                .padding(horizontal = OcSpacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (onBack != null) {
@@ -238,7 +252,11 @@ fun OcTopBar(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 19.sp,
+                        lineHeight = 24.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
                     color = colors.textBase,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -246,8 +264,11 @@ fun OcTopBar(
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textFaint,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp
+                        ),
+                        color = colors.textMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -294,8 +315,8 @@ fun OcScreenHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = OcSpacing.sm),
+                .height(60.dp)
+                .padding(horizontal = OcSpacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (onMenu != null) {
@@ -306,7 +327,11 @@ fun OcScreenHeader(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 19.sp,
+                        lineHeight = 24.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
                     color = colors.textBase,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -314,8 +339,11 @@ fun OcScreenHeader(
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textFaint,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp
+                        ),
+                        color = colors.textMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

@@ -91,6 +91,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hellocompose.ai.AgentRunner
 import com.example.hellocompose.ai.AgentTrace
@@ -218,7 +219,7 @@ fun ChatShell(
                 .navigationBarsPadding()
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OcMenuButton(
@@ -228,8 +229,13 @@ fun ChatShell(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = branch?.title ?: "Ветки диалога",
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontSize = 19.sp,
+                            lineHeight = 24.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                     if (branch != null) {
                         val provider = settings.providerById(branch.providerId)
@@ -241,7 +247,7 @@ fun ChatShell(
                         }
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             modifier = Modifier.clickable { showModelPicker = true }
@@ -855,12 +861,12 @@ private fun BranchChat(
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = OcTheme.colors.bgBase,
+            shape = CircleShape,
+            color = OcTheme.colors.layer01,
             border = BorderStroke(1.dp, OcTheme.colors.borderBase)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box {
@@ -868,7 +874,9 @@ private fun BranchChat(
                         onClick = { attachMenuOpen = true },
                         enabled = !sending && !importingDocument,
                         modifier = Modifier.testTag("chat_attach")
-                    ) { Text("📎", style = MaterialTheme.typography.titleLarge) }
+                    ) {
+                        Text("📎", style = MaterialTheme.typography.titleLarge)
+                    }
                     DropdownMenu(
                         expanded = attachMenuOpen,
                         onDismissRequest = { attachMenuOpen = false }

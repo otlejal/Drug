@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.size
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -136,9 +137,21 @@ fun OnboardingScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
+            "ДРУГ",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .background(
+                    MaterialTheme.colorScheme.primaryContainer,
+                    RoundedCornerShape(50)
+                )
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+        Text(
             "Привет, я Друг",
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold
+            fontSize = 25.sp,
+            lineHeight = 31.sp,
+            fontWeight = FontWeight.SemiBold
         )
         Text(
             "Настроим за минуту: подключим ИИ, скачаем компактную модель и выдадим разрешения. " +
@@ -480,12 +493,14 @@ private fun OnboardingCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             MaterialTheme.colorScheme.outlineVariant
         ),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        )
     ) {
         Column(
             Modifier.padding(16.dp),

@@ -1,17 +1,22 @@
 package com.example.hellocompose
 
+import android.graphics.Bitmap
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.hellocompose.ui.theme.JarvisTheme
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.customtools.CustomToolStore
 import com.example.hellocompose.memory.EntityRepository
@@ -27,6 +32,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.json.JSONArray
 import org.json.JSONObject
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.io.FileOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class JarvisScreenTest {
@@ -58,7 +66,7 @@ class JarvisScreenTest {
         onSettingsChange: (JarvisSettings) -> Unit = {}
     ) {
         composeRule.setContent {
-            MaterialTheme {
+            JarvisTheme(darkTheme = true) {
                 JarvisScreen(
                     status = status,
                     metrics = metrics,
@@ -340,5 +348,21 @@ class JarvisScreenTest {
         composeRule.onAllNodesWithTag("python_error_limit").onFirst()
             .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("python_test").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun capturesSettingsScreenshot() {
+        render()
+        composeRule.waitForIdle()
+
+        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val file = File(
+            InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),
+            "settings.png"
+        )
+        FileOutputStream(file).use {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        assertTrue(bitmap.width > 0 && file.length() > 0)
     }
 }

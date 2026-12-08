@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import android.text.format.DateFormat
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -189,29 +190,34 @@ fun NotesScreen(
             )
 
             Row(
-                Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
-                horizontalArrangement = Arrangement.Center
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .background(OcTheme.colors.layer01, RoundedCornerShape(10.dp))
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = OcTheme.colors.layer02
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        repeat(3) { index ->
-                            Box(
-                                Modifier
-                                    .size(if (page == index) 7.dp else 6.dp)
-                                    .background(
-                                        if (page == index) MaterialTheme.colorScheme.primary
-                                        else OcTheme.colors.borderStrong,
-                                        CircleShape
-                                    )
+                listOf("Задачи", "Заметки", "Напоминания").forEachIndexed { index, label ->
+                    val selected = page == index
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .background(
+                                if (selected) OcTheme.colors.bgBase else Color.Transparent,
+                                RoundedCornerShape(8.dp)
                             )
-                        }
+                            .clickable {
+                                scope.launch { pagerState.animateScrollToPage(index) }
+                            }
+                            .padding(vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                            color = if (selected) OcTheme.colors.textBase else OcTheme.colors.textMuted
+                        )
                     }
                 }
             }

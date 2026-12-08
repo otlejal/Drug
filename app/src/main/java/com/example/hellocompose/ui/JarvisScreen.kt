@@ -39,6 +39,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Extension
@@ -118,6 +119,7 @@ import com.example.hellocompose.skills.SkillRegistry
 import com.example.hellocompose.speech.SpeechModel
 import com.example.hellocompose.speech.VoiceCatalog
 import com.example.hellocompose.ui.components.OcCard
+import com.example.hellocompose.ui.components.OcDivider
 import com.example.hellocompose.ui.components.OcListRow
 import com.example.hellocompose.ui.components.OcMenuButton
 import com.example.hellocompose.ui.theme.AccentPresets
@@ -368,7 +370,10 @@ fun JarvisScreen(
                     )
                     Text(
                         text = "ДРУГ",
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontSize = 26.sp,
+                            lineHeight = 32.sp
+                        ),
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(start = 4.dp)
                     )
@@ -380,10 +385,20 @@ fun JarvisScreen(
                     placeholder = { Text("Поиск по настройкам") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
                 visibleCategories.forEach { category ->
-                    OcCard(
+                    OcListRow(
+                        title = category.title,
+                        subtitle = category.summary,
+                        icon = category.icon,
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             if (category.title == "Триггеры") {
@@ -397,13 +412,8 @@ fun JarvisScreen(
                                 settingsQuery = ""
                             }
                         }
-                    ) {
-                        OcListRow(
-                            title = category.title,
-                            subtitle = category.summary,
-                            icon = category.icon
-                        )
-                    }
+                    )
+                    OcDivider()
                 }
                 if (visibleCategories.isEmpty()) {
                     Text(
@@ -1966,18 +1976,13 @@ private fun Section(
     content: @Composable ColumnScope.() -> Unit
 ) {
     if (!visible) return
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            content = content
-        )
-    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        content = content
+    )
 }
 
 @Composable
