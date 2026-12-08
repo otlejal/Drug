@@ -122,6 +122,7 @@ import com.example.hellocompose.ui.components.OcCard
 import com.example.hellocompose.ui.components.OcDivider
 import com.example.hellocompose.ui.components.OcListRow
 import com.example.hellocompose.ui.components.OcMenuButton
+import com.example.hellocompose.ui.components.OcSegmented
 import com.example.hellocompose.ui.theme.AccentPresets
 import com.example.hellocompose.ui.theme.accentColor
 import com.example.hellocompose.ui.theme.parseAccentHex
@@ -915,19 +916,17 @@ fun JarvisScreen(
                 )
 
                 Text("Автономность", style = MaterialTheme.typography.titleSmall)
-                listOf(
-                    "ask_all" to "Спрашивать всё",
-                    "changes" to "Только изменения",
-                    "auto" to "Автономно (по правам инструментов)"
-                ).forEach { (value, label) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(
-                            selected = settings.agentAutonomy == value,
-                            onClick = { onSettingsChange(settings.copy(agentAutonomy = value)) }
-                        )
-                        Text(label)
+                OcSegmented(
+                    options = listOf(
+                        "ask_all" to "Спрашивать всё",
+                        "changes" to "Только изменения",
+                        "auto" to "Автономно"
+                    ),
+                    selected = settings.agentAutonomy,
+                    onSelect = {
+                        onSettingsChange(settings.copy(agentAutonomy = it))
                     }
-                }
+                )
                 Text(
                     "«Спросить» в фоновом голосовом режиме без UI запрещает действие. " +
                         "«Автономно» использует настройки каждого инструмента.",
@@ -1005,6 +1004,11 @@ fun JarvisScreen(
             }
 
             Section("Проактивность", expanded["Проактивность"] == true, { toggleSection(expanded, "Проактивность") }, visible = currentCategory == "Проактивность") {
+                OcCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
                         Text("Утренняя сводка")
@@ -1069,8 +1073,13 @@ fun JarvisScreen(
                         }
                     }
                 }
-
-                Divider()
+                    }
+                }
+                OcCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
                         Text("Вечерний дайджест")
@@ -1134,8 +1143,8 @@ fun JarvisScreen(
                         )
                     }
                 }
-
-                Divider()
+                    }
+                }
                 OutlinedButton(
                     onClick = onOpenTriggers,
                     modifier = Modifier.fillMaxWidth().testTag("open_triggers")
@@ -1154,70 +1163,54 @@ fun JarvisScreen(
                 val profileChanges by AgentProfileHistory.changes.collectAsStateWithLifecycle()
 
                 Text("Обращение", style = MaterialTheme.typography.titleSmall)
-                listOf("vy" to "На «вы»", "ty" to "На «ты»").forEach { (value, label) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(
-                            selected = profile.address == value,
-                            onClick = {
-                                onSettingsChange(settings.withAgentProfile(profile.copy(address = value)))
-                            }
-                        )
-                        Text(label)
+                OcSegmented(
+                    options = listOf("vy" to "На «вы»", "ty" to "На «ты»"),
+                    selected = profile.address,
+                    onSelect = {
+                        onSettingsChange(settings.withAgentProfile(profile.copy(address = it)))
                     }
-                }
+                )
 
                 Text("Длина ответа", style = MaterialTheme.typography.titleSmall)
-                listOf("full" to "Полная", "short" to "Краткая").forEach { (value, label) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(
-                            selected = profile.answerLength == value,
-                            onClick = {
-                                onSettingsChange(
-                                    settings.withAgentProfile(profile.copy(answerLength = value))
-                                )
-                            }
+                OcSegmented(
+                    options = listOf("full" to "Полно", "short" to "Кратко"),
+                    selected = profile.answerLength,
+                    onSelect = {
+                        onSettingsChange(
+                            settings.withAgentProfile(profile.copy(answerLength = it))
                         )
-                        Text(label)
                     }
-                }
+                )
 
                 Text("HTML для сводок", style = MaterialTheme.typography.titleSmall)
-                listOf(
-                    "always" to "Всегда",
-                    "on_request" to "Только по просьбе",
-                    "off" to "Выключить"
-                ).forEach { (value, label) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(
-                            selected = profile.htmlSummaries == value,
-                            onClick = {
-                                onSettingsChange(
-                                    settings.withAgentProfile(profile.copy(htmlSummaries = value))
-                                )
-                            }
+                OcSegmented(
+                    options = listOf(
+                        "always" to "Всегда",
+                        "on_request" to "По просьбе",
+                        "off" to "Выкл"
+                    ),
+                    selected = profile.htmlSummaries,
+                    onSelect = {
+                        onSettingsChange(
+                            settings.withAgentProfile(profile.copy(htmlSummaries = it))
                         )
-                        Text(label)
                     }
-                }
+                )
 
                 Text("Уточнения", style = MaterialTheme.typography.titleSmall)
-                listOf(
-                    "critical" to "Только критичные",
-                    "always" to "Всегда",
-                    "never" to "Не спрашивать"
-                ).forEach { (value, label) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(
-                            selected = profile.clarify == value,
-                            onClick = {
-                                onSettingsChange(
-                                    settings.withAgentProfile(profile.copy(clarify = value))
-                                )
-                            }
+                OcSegmented(
+                    options = listOf(
+                        "critical" to "Критичные",
+                        "always" to "Всегда",
+                        "never" to "Никогда"
+                    ),
+                    selected = profile.clarify,
+                    onSelect = {
+                        onSettingsChange(
+                            settings.withAgentProfile(profile.copy(clarify = it))
                         )
-                        Text(label)
                     }
-                }
+                )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Примеры в промпте", modifier = Modifier.weight(1f))
@@ -1336,30 +1329,36 @@ fun JarvisScreen(
                     Text("Пока пусто.", style = MaterialTheme.typography.bodySmall)
                 } else {
                     entities.take(20).forEach { entity ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    "${EntityTypes.label(entity.type)} · ${entity.name}",
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                if (entity.summary.isNotBlank()) {
+                        OcCard(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
                                     Text(
-                                        entity.summary,
-                                        style = MaterialTheme.typography.bodySmall
+                                        "${EntityTypes.label(entity.type)} · ${entity.name}",
+                                        fontSize = 14.5.sp,
+                                        lineHeight = 19.sp
                                     )
+                                    if (entity.summary.isNotBlank()) {
+                                        Text(
+                                            entity.summary,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                    if (entity.relations.isNotEmpty()) {
+                                        Text(
+                                            "Связи: " + entity.relations.joinToString("; ") {
+                                                it.target + if (it.label.isBlank()) "" else " (${it.label})"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
-                                if (entity.relations.isNotEmpty()) {
-                                    Text(
-                                        "Связи: " + entity.relations.joinToString("; ") {
-                                            it.target + if (it.label.isBlank()) "" else " (${it.label})"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                TextButton(onClick = { EntityRepository.remove(entity.id) }) {
+                                    Text("✕")
                                 }
-                            }
-                            TextButton(onClick = { EntityRepository.remove(entity.id) }) {
-                                Text("✕")
                             }
                         }
                     }
