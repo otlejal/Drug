@@ -208,7 +208,8 @@ private fun ProviderCard(
     val colors = OcTheme.colors
     OcCard(
         modifier = Modifier.fillMaxWidth(),
-        onClick = onEdit
+        onClick = onEdit,
+        borderColor = if (active) colors.bgAccent else null
     ) {
         Column(modifier = Modifier.padding(OcSpacing.lg)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

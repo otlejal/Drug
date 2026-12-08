@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -138,6 +139,14 @@ fun FilesScreen(onBack: () -> Unit) {
                             ),
                             color = OcTheme.colors.textFaint,
                             modifier = Modifier.padding(top = OcSpacing.xs)
+                        )
+                        LinearProgressIndicator(
+                            progress = {
+                                (used.toFloat() / Sandbox.MAX_TOTAL_BYTES).coerceIn(0f, 1f)
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = OcTheme.colors.layer02
                         )
                     }
                 }

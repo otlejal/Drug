@@ -42,6 +42,7 @@ import com.example.hellocompose.ui.theme.OcTheme
 fun OcCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    borderColor: Color? = null,
     content: @Composable () -> Unit
 ) {
     val colors = OcTheme.colors
@@ -50,7 +51,7 @@ fun OcCard(
         modifier = clickable,
         shape = RoundedCornerShape(12.dp),
         color = colors.layer01,
-        border = BorderStroke(1.dp, colors.borderBase),
+        border = BorderStroke(1.dp, borderColor ?: colors.borderBase),
         content = content
     )
 }

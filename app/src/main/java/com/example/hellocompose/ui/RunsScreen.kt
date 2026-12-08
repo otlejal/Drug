@@ -50,6 +50,7 @@ import com.example.hellocompose.runs.RunRecord
 import com.example.hellocompose.runs.RunRepository
 import com.example.hellocompose.runs.RunStep
 import kotlinx.coroutines.launch
+import com.example.hellocompose.ui.components.OcChip
 import com.example.hellocompose.ui.components.OcScreenHeader
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -236,11 +237,11 @@ private fun FilterButton(
     selected: String,
     onSelect: (String) -> Unit
 ) {
-    if (selected == value) {
-        Button(onClick = { onSelect(value) }) { Text(label) }
-    } else {
-        OutlinedButton(onClick = { onSelect(value) }) { Text(label) }
-    }
+    OcChip(
+        text = label,
+        selected = selected == value,
+        onClick = { onSelect(value) }
+    )
 }
 
 @Composable
@@ -254,7 +255,7 @@ private fun RunCard(
     val uriHandler = LocalUriHandler.current
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
         Column(
             modifier = Modifier
@@ -275,9 +276,9 @@ private fun RunCard(
                     modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
                 )
                 Text(
-                    if (expanded) "−" else "+",
+                    if (expanded) "Скрыть" else "Шаги",
                     color = MaterialTheme.colorScheme.primary,
-                    fontSize = 20.sp
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
 
