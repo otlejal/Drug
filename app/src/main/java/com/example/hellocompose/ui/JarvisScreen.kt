@@ -63,6 +63,7 @@ import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -487,6 +488,92 @@ fun JarvisScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                val lightWidget = settings.widgetTheme == "light"
+                val widgetBg = if (lightWidget) Color(0xFFFFFFFF) else Color(0xFF161616)
+                val widgetText = if (lightWidget) Color(0xFF161616) else Color(0xFFFAFAFA)
+                val widgetMuted = if (lightWidget) Color(0xFF5C5C5C) else Color(0xFFAEAEAE)
+                val widgetAccent = accentColor(
+                    if (lightWidget) settings.accentLight else settings.accentDark
+                )
+                val widgetBorder = if (lightWidget) Color(0x1A000000) else Color(0x1AFFFFFF)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = widgetBg,
+                        border = BorderStroke(1.dp, widgetBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "ДРУГ",
+                                    color = widgetText,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text("слушаю", color = widgetAccent, fontSize = 11.sp)
+                            }
+                            Text("18:44", color = widgetText, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Пятница, 8 декабря", color = widgetMuted, fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("3 задачи", "2 заметки").forEach { label ->
+                                    Text(
+                                        label,
+                                        color = widgetAccent,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier
+                                            .background(
+                                                widgetAccent.copy(alpha = 0.14f),
+                                                RoundedCornerShape(6.dp)
+                                            )
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = widgetBg,
+                        border = BorderStroke(1.dp, widgetBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "Задачи",
+                                    color = widgetText,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text("＋", color = widgetMuted, fontSize = 16.sp)
+                            }
+                            listOf("Заехать к бабушке" to "до пятницы", "Сдать отчёт" to "просрочено")
+                                .forEach { (title, sub) ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            Modifier
+                                                .size(16.dp)
+                                                .background(widgetBg, CircleShape)
+                                                .border(1.dp, widgetMuted, CircleShape)
+                                        )
+                                        Column(Modifier.padding(start = 8.dp)) {
+                                            Text(title, color = widgetText, fontSize = 13.sp)
+                                            Text(
+                                                sub,
+                                                color = if (sub == "просрочено") {
+                                                    Color(0xFFF17471)
+                                                } else {
+                                                    widgetMuted
+                                                },
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                    }
+                                }
+                        }
+                    }
+                }
             }
 
             Section("Состояние", expanded["Состояние"] == true, { toggleSection(expanded, "Состояние") }, visible = currentCategory == "Состояние") {
