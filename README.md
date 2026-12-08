@@ -233,13 +233,14 @@ scripts/                           env / build / test / emulator
 |---|---|
 | [docs/JARVIS.md](docs/JARVIS.md) | что умеет приложение, архитектура, данные, ограничения |
 | [docs/AGENT.md](docs/AGENT.md) | «Друг» как ИИ-агент: что есть, чего не хватает, план развития |
-| [docs/TZ.md](docs/TZ.md) | формальное ТЗ агента, требования AG-01…AG-55, критерии приёмки |
+| [docs/TZ.md](docs/TZ.md) | формальное ТЗ агента, требования AG-01…AG-57, критерии приёмки |
 | [docs/REMINDERS.md](docs/REMINDERS.md) | напоминания, привычки и таймеры: требования, модель, ограничения Android |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | что сделано, что отложено, идеи на будущее |
 | [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) | тулчейн, пути, воспроизведение, troubleshooting |
 | [docs/DEBUGGING.md](docs/DEBUGGING.md) | logcat, краши, ANR, Perfetto, LeakCanary |
 | [docs/TESTING.md](docs/TESTING.md) | unit- и UI-тесты, как писать |
 | [docs/SECURITY.md](docs/SECURITY.md) | безопасность: данные, разрешения, инструменты, риски, что менять |
+| [mockups/app.html](mockups/app.html) | полная HTML-галерея экранов: 24 экрана, тёмная и светлая темы |
 | [AGENTS.md](AGENTS.md) | правила для ИИ-агентов, стек, Definition of Done |
 
 ## Текущий релиз

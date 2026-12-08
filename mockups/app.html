@@ -1,0 +1,1072 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Друг — макет приложения</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  --page: #0b0b0d; --page-text: #fafafa; --page-muted: #8f8f95;
+  --bg: #161616; --deep: #080808; --layer: #242424; --layer2: #2e2e2e; --layer3: #3a3a3a;
+  --text: #fafafa; --muted: #aeaeae; --faint: #808080;
+  --accent: #3b5cf6; --accent-soft: #021945; --on-accent: #fff;
+  --user-bg: #021945; --user-text: #c3d4fd;
+  --border: rgba(255,255,255,.10); --border-strong: rgba(255,255,255,.20);
+  --danger: #f17471; --success: #6bd586; --warning: #f2cf76;
+  background: var(--page); color: var(--page-text);
+  font-family: 'Inter', system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+}
+body.light {
+  --page: #ececef; --page-text: #161616; --page-muted: #5c5c5c;
+  --bg: #ffffff; --deep: #fafafa; --layer: #f2f2f2; --layer2: #ececec; --layer3: #dbdbdb;
+  --text: #161616; --muted: #5c5c5c; --faint: #808080;
+  --accent: #3b5cf6; --accent-soft: #ecf1fe;
+  --user-bg: #ecf1fe; --user-text: #2c47c8;
+  --border: rgba(0,0,0,.10); --border-strong: rgba(0,0,0,.22);
+  --danger: #b82d35; --success: #198b43; --warning: #8f6e1e;
+}
+
+.toolbar {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center; gap: 24px;
+  padding: 18px 28px; background: var(--page);
+  border-bottom: 1px solid var(--border);
+}
+.board-title { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.board-sub { font-size: 12px; color: var(--page-muted); margin-top: 3px; }
+.toolbar-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.jump { display: flex; gap: 4px; flex-wrap: wrap; }
+.jump a {
+  color: var(--page-muted); text-decoration: none; font-size: 12px;
+  padding: 6px 9px; border-radius: 8px;
+}
+.jump a:hover { background: var(--layer); color: var(--text); }
+.btn {
+  border: 1px solid var(--border); background: var(--layer); color: var(--text);
+  border-radius: 10px; padding: 8px 12px; font: 500 13px 'Inter'; cursor: pointer;
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.full { width: 100%; text-align: center; }
+.btn.small { padding: 5px 9px; font-size: 12px; }
+
+main { max-width: 1620px; margin: 0 auto; padding: 26px 28px 80px; }
+.section { margin-top: 40px; }
+.section:first-child { margin-top: 6px; }
+.section h2 {
+  font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em;
+  color: var(--page-muted); margin: 0 0 16px; padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.grid { display: grid; grid-template-columns: repeat(auto-fill, 390px); gap: 28px 26px; }
+.card { display: flex; flex-direction: column; gap: 9px; }
+.caption { font-size: 12px; color: var(--page-muted); letter-spacing: .02em; }
+.caption b { color: var(--page-text); font-weight: 500; }
+
+.phone {
+  width: 390px; height: 844px; border-radius: 32px; overflow: hidden;
+  background: var(--bg); color: var(--text); position: relative;
+  border: 1px solid var(--border);
+  box-shadow: 0 26px 70px rgba(0,0,0,.45), 0 0 0 5px rgba(255,255,255,.03);
+  display: flex; flex-direction: column;
+}
+.status {
+  height: 28px; flex: 0 0 auto; padding: 0 20px;
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 11px; font-weight: 500; color: var(--muted);
+}
+.top {
+  flex: 0 0 auto; display: flex; align-items: flex-start; gap: 9px;
+  padding: 2px 14px 10px;
+}
+.top .grow { flex: 1; min-width: 0; }
+.top .title { font-size: 19px; font-weight: 600; line-height: 24px; letter-spacing: -0.01em; }
+.top .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.top .more { color: var(--muted); padding-top: 3px; }
+.iconbtn {
+  width: 32px; height: 32px; flex: 0 0 auto; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; color: var(--muted);
+}
+.ic { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ic.sm { width: 16px; height: 16px; }
+.ic.lg { width: 22px; height: 22px; }
+
+.content { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 4px 14px 10px; display: flex; flex-direction: column; gap: 12px; }
+.content.pad { padding: 16px 16px 14px; gap: 14px; }
+
+.section-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .07em; color: var(--faint); margin-top: 4px; }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+.small { font-size: 12px; line-height: 17px; }
+.mono { font-family: 'IBM Plex Mono'; font-size: 12px; }
+.accent { color: var(--accent); }
+.danger { color: var(--danger); }
+.success { color: var(--success); }
+
+.row { display: flex; align-items: center; gap: 11px; padding: 9px 2px; border-bottom: 1px solid var(--border); }
+.row:last-child { border-bottom: 0; }
+.row.tight { padding: 7px 2px; }
+.ic-wrap {
+  width: 33px; height: 33px; border-radius: 9px; flex: 0 0 auto;
+  background: var(--layer); color: var(--muted);
+  display: flex; align-items: center; justify-content: center;
+}
+.row-main { flex: 1; min-width: 0; }
+.row-title { font-size: 14.5px; line-height: 19px; }
+.row-sub { font-size: 11.5px; line-height: 16px; color: var(--muted); margin-top: 1px; }
+.chev { color: var(--faint); flex: 0 0 auto; }
+.box { background: var(--layer); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+.box.plain { background: transparent; }
+.stack { display: flex; flex-direction: column; gap: 9px; }
+.hstack { display: flex; align-items: center; gap: 8px; }
+.spread { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+.chip-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px;
+  border-radius: 999px; background: var(--layer); border: 1px solid var(--border);
+  color: var(--muted); font-size: 11px; font-weight: 500;
+}
+.chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip.soft { background: var(--accent-soft); color: var(--user-text); border-color: transparent; }
+.badge { font-size: 10.5px; padding: 2px 6px; border-radius: 5px; background: var(--layer2); color: var(--muted); white-space: nowrap; }
+.badge.ok { background: rgba(107,213,134,.13); color: var(--success); }
+.badge.warn { background: rgba(242,207,118,.13); color: var(--warning); }
+.badge.err { background: rgba(241,116,113,.13); color: var(--danger); }
+
+.field { border: 1px solid var(--border); background: var(--deep); border-radius: 10px; padding: 8px 11px; font-size: 14px; color: var(--text); }
+.field.search { display: flex; align-items: center; gap: 8px; }
+.field.search .placeholder { color: var(--muted); font-size: 13px; }
+.field .label { font-size: 10.5px; color: var(--muted); margin-bottom: 1px; }
+.field .value { line-height: 20px; }
+.field.mono-field .value { font-family: 'IBM Plex Mono'; font-size: 12.5px; }
+.textarea { min-height: 62px; }
+
+.switch { width: 40px; height: 24px; border-radius: 99px; background: var(--layer3); position: relative; flex: 0 0 auto; }
+.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.switch.on { background: var(--accent); }
+.switch.on::after { left: 19px; }
+
+.seg { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--layer); border: 1px solid var(--border); }
+.seg > div { flex: 1; text-align: center; padding: 6px 4px; border-radius: 8px; font-size: 12px; color: var(--muted); }
+.seg > div.active { background: var(--accent); color: #fff; font-weight: 500; }
+
+.tabs { display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: var(--layer); border: 1px solid var(--border); }
+.tab { flex: 1; text-align: center; padding: 7px 4px; border-radius: 8px; font-size: 12.5px; color: var(--muted); }
+.tab.active { background: var(--bg); color: var(--text); font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+
+.progress { height: 6px; border-radius: 99px; background: var(--layer2); overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+
+.chat { display: flex; flex-direction: column; gap: 13px; }
+.msg-user { display: flex; justify-content: flex-end; }
+.bubble { max-width: 86%; padding: 9px 13px; border-radius: 14px; background: var(--user-bg); color: var(--user-text); }
+.bubble .who { font-size: 10.5px; opacity: .7; margin-bottom: 3px; }
+.bubble .text { font-size: 15px; line-height: 22px; white-space: pre-wrap; }
+.bubble .time { font-size: 10.5px; opacity: .7; text-align: right; margin-top: 3px; }
+.msg-ai .who { font-size: 10.5px; color: var(--faint); margin-bottom: 3px; }
+.msg-ai .text { font-size: 15px; line-height: 22px; white-space: pre-wrap; }
+.speak { color: var(--accent); font: 500 12px 'Inter'; margin-top: 5px; }
+.trace { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.meta { font: 11.5px 'IBM Plex Mono'; color: var(--faint); margin-top: 2px; }
+
+.composer {
+  flex: 0 0 auto; margin: 0 12px 12px; padding: 8px 10px;
+  border-radius: 999px; background: var(--layer); border: 1px solid var(--border);
+  display: flex; align-items: center; gap: 9px; color: var(--faint); font-size: 13.5px;
+}
+.composer .send { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; }
+.fab {
+  position: absolute; right: 16px; bottom: 16px; width: 52px; height: 52px;
+  border-radius: 16px; background: var(--accent); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 10px 26px rgba(59,92,246,.45);
+}
+.fab .ic { width: 24px; height: 24px; }
+
+.dim { position: absolute; inset: 0; background: rgba(0,0,0,.58); display: flex; align-items: flex-end; padding: 10px; }
+.dialog { width: 100%; max-height: 86%; overflow: hidden; background: var(--bg); border: 1px solid var(--border); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.dialog-title { font-size: 18px; font-weight: 600; }
+
+.list { display: flex; flex-direction: column; gap: 8px; }
+.task { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; border-radius: 12px; background: var(--layer); border: 1px solid var(--border); }
+.check { width: 18px; height: 18px; flex: 0 0 auto; border-radius: 50%; border: 1.5px solid var(--border-strong); margin-top: 1px; }
+.check.done { background: var(--accent); border-color: var(--accent); }
+.task .body { flex: 1; }
+.task .name { font-size: 14px; line-height: 20px; }
+.task .sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+.kv { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.kv .k { color: var(--muted); }
+.kv .v { font-weight: 500; }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat { background: var(--layer); border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px; }
+.stat .n { font: 600 17px 'Inter'; }
+.stat .l { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+
+.note-card { background: var(--layer); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; }
+.note-card .n-title { font-size: 14px; font-weight: 500; line-height: 19px; }
+.note-card .n-body { font-size: 12px; line-height: 17px; color: var(--muted); margin-top: 3px; }
+
+.caption-note { font-size: 11px; line-height: 16px; color: var(--faint); }
+
+.scroll-hint { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); width: 44px; height: 4px; border-radius: 99px; background: var(--layer3); }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h7M15 17h5"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="13" cy="17" r="2"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 4h12v16H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16h12l-2-3V9a4 4 0 0 0-8 0v4z"/><path d="M10 19h4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 7h6l2 2h8v10H4z"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10l3 3-3 3M13 16h4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 4v3M14 4v3M10 17v3M14 17v3M4 10h3M4 14h3M17 10h3M17 14h3"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 10v4h3l4 3V7l-4 3z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h12M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-attach" viewBox="0 0 24 24"><path d="M8 12l5-5a3 3 0 0 1 4 4l-6 6a5 5 0 0 1-7-7l6-6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="12" r="4"/><path d="M12 12h8M17 12v4M20 12v3"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v10M7 10l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h4M10 13h4M10 17h4"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M5 17l5-5 4 4 2-2 3 3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+</svg>
+
+<header class="toolbar">
+  <div>
+    <div class="board-title">Друг — макет приложения</div>
+    <div class="board-sub">24 экрана · тёмная и светлая темы · реальные шрифты, цвета и размеры</div>
+  </div>
+  <div class="toolbar-actions">
+    <nav class="jump">
+      <a href="#osnovnoe">Основное</a>
+      <a href="#nastroyki">Настройки</a>
+      <a href="#rabota">Работа</a>
+      <a href="#dannye">Данные</a>
+      <a href="#pamyat">Память</a>
+      <a href="#prochee">Прочее</a>
+    </nav>
+    <button class="btn" id="themeBtn">Светлая тема</button>
+  </div>
+</header>
+
+<main>
+
+<section class="section" id="osnovnoe">
+  <h2>Основное</h2>
+  <div class="grid">
+
+    <!-- 1. Онбординг -->
+    <div class="card">
+      <div class="caption"><b>1.</b> Первый запуск</div>
+      <div class="phone">
+        <div class="status"><span>18:40</span><span>5G · 87%</span></div>
+        <div class="content pad" style="gap:12px">
+          <div class="chip soft" style="align-self:flex-start">ДРУГ</div>
+          <div style="font-size:25px;font-weight:600;line-height:31px;letter-spacing:-0.02em">Привет, я Друг</div>
+          <div class="small muted">Настроим за минуту: подключим ИИ, скачаем модель и выдадим разрешения.</div>
+          <div class="section-label">1. Подключение к ИИ</div>
+          <div class="chip-row">
+            <span class="chip active">DeepSeek</span>
+            <span class="chip">OpenAI</span>
+            <span class="chip">Anthropic</span>
+            <span class="chip">Свой</span>
+          </div>
+          <div class="field"><div class="label">API key</div><div class="value">sk-••••••••••••••••</div></div>
+          <div class="field"><div class="label">Base URL</div><div class="value">https://api.deepseek.com</div></div>
+          <div class="row">
+            <div class="row-main">
+              <div class="row-title">Загрузить модели</div>
+              <div class="row-sub">small-ru · 62% · 25 МБ из 40 МБ</div>
+            </div>
+            <button class="btn small">Выбрать</button>
+          </div>
+          <div class="progress"><span style="width:62%"></span></div>
+          <div class="section-label">2. Разрешения</div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-mic"/></svg></div><div class="row-main"><div class="row-title">Микрофон</div></div><span class="badge ok">Разрешено</span></div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-bell"/></svg></div><div class="row-main"><div class="row-title">Уведомления</div></div><span class="badge ok">Разрешено</span></div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-shield"/></svg></div><div class="row-main"><div class="row-title">Батарея без ограничений</div></div><span class="badge warn">Разрешить</span></div>
+          <div style="flex:1"></div>
+          <button class="btn primary full">Начать</button>
+          <div class="caption-note" style="text-align:center">Всё можно изменить в настройках</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Чат -->
+    <div class="card">
+      <div class="caption"><b>2.</b> Чат · время и скорость</div>
+      <div class="phone">
+        <div class="status"><span>18:44</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-menu"/></svg></div>
+          <div class="grow">
+            <div class="title">добавь задачу заехать бабушке</div>
+            <div class="sub">DeepSeek · deepseek-chat</div>
+          </div>
+          <div class="iconbtn"><svg class="ic"><use href="#i-more"/></svg></div>
+        </div>
+        <div class="content chat">
+          <div class="msg-user"><div class="bubble"><div class="who">Вы</div><div class="text">добавь задачу заехать бабушке</div><div class="time">18:41</div></div></div>
+          <div class="msg-ai">
+            <div class="who">Друг</div>
+            <div class="text">Готово. Задача добавлена в список дел:
+
+Заехать к бабушке — без срока
+
+Срок не указал, чтобы не придумывать дату за вас. Если скажете день — поставлю дедлайн.</div>
+            <div class="speak">🔊 Озвучить</div>
+            <div class="trace">Использовано 2 шага ▸</div>
+            <div class="meta">18:42 · 142 ток · 8,4 с · 17 ток/с</div>
+          </div>
+          <div class="msg-user"><div class="bubble"><div class="who">Вы</div><div class="text">поставь на пятницу</div><div class="time">18:43</div></div></div>
+          <div class="msg-ai">
+            <div class="who">Друг</div>
+            <div class="text">Поставил срок на пятницу, 11 декабря, до конца дня.</div>
+            <div class="speak">🔊 Озвучить</div>
+            <div class="trace">Использовано 1 шаг ▸</div>
+            <div class="meta">18:43 · 38 ток · 2,1 с · 18 ток/с</div>
+          </div>
+          <div style="flex:1"></div>
+        </div>
+        <div class="composer"><svg class="ic"><use href="#i-attach"/></svg><span>Вопрос…</span><span class="send"><svg class="ic sm"><use href="#i-send"/></svg></span></div>
+      </div>
+    </div>
+
+    <!-- 3. Выполнение -->
+    <div class="card">
+      <div class="caption"><b>3.</b> Чат · выполнение и «Стоп»</div>
+      <div class="phone">
+        <div class="status"><span>18:45</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-menu"/></svg></div>
+          <div class="grow">
+            <div class="title">проверь сервер и место на диске</div>
+            <div class="sub">DeepSeek · deepseek-chat</div>
+          </div>
+          <div class="iconbtn"><svg class="ic"><use href="#i-more"/></svg></div>
+        </div>
+        <div class="content chat">
+          <div class="msg-user"><div class="bubble"><div class="who">Вы</div><div class="text">проверь сервер и место на диске</div><div class="time">18:45</div></div></div>
+          <div class="box" style="gap:10px;display:flex;flex-direction:column">
+            <div class="spread"><span class="accent" style="font-weight:500;font-size:13px">Работает · 2 инструмента</span><span class="badge">18:45</span></div>
+            <div class="row tight" style="border:0;padding:2px 0">
+              <div class="ic-wrap"><svg class="ic sm"><use href="#i-terminal"/></svg></div>
+              <div class="row-main"><div class="row-title mono" style="font-size:12px">ssh_exec</div><div class="row-sub mono" style="font-size:11px">df -h / · 1,2 с</div></div>
+              <span class="badge ok">Готово</span>
+            </div>
+            <div class="row tight" style="border:0;padding:2px 0">
+              <div class="ic-wrap"><svg class="ic sm"><use href="#i-folder"/></svg></div>
+              <div class="row-main"><div class="row-title mono" style="font-size:12px">list_phone_files</div><div class="row-sub mono" style="font-size:11px">Download · 0,4 с</div></div>
+              <span class="badge ok">Готово</span>
+            </div>
+            <div class="progress"><span style="width:74%"></span></div>
+            <button class="btn full"><svg class="ic sm" style="vertical-align:-3px"><use href="#i-stop"/></svg> Остановить</button>
+          </div>
+          <div class="caption-note">Пока модель работает, под сообщением видно шаги, инструменты и кнопку остановки.</div>
+          <div style="flex:1"></div>
+        </div>
+        <div class="composer"><svg class="ic"><use href="#i-attach"/></svg><span>Вопрос…</span><span class="send"><svg class="ic sm"><use href="#i-stop"/></svg></span></div>
+      </div>
+    </div>
+
+    <!-- 4. Меню -->
+    <div class="card">
+      <div class="caption"><b>4.</b> Боковое меню и ветки</div>
+      <div class="phone">
+        <div class="status"><span>18:46</span><span>5G · 87%</span></div>
+        <div class="content pad" style="gap:10px">
+          <div class="spread">
+            <div style="font-size:26px;font-weight:700;letter-spacing:-0.02em">ДРУГ</div>
+            <div class="hstack"><span class="iconbtn"><svg class="ic"><use href="#i-sliders"/></svg></span><span class="small muted">Настройки</span></div>
+          </div>
+          <div class="row"><div class="ic-wrap"><svg class="ic sm"><use href="#i-note"/></svg></div><div class="row-main"><div class="row-title">Заметки и задачи</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row"><div class="ic-wrap"><svg class="ic sm"><use href="#i-clock"/></svg></div><div class="row-main"><div class="row-title">Расписание агента</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="field search"><svg class="ic sm" style="color:var(--faint)"><use href="#i-search"/></svg><span class="placeholder">Поиск по веткам</span></div>
+          <div class="row" style="background:var(--layer);border-radius:10px;padding:9px 10px"><div class="row-main"><div class="row-title">добавь задачу заехать бабушке</div><div class="row-sub">07.12 16:50 · 2 сообщения</div></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">какая погода</div><div class="row-sub">07.12 14:29 · 2 сообщения</div></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">проверь сервер</div><div class="row-sub">07.12 13:31 · 12 сообщений</div></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">Новая ветка</div><div class="row-sub">07.12 13:26 · 0</div></div></div>
+          <div style="flex:1"></div>
+          <div class="row" style="border:0"><div class="ic-wrap"><svg class="ic sm"><use href="#i-plus"/></svg></div><div class="row-main"><div class="row-title">Новая ветка</div></div></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section class="section" id="nastroyki">
+  <h2>Настройки</h2>
+  <div class="grid">
+
+    <!-- 5. Настройки главный -->
+    <div class="card">
+      <div class="caption"><b>5.</b> Настройки · категории</div>
+      <div class="phone">
+        <div class="status"><span>18:50</span><span>5G · 87%</span></div>
+        <div class="content pad" style="gap:8px">
+          <div class="hstack" style="gap:8px"><div class="iconbtn"><svg class="ic"><use href="#i-menu"/></svg></div><div class="title" style="font-size:20px;font-weight:600">ДРУГ</div></div>
+          <div class="small muted">Выключен</div>
+          <div class="field search"><svg class="ic sm" style="color:var(--faint)"><use href="#i-search"/></svg><span class="placeholder">Поиск по настройкам</span></div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-grid"/></svg></div><div class="row-main"><div class="row-title">Оформление</div><div class="row-sub">Тёмная тема</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-grid"/></svg></div><div class="row-main"><div class="row-title">Виджет</div><div class="row-sub">Тёмная тема</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-sliders"/></svg></div><div class="row-main"><div class="row-title">Состояние</div><div class="row-sub">Режим, CPU и память</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-mic"/></svg></div><div class="row-main"><div class="row-title">Прослушивание</div><div class="row-sub">Кодовое слово: джарвис</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-chip"/></svg></div><div class="row-main"><div class="row-title">Модель</div><div class="row-sub">small-ru-0.22</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-volume"/></svg></div><div class="row-main"><div class="row-title">Голос</div><div class="row-sub">Авто</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-spark"/></svg></div><div class="row-main"><div class="row-title">ИИ</div><div class="row-sub">DeepSeek · deepseek-chat</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-play"/></svg></div><div class="row-main"><div class="row-title">Агент</div><div class="row-sub">Автономно</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-bell"/></svg></div><div class="row-main"><div class="row-title">Проактивность</div><div class="row-sub">утро 09:00 · вечер 20:00</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-db"/></svg></div><div class="row-main"><div class="row-title">Память</div><div class="row-sub">Факты и сводки</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-folder"/></svg></div><div class="row-main"><div class="row-title">Данные</div><div class="row-sub">Резервная копия</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-code"/></svg></div><div class="row-main"><div class="row-title">Python</div><div class="row-sub">Выключен</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-shield"/></svg></div><div class="row-main"><div class="row-title">Безопасность</div><div class="row-sub">Сеть, доступ и HTML</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="caption-note" style="text-align:center;margin-top:auto">Изменения сохраняются автоматически</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. ИИ -->
+    <div class="card">
+      <div class="caption"><b>6.</b> ИИ · провайдеры и модели</div>
+      <div class="phone">
+        <div class="status"><span>18:51</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">ИИ</div><div class="sub">Провайдер и модель</div></div>
+        </div>
+        <div class="content" style="gap:10px">
+          <div class="box" style="border-color:var(--accent)">
+            <div class="spread"><div class="hstack"><span class="chip active">DeepSeek</span><span class="badge ok">ключ сохранён</span></div><span class="mono small muted">deepseek-chat</span></div>
+            <div class="small muted" style="margin-top:7px">https://api.deepseek.com · 2 модели</div>
+          </div>
+          <div class="box">
+            <div class="spread"><div class="hstack"><span class="chip">OpenAI</span></div><span class="badge">не активен</span></div>
+            <div class="small muted" style="margin-top:7px">Ключ не задан · модели не загружены</div>
+          </div>
+          <div class="box">
+            <div class="spread"><div class="hstack"><span class="chip">Anthropic</span></div><span class="badge">не активен</span></div>
+            <div class="small muted" style="margin-top:7px">Claude Haiku 4.5 · $1 / $5 за 1M</div>
+          </div>
+          <button class="btn full">＋ Добавить провайдера</button>
+          <div class="section-label">Тариф активной модели</div>
+          <div class="grid2">
+            <div class="field"><div class="label">Вход, $/1M</div><div class="value">0.30</div></div>
+            <div class="field"><div class="label">Выход, $/1M</div><div class="value">1.20</div></div>
+          </div>
+          <div class="section-label">Модель ветки</div>
+          <div class="row"><div class="row-main"><div class="row-title">deepseek-chat</div><div class="row-sub">глобальная модель</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row"><div class="row-main"><div class="row-title">deepseek-reasoner</div><div class="row-sub">$0.55 / $2.19</div></div><span class="badge">выбрать</span></div>
+          <div style="flex:1"></div>
+          <div class="caption-note">У каждого провайдера свой список моделей и цены. Ветка и расписание могут выбрать свою модель.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 7. Агент -->
+    <div class="card">
+      <div class="caption"><b>7.</b> Агент · автономность и бюджеты</div>
+      <div class="phone">
+        <div class="status"><span>18:52</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">Агент</div><div class="sub">Права и лимиты запуска</div></div>
+        </div>
+        <div class="content" style="gap:12px">
+          <div class="section-label">Автономность</div>
+          <div class="seg"><div>Спрашивать всё</div><div>Только изменения</div><div class="active">Автономно</div></div>
+          <div class="caption-note">Автономно выполняет чтение и изменения. Необратимые действия всё равно уточняются.</div>
+          <div class="section-label">Бюджет запуска</div>
+          <div class="box stack">
+            <div class="kv"><span class="k">Шаги</span><span class="v">8</span></div>
+            <div class="progress"><span style="width:26%"></span></div>
+            <div class="kv"><span class="k">Время</span><span class="v">90 с</span></div>
+            <div class="progress"><span style="width:15%"></span></div>
+            <div class="kv"><span class="k">Вызовы инструментов</span><span class="v">12</span></div>
+            <div class="progress"><span style="width:24%"></span></div>
+          </div>
+          <button class="btn full">Разрешить все инструменты</button>
+          <div class="caption-note">Разом выставляет «Да» для всех локальных и пользовательских инструментов. MCP остаётся по своим правилам.</div>
+          <div class="row"><div class="row-main"><div class="row-title">Спрашивать перед изменениями</div><div class="row-sub">запись, SSH, файлы телефона</div></div><div class="switch on"></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">Показывать трассу шагов</div><div class="row-sub">инструменты и результаты</div></div><div class="switch on"></div></div>
+          <div style="flex:1"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 8. Инструменты -->
+    <div class="card">
+      <div class="caption"><b>8.</b> Инструменты ИИ · права</div>
+      <div class="phone">
+        <div class="status"><span>18:53</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">Инструменты ИИ</div><div class="sub">Выкл · Спросить · Да</div></div>
+        </div>
+        <div class="content" style="gap:9px">
+          <div class="hstack"><button class="btn small">Разрешить все</button><button class="btn small">Спросить всё</button></div>
+          <div class="row"><div class="row-main"><div class="row-title">Заметки</div><div class="row-sub">4 инструмента</div></div><span class="badge ok">Да</span><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row"><div class="row-main"><div class="row-title">Задачи</div><div class="row-sub">4 инструмента</div></div><span class="badge ok">Да</span><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row"><div class="row-main"><div class="row-title">Интернет</div><div class="row-sub">web_search · fetch_url</div></div><span class="badge warn">Спросить</span><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="box stack" style="margin-left:10px">
+            <div class="spread"><span class="small">web_search</span><div class="seg" style="width:150px"><div>Выкл</div><div class="active">Спросить</div><div>Да</div></div></div>
+            <div class="spread"><span class="small">fetch_url</span><div class="seg" style="width:150px"><div>Выкл</div><div class="active">Спросить</div><div>Да</div></div></div>
+          </div>
+          <div class="row"><div class="row-main"><div class="row-title">Файлы</div><div class="row-sub">read_file · write_file</div></div><span class="badge ok">Да</span><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row"><div class="row-main"><div class="row-title">Устройство</div><div class="row-sub">8 инструментов</div></div><span class="badge warn">Спросить</span><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row"><div class="row-main"><div class="row-title">SSH</div><div class="row-sub">exec · upload · download</div></div><span class="badge warn">Спросить</span><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row"><div class="row-main"><div class="row-title">MCP</div><div class="row-sub">2 сервера · 6 инструментов</div></div><span class="badge warn">Спросить</span><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row"><div class="row-main"><div class="row-title">Мои инструменты</div><div class="row-sub">2 рецепта</div></div><span class="badge warn">Спросить</span><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row"><div class="row-main"><div class="row-title">Python</div><div class="row-sub">python_exec</div></div><span class="badge">Выкл</span><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div style="flex:1"></div>
+          <div class="caption-note">«Разрешить все» — для доверенного личного использования. MCP-серверам доверяет пользователь.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section class="section" id="rabota">
+  <h2>Работа и данные</h2>
+  <div class="grid">
+
+    <!-- 9. Проактивность -->
+    <div class="card">
+      <div class="caption"><b>9.</b> Проактивность · сводки</div>
+      <div class="phone">
+        <div class="status"><span>18:55</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">Проактивность</div><div class="sub">Сводки и напоминания</div></div>
+        </div>
+        <div class="content" style="gap:10px">
+          <div class="box stack">
+            <div class="spread"><div class="row-main"><div class="row-title">Утренняя сводка</div><div class="row-sub">задачи, напоминания и план на день</div></div><div class="switch on"></div></div>
+            <div class="spread"><span class="small muted">Время сводки</span><span class="chip">09:00</span></div>
+            <button class="btn small">Проверить сейчас</button>
+          </div>
+          <div class="box stack">
+            <div class="spread"><div class="row-main"><div class="row-title">Вечерний дайджест</div><div class="row-sub">что осталось и что завтра</div></div><div class="switch on"></div></div>
+            <div class="spread"><span class="small muted">Время дайджеста</span><span class="chip">20:00</span></div>
+            <button class="btn small">Проверить вечерний сейчас</button>
+          </div>
+          <div class="row"><div class="row-main"><div class="row-title">Триггеры: задачи, календарь и места</div><div class="row-sub">открыть отдельную страницу</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div class="row"><div class="row-main"><div class="row-title">Тихие часы</div><div class="row-sub">23:00–08:00 · уведомления не беспокоят</div></div><div class="switch on"></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">Предложения действий</div><div class="row-sub">спрашивать, что разобрать</div></div><div class="switch"></div></div>
+          <div style="flex:1"></div>
+          <div class="caption-note">Сводки считаются локально, без ИИ и без расхода токенов.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 10. Триггеры -->
+    <div class="card">
+      <div class="caption"><b>10.</b> Триггеры · правила и места</div>
+      <div class="phone">
+        <div class="status"><span>18:56</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">Триггеры</div><div class="sub">Правила, места и журнал</div></div>
+        </div>
+        <div class="content" style="gap:9px">
+          <div class="row"><div class="row-main"><div class="row-title">Просроченные задачи</div><div class="row-sub">кулдаун 24 часа</div></div><div class="switch on"></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">Событие через 15 минут</div><div class="row-sub">календарь</div></div><div class="switch on"></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">Bluetooth: подключение</div><div class="row-sub">фильтр: наушники</div></div><div class="switch on"></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">В машине</div><div class="row-sub">док или Bluetooth-аудио</div></div><div class="switch"></div></div>
+          <div class="section-label">GPS-места</div>
+          <div class="box stack">
+            <div class="spread"><div><div class="row-title">Дом</div><div class="row-sub">радиус 200 м</div></div><span class="badge ok">рядом</span></div>
+            <div class="spread"><div><div class="row-title">Работа</div><div class="row-sub">радиус 300 м</div></div><span class="badge">далеко</span></div>
+          </div>
+          <div class="section-label">Последние срабатывания</div>
+          <div class="row tight"><div class="row-main"><div class="row-title">Просрочена задача «Отчёт»</div><div class="row-sub">сегодня 09:12 · уведомление</div></div></div>
+          <div class="row tight"><div class="row-main"><div class="row-title">Вы рядом: Дом</div><div class="row-sub">вчера 19:40 · уведомление</div></div></div>
+          <div style="flex:1"></div>
+          <button class="btn small">Проверить триггеры</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 11. Заметки и задачи -->
+    <div class="card">
+      <div class="caption"><b>11.</b> Заметки и задачи</div>
+      <div class="phone">
+        <div class="status"><span>18:57</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-menu"/></svg></div>
+          <div class="grow"><div class="title">Заметки и задачи</div><div class="sub">3 задачи · 2 заметки</div></div>
+        </div>
+        <div class="content" style="gap:9px">
+          <div class="tabs"><div class="tab active">Задачи</div><div class="tab">Заметки</div><div class="tab">Напоминания</div></div>
+          <div class="task"><div class="check"></div><div class="body"><div class="name">Заехать к бабушке</div><div class="sub">до пятницы, 11 декабря</div></div></div>
+          <div class="task"><div class="check"></div><div class="body"><div class="name">Сдать отчёт по проекту</div><div class="sub danger">просрочено · вчера</div></div></div>
+          <div class="task"><div class="check"></div><div class="body"><div class="name">Купить молоко и хлеб</div><div class="sub">без срока</div></div></div>
+          <div class="section-label">Выполнено</div>
+          <div class="task" style="opacity:.6"><div class="check done"></div><div class="body"><div class="name" style="text-decoration:line-through">Позвонить врачу</div><div class="sub">сегодня 10:15</div></div></div>
+          <div class="note-card"><div class="n-title">Идеи для отпуска</div><div class="n-body">Сочи, июнь. Проверить билеты и отель.</div></div>
+          <div class="note-card"><div class="n-title">Сервер</div><div class="n-body">Обновить Docker и проверить бэкапы.</div></div>
+          <div style="flex:1"></div>
+        </div>
+        <div class="fab"><svg class="ic"><use href="#i-plus"/></svg></div>
+      </div>
+    </div>
+
+    <!-- 12. Напоминания -->
+    <div class="card">
+      <div class="caption"><b>12.</b> Напоминания и таймеры</div>
+      <div class="phone">
+        <div class="status"><span>18:58</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-menu"/></svg></div>
+          <div class="grow"><div class="title">Напоминания</div><div class="sub">2 активных · 1 таймер</div></div>
+        </div>
+        <div class="content" style="gap:9px">
+          <div class="tabs"><div class="tab">Задачи</div><div class="tab">Заметки</div><div class="tab active">Напоминания</div></div>
+          <div class="box stack">
+            <div class="spread"><div><div class="row-title">Позвонить маме</div><div class="row-sub">каждый день · 19:00</div></div><div class="switch on"></div></div>
+            <div class="hstack"><button class="btn small">Готово</button><button class="btn small">Отложить</button></div>
+          </div>
+          <div class="box stack">
+            <div class="spread"><div><div class="row-title">Выпить таблетку</div><div class="row-sub">будни · 08:30</div></div><div class="switch on"></div></div>
+            <div class="hstack"><span class="badge warn">Не выполнено</span><button class="btn small">Готово</button></div>
+          </div>
+          <div class="box stack">
+            <div class="spread"><div><div class="row-title">Таймер</div><div class="row-sub">24:18 осталось</div></div><span class="badge">звук</span></div>
+            <div class="hstack"><button class="btn small">Стоп</button><button class="btn small">+1 мин</button></div>
+          </div>
+          <div class="row"><div class="row-main"><div class="row-title">Звук и голос</div><div class="row-sub">озвучивать напоминания</div></div><div class="switch on"></div></div>
+          <div style="flex:1"></div>
+          <div class="caption-note">Напоминания не зависят от тихих часов: будильники и таймеры срабатывают всегда.</div>
+        </div>
+        <div class="fab"><svg class="ic"><use href="#i-plus"/></svg></div>
+      </div>
+    </div>
+
+    <!-- 13. Расписание -->
+    <div class="card">
+      <div class="caption"><b>13.</b> Расписание агента</div>
+      <div class="phone">
+        <div class="status"><span>18:59</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-menu"/></svg></div>
+          <div class="grow"><div class="title">Расписание агента</div><div class="sub">2 активных</div></div>
+        </div>
+        <div class="content" style="gap:10px">
+          <div class="box stack">
+            <div class="spread"><div><div class="row-title">Утренняя сводка</div><div class="row-sub">каждый день · 09:00</div></div><div class="switch on"></div></div>
+            <div class="small muted">Собери задачи на день и покажи просроченные.</div>
+            <div class="hstack"><span class="badge ok">последний: сегодня 09:00</span><span class="badge">deepseek-chat</span></div>
+          </div>
+          <div class="box stack">
+            <div class="spread"><div><div class="row-title">Итоги недели</div><div class="row-sub">по пятницам · 19:30</div></div><div class="switch on"></div></div>
+            <div class="small muted">Сделай краткий отчёт по выполненным задачам.</div>
+            <div class="hstack"><span class="badge">ещё не запускалось</span><span class="badge">Claude Haiku</span></div>
+          </div>
+          <div class="box stack">
+            <div class="spread"><div><div class="row-title">Проверка сервера</div><div class="row-sub">каждый день · 22:00</div></div><div class="switch"></div></div>
+            <div class="small muted">Проверь место на диске через ssh_exec.</div>
+          </div>
+          <div style="flex:1"></div>
+          <div class="caption-note">Расписание тратит токены при каждом запуске. Результат приходит в отдельную ветку и уведомление.</div>
+        </div>
+        <div class="fab"><svg class="ic"><use href="#i-plus"/></svg></div>
+      </div>
+    </div>
+
+    <!-- 14. Запуски -->
+    <div class="card">
+      <div class="caption"><b>14.</b> Журнал запусков</div>
+      <div class="phone">
+        <div class="status"><span>19:00</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">Запуски</div><div class="sub">цель, шаги, токены и стоимость</div></div>
+          <button class="btn small">Очистить</button>
+        </div>
+        <div class="content" style="gap:9px">
+          <div class="hstack"><span class="chip active">Все</span><span class="chip">Готово</span><span class="chip">Ошибки</span></div>
+          <div class="box stack">
+            <div class="spread"><div class="small" style="font-weight:500">добавь задачу заехать бабушке</div><span class="badge ok">Готово</span></div>
+            <div class="small muted">2 шага · 8,4 с · 142 ток · $0.0002 · deepseek-chat</div>
+            <div class="small accent">▸ Показать шаги</div>
+          </div>
+          <div class="box stack">
+            <div class="spread"><div class="small" style="font-weight:500">проверь сервер и место на диске</div><span class="badge warn">Бюджет</span></div>
+            <div class="small muted">12 шагов · 92,1 с · 1 240 ток · $0.0018</div>
+            <div class="small muted">исчерпан лимит шагов</div>
+          </div>
+          <div class="box stack">
+            <div class="spread"><div class="small" style="font-weight:500">утренняя сводка</div><span class="badge ok">Готово</span></div>
+            <div class="small muted">1 шаг · 3,2 с · 88 ток · расписание</div>
+          </div>
+          <div class="box stack">
+            <div class="spread"><div class="small" style="font-weight:500">отправь файл на сервер</div><span class="badge err">Ошибка</span></div>
+            <div class="small muted">нет соединения · 1 шаг · 20,4 с</div>
+          </div>
+          <div style="flex:1"></div>
+          <div class="caption-note">Последние 100 запусков. Журнал входит в резервную копию.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 15. Файлы -->
+    <div class="card">
+      <div class="caption"><b>15.</b> Файлы · песочница и телефон</div>
+      <div class="phone">
+        <div class="status"><span>19:01</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">Файлы</div><div class="sub">Песочница и папка телефона</div></div>
+        </div>
+        <div class="content" style="gap:10px">
+          <div class="box stack">
+            <div class="spread"><div class="row-title">Песочница ИИ</div><span class="badge">3 файла · 1,2 МБ</span></div>
+            <div class="progress"><span style="width:18%"></span></div>
+            <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-doc"/></svg></div><div class="row-main"><div class="row-title">tasks-2026-12-08.txt</div><div class="row-sub">12 КБ · сегодня 09:01</div></div><span class="ic sm chev">✕</span></div>
+            <div class="row tight"><div class="ic-wrap"><svg class="ic sm"><use href="#i-doc"/></svg></div><div class="row-main"><div class="row-title">weather.json</div><div class="row-sub">2 КБ · вчера 18:20</div></div><span class="ic sm chev">✕</span></div>
+          </div>
+          <div class="box stack">
+            <div class="spread"><div class="row-title">Папка телефона</div><span class="badge ok">Documents</span></div>
+            <div class="small muted">SAF-доступ только к выбранной папке.</div>
+            <div class="row tight"><div class="row-main"><div class="row-title">смета.xlsx</div><div class="row-sub">84 КБ</div></div></div>
+            <div class="row tight"><div class="row-main"><div class="row-title">договор.pdf</div><div class="row-sub">1,4 МБ</div></div></div>
+          </div>
+          <div class="row"><div class="row-main"><div class="row-title">Доступ ко всем файлам</div><div class="row-sub">специальное разрешение Android</div></div><div class="switch"></div></div>
+          <div style="flex:1"></div>
+          <div class="caption-note">Лимиты песочницы: 5 МБ на файл, 20 МБ и 200 файлов всего. Запись в телефон подтверждается.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 16. SSH -->
+    <div class="card">
+      <div class="caption"><b>16.</b> SSH-серверы</div>
+      <div class="phone">
+        <div class="status"><span>19:02</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">SSH-серверы</div><div class="sub">Команды и файлы</div></div>
+        </div>
+        <div class="content" style="gap:9px">
+          <div class="box stack">
+            <div class="spread"><div><div class="row-title">Домашний сервер</div><div class="row-sub">192.168.1.10:22 · drug</div></div><span class="badge ok">проверен</span></div>
+            <div class="small muted">Ключ: Ed25519 · отпечаток закреплён</div>
+            <button class="btn small">Проверить подключение</button>
+          </div>
+          <div class="box stack">
+            <div class="spread"><div><div class="row-title">VPS</div><div class="row-sub">vps.example.com:22 · root</div></div><span class="badge">пароль</span></div>
+            <div class="small muted">Пароль хранится в зашифрованном виде</div>
+          </div>
+          <div class="section-label">Новый сервер</div>
+          <div class="field"><div class="label">Имя</div><div class="value">Рабочий сервер</div></div>
+          <div class="grid2">
+            <div class="field"><div class="label">Хост</div><div class="value">10.0.0.5</div></div>
+            <div class="field"><div class="label">Порт</div><div class="value">22</div></div>
+          </div>
+          <div class="field"><div class="label">Пользователь</div><div class="value">ubuntu</div></div>
+          <div class="seg"><div class="active">Пароль</div><div>Ключ</div></div>
+          <button class="btn primary full">Добавить сервер</button>
+          <div style="flex:1"></div>
+          <div class="caption-note">Пароли и ключи шифруются Android Keystore. Отпечаток сервера запоминается при первом подключении.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section class="section" id="pamyat">
+  <h2>Память и поведение</h2>
+  <div class="grid">
+
+    <!-- 17. Безопасность -->
+    <div class="card">
+      <div class="caption"><b>17.</b> Безопасность</div>
+      <div class="phone">
+        <div class="status"><span>19:03</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">Безопасность</div><div class="sub">Сеть, доступ и HTML</div></div>
+        </div>
+        <div class="content" style="gap:8px">
+          <div class="row"><div class="row-main"><div class="row-title">Сетевые инструменты агента</div><div class="row-sub">fetch_url, поиск, SSH, MCP</div></div><div class="switch on"></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">Подтверждать SSH-загрузки</div><div class="row-sub">перед отправкой файла</div></div><div class="switch on"></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">Подтверждать запись файлов телефона</div><div class="row-sub">запись и удаление</div></div><div class="switch on"></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">HTML: загрузка из интернета</div><div class="row-sub">картинки, стили, шрифты</div></div><div class="switch"></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">HTML: JavaScript</div><div class="row-sub">интерактивные карточки</div></div><div class="switch on"></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">Защита от скриншотов</div><div class="row-sub">FLAG_SECURE и recent apps</div></div><div class="switch"></div></div>
+          <div class="box" style="border-color:rgba(241,116,113,.35)">
+            <div class="small" style="color:var(--danger);font-weight:500">Осторожно</div>
+            <div class="small muted" style="margin-top:4px">«Разрешить все» в инструментах даёт агенту полный доступ к локальным действиям. Включайте только для доверенного личного использования.</div>
+          </div>
+          <div class="row"><div class="row-main"><div class="row-title">Резервная копия</div><div class="row-sub">экспорт с паролем или обычный JSON</div></div><svg class="ic sm chev"><use href="#i-chev"/></svg></div>
+          <div style="flex:1"></div>
+          <div class="caption-note">MCP по умолчанию «Спросить». Ключи и пароли редактируются в трассе, ответах и журнале.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 18. Память -->
+    <div class="card">
+      <div class="caption"><b>18.</b> Память · факты и сущности</div>
+      <div class="phone">
+        <div class="status"><span>19:04</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">Память</div><div class="sub">Факты, сущности и связи</div></div>
+        </div>
+        <div class="content" style="gap:9px">
+          <div class="row"><div class="row-main"><div class="row-title">Запоминать автоматически</div><div class="row-sub">после ответа, до 3 фактов</div></div><div class="switch on"></div></div>
+          <div class="section-label">Факты</div>
+          <div class="row tight"><div class="row-main"><div class="row-title">живёт в Москве</div></div><span class="faint">✕</span></div>
+          <div class="row tight"><div class="row-main"><div class="row-title">любит тёмную тему</div></div><span class="faint">✕</span></div>
+          <div class="row tight"><div class="row-main"><div class="row-title">работает над проектом «Друг»</div></div><span class="faint">✕</span></div>
+          <div class="section-label">Сущности</div>
+          <div class="box stack">
+            <div class="spread"><div><div class="row-title">Аня</div><div class="row-sub">человек · коллега</div></div><span class="badge">3 связи</span></div>
+            <div class="small muted">Работает над проектом X. Отвечает за дизайн.</div>
+          </div>
+          <div class="box stack">
+            <div class="spread"><div><div class="row-title">Проект «Друг»</div><div class="row-sub">проект · Android</div></div><span class="badge">2 связи</span></div>
+            <div class="small muted">Связан с Аней и задачей «Релиз 3.20».</div>
+          </div>
+          <div class="box stack">
+            <div class="spread"><div><div class="row-title">Дом</div><div class="row-sub">место · Москва</div></div><span class="badge">1 связь</span></div>
+          </div>
+          <div style="flex:1"></div>
+          <button class="btn small">Очистить память</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 19. Поведение -->
+    <div class="card">
+      <div class="caption"><b>19.</b> Поведение · характер и стиль</div>
+      <div class="phone">
+        <div class="status"><span>19:05</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">Поведение</div><div class="sub">Характер и стиль ответов</div></div>
+        </div>
+        <div class="content" style="gap:10px">
+          <div class="section-label">Обращение</div>
+          <div class="seg"><div>На «вы»</div><div class="active">На «ты»</div></div>
+          <div class="section-label">Длина ответа</div>
+          <div class="seg"><div>Кратко</div><div class="active">Полно</div></div>
+          <div class="section-label">HTML для сводок</div>
+          <div class="seg"><div>Всегда</div><div class="active">По просьбе</div><div>Выкл</div></div>
+          <div class="section-label">Уточнения</div>
+          <div class="seg"><div>Всегда</div><div class="active">Критичные</div><div>Никогда</div></div>
+          <div class="row"><div class="row-main"><div class="row-title">Показывать примеры</div><div class="row-sub">в мастер-промпте</div></div><div class="switch on"></div></div>
+          <div class="field textarea"><div class="label">Дополнительные инструкции</div><div class="value small">Пиши по делу, без канцелярита. Ссылки — только из инструментов.</div></div>
+          <div class="box">
+            <div class="small muted">Предпросмотр мастер-промпта</div>
+            <div class="mono small" style="margin-top:5px;color:var(--muted)">Ты — агент приложения «Друг»…</div>
+          </div>
+          <div style="flex:1"></div>
+          <div class="caption-note">Базовые правила инструментов и безопасности изменить нельзя — только характер и стиль.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 20. Мои инструменты -->
+    <div class="card">
+      <div class="caption"><b>20.</b> Мои инструменты · рецепты</div>
+      <div class="phone">
+        <div class="status"><span>19:06</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">Мои инструменты</div><div class="sub">JSON-рецепты create_tool</div></div>
+        </div>
+        <div class="content" style="gap:9px">
+          <div class="row"><div class="row-main"><div class="row-title">Пользовательские инструменты</div><div class="row-sub">запуск по умолчанию спрашивает</div></div><div class="switch on"></div></div>
+          <div class="box stack">
+            <div class="spread"><div><div class="row-title mono" style="font-size:13px">weather_report</div><div class="row-sub">Берёт погоду и сохраняет заметку</div></div><span class="faint">✕</span></div>
+            <div class="mono small muted">http GET example.com/weather → add_note</div>
+          </div>
+          <div class="box stack">
+            <div class="spread"><div><div class="row-title mono" style="font-size:13px">daily_note</div><div class="row-sub">Создаёт заметку с итогами дня</div></div><span class="faint">✕</span></div>
+            <div class="mono small muted">add_note</div>
+          </div>
+          <div class="caption-note">Скажи: «Собери инструмент, который забирает курс с сайта и сохраняет заметку». Агент вызовет create_tool.</div>
+          <div class="row"><div class="row-main"><div class="row-title">Разрешить все инструменты</div><div class="row-sub">локальные и пользовательские</div></div><div class="switch"></div></div>
+          <div style="flex:1"></div>
+          <div class="caption-note">HTTP только к публичным адресам. Пароли и ключи в рецепты не сохраняются.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 21. Python -->
+    <div class="card">
+      <div class="caption"><b>21.</b> Python · права и лимиты</div>
+      <div class="phone">
+        <div class="status"><span>19:07</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">Python</div><div class="sub">Chaquopy · CPython 3.14</div></div>
+        </div>
+        <div class="content" style="gap:8px">
+          <div class="row"><div class="row-main"><div class="row-title">Встроенный Python</div><div class="row-sub">инструмент python_exec</div></div><div class="switch on"></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">Дать Python все права</div><div class="row-sub">сеть и процессы сразу</div></div><div class="switch"></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">Разрешить сеть</div><div class="row-sub">в обход сетевых настроек агента</div></div><div class="switch"></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">Разрешить процессы</div><div class="row-sub">subprocess и команды ОС</div></div><div class="switch"></div></div>
+          <div class="section-label">Лимиты</div>
+          <div class="grid2">
+            <div class="field"><div class="label">Таймаут, с</div><div class="value">10</div></div>
+            <div class="field"><div class="label">Код, символов</div><div class="value">20 000</div></div>
+          </div>
+          <div class="grid2">
+            <div class="field"><div class="label">Вывод, символов</div><div class="value">16 000</div></div>
+            <div class="field"><div class="label">Ошибка, символов</div><div class="value">4 000</div></div>
+          </div>
+          <button class="btn full">Проверить Python</button>
+          <div class="box mono small" style="color:var(--muted)">Python 3.14.8<br>2 + 2 = 4</div>
+          <div style="flex:1"></div>
+          <div class="caption-note">Это не песочница ОС: код видит файлы приложения. Запуск по подтверждению.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section class="section" id="prochee">
+  <h2>Прочее</h2>
+  <div class="grid">
+
+    <!-- 22. Виджет -->
+    <div class="card">
+      <div class="caption"><b>22.</b> Виджет · тема</div>
+      <div class="phone">
+        <div class="status"><span>19:08</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">Виджет</div><div class="sub">«Друг» и «Задачи»</div></div>
+        </div>
+        <div class="content" style="gap:12px">
+          <div class="small muted">Тема виджетов на главном экране. Других настроек виджета нет.</div>
+          <div class="seg"><div class="active">Тёмная</div><div>Светлая</div></div>
+          <div class="section-label">Предпросмотр</div>
+          <div class="box" style="background:#161616;color:#fafafa;border-radius:18px">
+            <div class="spread"><div style="font-size:13px;font-weight:600">ДРУГ</div><span class="badge" style="background:#242424;color:#aeaeae">слушаю</span></div>
+            <div style="font-size:28px;font-weight:600;margin-top:8px">18:44</div>
+            <div class="small" style="color:#aeaeae">Пятница, 8 декабря</div>
+            <div class="hstack" style="margin-top:10px"><span class="badge" style="background:#021945;color:#c3d4fd">3 задачи</span><span class="badge" style="background:#021945;color:#c3d4fd">2 заметки</span></div>
+          </div>
+          <div class="box" style="background:#161616;color:#fafafa;border-radius:18px">
+            <div class="spread"><div style="font-size:13px;font-weight:600">Задачи</div><span style="color:#808080">＋</span></div>
+            <div class="row tight" style="border-color:#2e2e2e"><div class="check" style="border-color:#3a3a3a"></div><div class="row-main"><div class="row-title" style="font-size:13px">Заехать к бабушке</div><div class="row-sub" style="color:#808080">до пятницы</div></div></div>
+            <div class="row tight" style="border-color:#2e2e2e"><div class="check" style="border-color:#3a3a3a"></div><div class="row-main"><div class="row-title" style="font-size:13px">Сдать отчёт</div><div class="row-sub" style="color:#f17471">просрочено</div></div></div>
+          </div>
+          <div class="caption-note">Тема применяется сразу к обоим виджетам.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 23. Модели -->
+    <div class="card">
+      <div class="caption"><b>23.</b> Модель · загрузка и микрофон</div>
+      <div class="phone">
+        <div class="status"><span>19:09</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">Модель</div><div class="sub">Офлайн-распознавание речи</div></div>
+        </div>
+        <div class="content" style="gap:10px">
+          <div class="box stack">
+            <div class="spread"><div><div class="row-title">Русский · компактная</div><div class="row-sub">small-ru · 40 МБ</div></div><span class="badge ok">установлена</span></div>
+            <div class="progress"><span style="width:100%"></span></div>
+          </div>
+          <div class="box stack">
+            <div class="spread"><div><div class="row-title">Русский · полная</div><div class="row-sub">1,2 ГБ · точнее</div></div><span class="badge warn">62%</span></div>
+            <div class="progress"><span style="width:62%"></span></div>
+            <div class="small muted">Докачка с 25 МБ. Можно продолжить позже.</div>
+          </div>
+          <button class="btn full">Загрузить модели</button>
+          <div class="section-label">Микрофон</div>
+          <div class="seg"><div class="active">Телефон</div><div>Гарнитура</div><div>USB</div></div>
+          <div class="section-label">Держать модель в памяти</div>
+          <div class="seg"><div class="active">0</div><div>5 мин</div><div>15 мин</div><div>Всегда</div></div>
+          <div class="row"><div class="row-main"><div class="row-title">Порог чувствительности</div><div class="row-sub">RMS 500</div></div><span class="badge">настроить</span></div>
+          <div style="flex:1"></div>
+          <div class="caption-note">Модели скачиваются с докачкой. Кодовое слово: «джарвис».</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 24. Состояние -->
+    <div class="card">
+      <div class="caption"><b>24.</b> Состояние и метрики</div>
+      <div class="phone">
+        <div class="status"><span>19:10</span><span>5G · 87%</span></div>
+        <div class="top">
+          <div class="iconbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+          <div class="grow"><div class="title">Состояние</div><div class="sub">Режим, CPU и память</div></div>
+        </div>
+        <div class="content" style="gap:11px">
+          <div class="box stack" style="align-items:center">
+            <div class="chip soft">Слушаю кодовое слово</div>
+            <div style="font-size:22px;font-weight:600;margin-top:2px">Джарвис</div>
+            <div class="small muted">Микрофон: телефон · 48 кГц</div>
+            <button class="btn full">Остановить прослушивание</button>
+          </div>
+          <div class="grid2">
+            <div class="stat"><div class="n">42%</div><div class="l">CPU приложения</div></div>
+            <div class="stat"><div class="n">8%</div><div class="l">CPU устройства</div></div>
+            <div class="stat"><div class="n">210 МБ</div><div class="l">PSS</div></div>
+            <div class="stat"><div class="n">31%</div><div class="l">GPU · MTK sysfs</div></div>
+          </div>
+          <div class="section-label">Последний ответ</div>
+          <div class="box stack">
+            <div class="small"><span class="muted">Вопрос:</span> сколько времени</div>
+            <div class="small"><span class="muted">Ответ:</span> Сейчас три часа дня.</div>
+            <div class="mono small faint">3,1 с · 24 ток · 8 ток/с</div>
+          </div>
+          <div class="row"><div class="row-main"><div class="row-title">Открывать экран по команде</div></div><div class="switch"></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">Продолжать диалог 10 секунд</div></div><div class="switch on"></div></div>
+          <div style="flex:1"></div>
+          <div class="caption-note">Голосовой сервис работает в фоне через foreground-уведомление.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+</main>
+
+<script>
+  const themeBtn = document.getElementById('themeBtn');
+  themeBtn.addEventListener('click', () => {
+    document.body.classList.toggle('light');
+    themeBtn.textContent = document.body.classList.contains('light') ? 'Тёмная тема' : 'Светлая тема';
+  });
+</script>
+</body>
+</html>
