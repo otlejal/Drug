@@ -17,6 +17,8 @@ import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.ToneGenerator
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
@@ -42,14 +44,19 @@ import com.example.hellocompose.memory.FactAutoCapture
 import com.example.hellocompose.security.SecretRedactor
 import com.example.hellocompose.model.ModelInstaller
 import com.example.hellocompose.notes.NotesRepository
+import com.example.hellocompose.speech.BargeInPhrases
+import com.example.hellocompose.speech.LoudnessGate
 import com.example.hellocompose.speech.ModelRepository
 import com.example.hellocompose.speech.Speaker
+import com.example.hellocompose.speech.SpeechDictionary
 import com.example.hellocompose.speech.SpeechModels
 import com.example.hellocompose.speech.SpeechText
+import com.example.hellocompose.speech.VoiceActivityDetector
 import com.example.hellocompose.tile.JarvisTileService
 import com.example.hellocompose.widget.WidgetUpdater
 import com.example.hellocompose.wake.WakeWordMatcher
 import com.example.hellocompose.wake.WakeWordTracker
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -101,6 +108,17 @@ class JarvisService : Service() {
     @Volatile
     private var liveSettings: JarvisSettings = JarvisSettings()
 
+    /** Компактная модель для распознавания стоп-слов во время озвучки. */
+    @Volatile
+    private var bargeInModel: Model? = null
+
+    /** Системные эффекты микрофона; живут столько же, сколько AudioRecord. */
+    private var echoCanceler: AcousticEchoCanceler? = null
+    private var noiseSuppressor: NoiseSuppressor? = null
+    private var effectsSessionId = 0
+    private var effectsEcho = false
+    private var effectsNoise = false
+
     override fun onCreate() {
         super.onCreate()
         instanceRef = this
@@ -144,6 +162,7 @@ class JarvisService : Service() {
         running = false
         ListeningRegistry.set(this, false)
         loopJob?.cancel()
+        releaseAudioEffects()
         releaseAudioRouting()
         speaker.shutdown()
         mediaSession?.isActive = false
@@ -200,6 +219,7 @@ class JarvisService : Service() {
             fail("Не удалось загрузить модель кодового слова")
             return
         }
+        bargeInModel = wakeModel
         val queryModel = if (activeQueryModelId == wakeModelId) {
             wakeModel
         } else {
@@ -212,6 +232,9 @@ class JarvisService : Service() {
         var wakeRecognizer = Recognizer(wakeModel, SAMPLE_RATE.toFloat(), wakeGrammar(activeWakeWord))
         var commandRecognizer = Recognizer(queryModel, SAMPLE_RATE.toFloat())
         var wakeTracker = WakeWordTracker(activeWakeWord)
+        var vadStartFactor = initial.vadSensitivity / 10.0
+        var vadHangover = initial.vadHangoverMs.toLong()
+        var vad = VoiceActivityDetector(startFactor = vadStartFactor, hangoverMs = vadHangover)
 
         speaker.useVoiceCommunication = false
         var activeInputKey = initial.inputDeviceKey
@@ -234,7 +257,7 @@ class JarvisService : Service() {
                 return runCatching { Recognizer(model, SAMPLE_RATE.toFloat()) }.getOrNull()
             }
 
-            val buffer = ByteArray(CHUNK_BYTES)
+            val buffer = ByteArray(MAX_CHUNK_BYTES)
             var capturing = false
             var followUpCapture = false
             var captureStartedAt = 0L
@@ -247,7 +270,8 @@ class JarvisService : Service() {
             var lastWakeLoudAt = 0L
 
             while (scope.isActive && running) {
-                val read = audio.read(buffer, 0, buffer.size)
+                val chunkMs = liveSettings.chunkMs.coerceIn(40, MAX_CHUNK_MS)
+                val read = audio.read(buffer, 0, chunkBytes(chunkMs))
                 if (read <= 0) {
                     delay(20)
                     continue
@@ -255,6 +279,12 @@ class JarvisService : Service() {
 
                 val nowLive = SystemClock.elapsedRealtime()
                 val wakeRms = liveSettings.wakeRmsThreshold.toDouble()
+                val level = rms(buffer, read)
+                val speechActive = if (liveSettings.vadEnabled) {
+                    vad.feed(level, chunkMs.toLong())
+                } else {
+                    level > wakeRms
+                }
                 if (!capturing && nowLive >= followUpUntil) {
                     val desiredWakeWord = liveSettings.wakeWord
                     if (desiredWakeWord != activeWakeWord) {
@@ -296,6 +326,7 @@ class JarvisService : Service() {
                     val desiredInputKey = liveSettings.inputDeviceKey
                     if (desiredInputKey != activeInputKey) {
                         runCatching { audio.stop() }
+                        releaseAudioEffects()
                         val newAudio = openAudio(desiredInputKey)
                         if (newAudio != null) {
                             runCatching { audio.release() }
@@ -308,6 +339,28 @@ class JarvisService : Service() {
                             runCatching { audio.startRecording() }
                             Timber.w("Cannot switch to input device '%s'", desiredInputKey)
                         }
+                    }
+
+                    val desiredVadFactor = liveSettings.vadSensitivity / 10.0
+                    val desiredVadHangover = liveSettings.vadHangoverMs.toLong()
+                    if (desiredVadFactor != vadStartFactor || desiredVadHangover != vadHangover) {
+                        vadStartFactor = desiredVadFactor
+                        vadHangover = desiredVadHangover
+                        vad = VoiceActivityDetector(
+                            startFactor = vadStartFactor,
+                            hangoverMs = vadHangover
+                        )
+                        Timber.i("VAD switched: x%.1f, hangover %d ms", vadStartFactor, vadHangover)
+                    }
+
+                    if (liveSettings.echoCancellation != effectsEcho ||
+                        liveSettings.noiseSuppression != effectsNoise
+                    ) {
+                        applyAudioEffects(
+                            audio,
+                            liveSettings.echoCancellation,
+                            liveSettings.noiseSuppression
+                        )
                     }
                 }
 
@@ -331,7 +384,7 @@ class JarvisService : Service() {
                     val inFollowUp = nowWake < followUpUntil
                     if (inFollowUp) {
                         if (nowWake >= followUpStartAt &&
-                            rms(buffer, read) > wakeRms
+                            level > wakeRms
                         ) {
                             followUpUntil = 0
                             wakeRecognizer.reset()
@@ -355,7 +408,6 @@ class JarvisService : Service() {
                             wakeNeedsReset = false
                         }
                         val endpoint = wakeRecognizer.acceptWaveForm(buffer, read)
-                        val level = rms(buffer, read)
                         if (level > wakeRms) {
                             lastWakeLoudAt = nowWake
                         }
@@ -378,8 +430,10 @@ class JarvisService : Service() {
                             detected = wakeTracker.onFinal(finalText, nowWake) || detected
                         }
 
-                        val rateLimited = nowWake - lastBeepAt < WAKE_MIN_INTERVAL_MS
-                        val loudRecently = nowWake - lastWakeLoudAt <= WAKE_LOUD_WINDOW_MS
+                        val rateLimited = nowWake - lastBeepAt <
+                            liveSettings.wakeMinIntervalMs.coerceIn(500, 15000)
+                        val loudRecently = nowWake - lastWakeLoudAt <=
+                            liveSettings.wakeLoudWindowMs.coerceIn(500, 5000)
                         if (!rateLimited && loudRecently && detected) {
                             Timber.i("Wake word detected: '%s'", partial)
                             wakeRecognizer.reset()
@@ -399,16 +453,18 @@ class JarvisService : Service() {
                     }
                 } else {
                     commandRecognizer.acceptWaveForm(buffer, read)
-                    val level = rms(buffer, read)
                     val now = SystemClock.elapsedRealtime()
-                    if (level > wakeRms) {
+                    if (speechActive) {
                         lastVoiceAt = now
-                        speechMs += CHUNK_MS
+                        speechMs += chunkMs
                     }
                     val silenceMs = now - lastVoiceAt
                     val elapsedMs = now - captureStartedAt
-                    val finished = (silenceMs > SILENCE_MS && elapsedMs > MIN_CAPTURE_MS) ||
-                        elapsedMs > MAX_CAPTURE_MS ||
+                    val silenceRequired = liveSettings.commandSilenceMs.coerceIn(400, 5000).toLong()
+                    val minCapture = liveSettings.commandMinMs.coerceIn(300, 5000).toLong()
+                    val maxCapture = liveSettings.commandMaxSeconds.coerceIn(3, 120) * 1_000L
+                    val finished = (silenceMs > silenceRequired && elapsedMs > minCapture) ||
+                        elapsedMs > maxCapture ||
                         finishCaptureRequested
 
                     if (finished) {
@@ -431,7 +487,8 @@ class JarvisService : Service() {
                             runCatching { commandRecognizer.reset() }
                         }
                         followUpCapture = false
-                        ignoreWakeUntil = SystemClock.elapsedRealtime() + WAKE_COOLDOWN_MS
+                        ignoreWakeUntil = SystemClock.elapsedRealtime() +
+                            liveSettings.wakeCooldownMs.coerceIn(500, 15000)
                         wakeTracker.reset()
                         wakeNeedsReset = true
                     }
@@ -439,6 +496,7 @@ class JarvisService : Service() {
             }
         } finally {
             runCatching { audio.stop() }
+            releaseAudioEffects()
             audio.release()
             runCatching { wakeRecognizer.close() }
             runCatching { commandRecognizer.close() }
@@ -446,10 +504,12 @@ class JarvisService : Service() {
     }
 
     private suspend fun handleQuery(
-        text: String,
+        rawText: String,
         audio: AudioRecord
     ) {
         val settings = runCatching { settingsRepository.current() }.getOrDefault(liveSettings)
+        // Пользовательский словарь: имена и термины, которые Vosk слышит неверно.
+        val text = SpeechDictionary.apply(settings.speechReplacements, rawText)
         Timber.i("Query: %s", text)
         JarvisState.update {
             it.copy(phase = JarvisPhase.THINKING, lastQuery = text, partial = "")
@@ -596,13 +656,25 @@ class JarvisService : Service() {
                 it.copy(phase = JarvisPhase.SPEAKING, lastAnswer = answer, error = null)
             }
             updateNotification(getString(R.string.notif_speaking))
-            runCatching { audio.stop() }
-            runCatching { speaker.speak(spoken) }
-            runCatching { audio.startRecording() }
-            if (live.followUpEnabled) {
+            val interrupted = if (live.voiceInterruptEnabled) {
+                // Микрофон остаётся открытым: слушаем стоп-слова и громкую речь.
+                speakInterruptible(audio, spoken, live)
+            } else {
+                runCatching { audio.stop() }
+                runCatching { speaker.speak(spoken, live.ttsSentenceChunks) }
+                runCatching { audio.startRecording() }
+                false
+            }
+            if (interrupted) {
+                // Пользователь оборвал ответ голосом: просто замолкаем и ждём кодовое слово.
+                followUpUntil = 0
+                updateNotification(getString(R.string.notif_listening))
+            } else if (live.followUpEnabled) {
                 // После TTS даём короткую паузу на хвост эха, затем ждём продолжение.
-                followUpStartAt = SystemClock.elapsedRealtime() + FOLLOW_UP_COOLDOWN_MS
-                followUpUntil = followUpStartAt + FOLLOW_UP_WINDOW_MS
+                followUpStartAt = SystemClock.elapsedRealtime() +
+                    live.followUpCooldownMs.coerceIn(0, 3000)
+                followUpUntil = followUpStartAt +
+                    live.followUpSeconds.coerceIn(3, 60) * 1_000L
             } else {
                 followUpUntil = 0
             }
@@ -613,6 +685,101 @@ class JarvisService : Service() {
         }
 
         if (running) setPhase(JarvisPhase.LISTENING_WAKE)
+    }
+
+    /**
+     * Озвучивает ответ, одновременно слушая микрофон.
+     *
+     * Возвращает true, если пользователь перебил ответ голосом: стоп-словом или
+     * достаточно громкой речью ([JarvisSettings.voiceInterruptLoud]). Микрофон при
+     * этом не останавливается, поэтому после возврата основной цикл просто
+     * продолжает читать те же чанки.
+     */
+    private suspend fun speakInterruptible(
+        audio: AudioRecord,
+        text: String,
+        settings: JarvisSettings
+    ): Boolean {
+        val stopWords = BargeInPhrases.parse(settings.voiceStopWords)
+        val recognizer = bargeInModel?.let { model ->
+            runCatching {
+                Recognizer(model, SAMPLE_RATE.toFloat(), BargeInPhrases.grammar(stopWords))
+            }.getOrNull()
+        }
+        if (recognizer == null) {
+            Timber.w("Barge-in recognizer unavailable, speaking without interruption")
+            runCatching { speaker.speak(text, settings.ttsSentenceChunks) }
+            return false
+        }
+
+        val finished = CompletableDeferred<Unit>()
+        val speechJob = scope.launch {
+            runCatching { speaker.speak(text, settings.ttsSentenceChunks) }
+            finished.complete(Unit)
+        }
+
+        val buffer = ByteArray(MAX_CHUNK_BYTES)
+        val chunkMs = settings.chunkMs.coerceIn(40, MAX_CHUNK_MS)
+        val startedAt = SystemClock.elapsedRealtime()
+        val loudGate = LoudnessGate(
+            requiredMs = settings.voiceInterruptHoldMs.coerceIn(100, 2000).toLong(),
+            chunkMs = chunkMs.toLong()
+        )
+        val guardMs = settings.bargeInGuardMs.coerceIn(0, 2000).toLong()
+        val loudThreshold = settings.voiceInterruptRms.coerceIn(300, 4000).toDouble()
+        var interrupted = false
+
+        try {
+            while (scope.isActive && running && !finished.isCompleted) {
+                val read = audio.read(buffer, 0, chunkBytes(chunkMs))
+                if (read <= 0) {
+                    delay(20)
+                    continue
+                }
+                val level = rms(buffer, read)
+                val elapsed = SystemClock.elapsedRealtime() - startedAt
+                val endpoint = recognizer.acceptWaveForm(buffer, read)
+                val partial = extract(recognizer.partialResult, "partial")
+
+                // Первые миллисекунды TTS — хвост эха и щелчок старта: не слушаем.
+                if (elapsed < guardMs) {
+                    loudGate.reset()
+                    if (endpoint) runCatching { recognizer.result }
+                    continue
+                }
+
+                if (settings.voiceInterruptLoud && loudGate.feed(level, loudThreshold)) {
+                    interrupted = true
+                    Timber.i("Barge-in: loud speech (%.0f > %.0f)", level, loudThreshold)
+                    break
+                }
+
+                if (level > liveSettings.wakeRmsThreshold.toDouble() &&
+                    partial.isNotBlank() &&
+                    BargeInPhrases.matches(partial, stopWords)
+                ) {
+                    interrupted = true
+                    Timber.i("Barge-in: stop word '%s'", partial)
+                    break
+                }
+
+                if (endpoint) {
+                    val finalText = extract(recognizer.result, "text")
+                    if (BargeInPhrases.matches(finalText, stopWords)) {
+                        interrupted = true
+                        Timber.i("Barge-in: stop word '%s'", finalText)
+                        break
+                    }
+                }
+            }
+        } finally {
+            if (interrupted) runCatching { speaker.stop() }
+            speechJob.join()
+            runCatching { recognizer.close() }
+        }
+
+        if (interrupted) beep()
+        return interrupted
     }
 
     private fun stopSpeakingInternal() {
@@ -630,7 +797,7 @@ class JarvisService : Service() {
         val minBuffer = AudioRecord.getMinBufferSize(
             SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
         )
-        val bufferSize = maxOf(minBuffer, CHUNK_BYTES * 4)
+        val bufferSize = maxOf(minBuffer, MAX_CHUNK_BYTES * 4)
         val record = AudioRecord(
             MediaRecorder.AudioSource.VOICE_RECOGNITION,
             SAMPLE_RATE,
@@ -644,7 +811,47 @@ class JarvisService : Service() {
         }
         speaker.useVoiceCommunication = false
         applyPreferredInput(record, inputKey)
+        applyAudioEffects(record, liveSettings.echoCancellation, liveSettings.noiseSuppression)
         return record
+    }
+
+    /**
+     * Включает системные эхоподавление и шумоподавление для текущей сессии записи.
+     * На части устройств эффекты недоступны или применяются только к
+     * VOICE_COMMUNICATION — тогда просто логируем и работаем без них.
+     */
+    private fun applyAudioEffects(record: AudioRecord, echo: Boolean, noise: Boolean) {
+        if (record.audioSessionId == effectsSessionId && echo == effectsEcho && noise == effectsNoise) {
+            return
+        }
+        releaseAudioEffects()
+        if (echo && AcousticEchoCanceler.isAvailable()) {
+            echoCanceler = runCatching { AcousticEchoCanceler.create(record.audioSessionId) }
+                .getOrNull()
+            val enabled = runCatching { echoCanceler?.enabled = true }.isSuccess
+            Timber.i("AEC: %s (enabled=%s)", echoCanceler != null, enabled)
+        }
+        if (noise && NoiseSuppressor.isAvailable()) {
+            noiseSuppressor = runCatching { NoiseSuppressor.create(record.audioSessionId) }
+                .getOrNull()
+            val enabled = runCatching { noiseSuppressor?.enabled = true }.isSuccess
+            Timber.i("NS: %s (enabled=%s)", noiseSuppressor != null, enabled)
+        }
+        effectsSessionId = record.audioSessionId
+        effectsEcho = echo
+        effectsNoise = noise
+    }
+
+    private fun releaseAudioEffects() {
+        runCatching { echoCanceler?.enabled = false }
+        runCatching { echoCanceler?.release() }
+        echoCanceler = null
+        runCatching { noiseSuppressor?.enabled = false }
+        runCatching { noiseSuppressor?.release() }
+        noiseSuppressor = null
+        effectsSessionId = 0
+        effectsEcho = false
+        effectsNoise = false
     }
 
     private fun applyPreferredInput(record: AudioRecord, key: String) {
@@ -949,20 +1156,11 @@ class JarvisService : Service() {
         private const val CHANNEL_ID = "jarvis_listening"
         private const val NOTIFICATION_ID = 42
         private const val SAMPLE_RATE = 16000
-        private const val CHUNK_MS = 100
-        private const val CHUNK_BYTES = (16000 * 0.1 * 2).toInt() // 100 ms PCM16 mono
-        private const val VOICE_RMS = 700.0
-        private const val SILENCE_MS = 1200L
-        private const val MIN_CAPTURE_MS = 700L
-        private const val MAX_CAPTURE_MS = 15000L
-        private const val WAKE_COOLDOWN_MS = 4000L
-        private const val WAKE_MIN_INTERVAL_MS = 4000L
-        private const val WAKE_LOUD_WINDOW_MS = 1500L
-        private const val WAKE_MIN_RMS = 500.0
-        /** Пауза после TTS перед продолжением диалога. */
-        private const val FOLLOW_UP_COOLDOWN_MS = 800L
-        /** Сколько ждать продолжение без кодового слова. */
-        private const val FOLLOW_UP_WINDOW_MS = 10_000L
+        /** 16 кГц PCM16 mono = 32 байта на миллисекунду. */
+        private const val BYTES_PER_MS = 32
+        private const val MAX_CHUNK_MS = 200
+        private const val MAX_CHUNK_BYTES = MAX_CHUNK_MS * BYTES_PER_MS
+        private fun chunkBytes(ms: Int): Int = ms.coerceIn(40, MAX_CHUNK_MS) * BYTES_PER_MS
 
         @Volatile
         private var pendingCommand = false

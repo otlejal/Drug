@@ -33,6 +33,50 @@ data class JarvisSettings(
     val voiceReplyMode: String = "auto",
     /** После голосового ответа слушать продолжение без кодового слова. */
     val followUpEnabled: Boolean = true,
+    /** Сколько секунд слушать продолжение диалога после ответа. */
+    val followUpSeconds: Int = 10,
+    /** Пауза тишины (мс), завершающая запись команды. */
+    val commandSilenceMs: Int = 1200,
+    /** Перебивать озвучку голосом: стоп-слова и/или громкая речь. */
+    val voiceInterruptEnabled: Boolean = true,
+    /** Любая громкая речь обрывает ответ; выключается, если ловит эхо динамика. */
+    val voiceInterruptLoud: Boolean = true,
+    /** Слова-остановки через запятую. Пусто — значения по умолчанию. */
+    val voiceStopWords: String = "стоп, тихо, замолчи, хватит",
+    /** Порог громкости для перебивания громкой речью (RMS). */
+    val voiceInterruptRms: Int = 1500,
+    /** Сколько миллисекунд держать громкую речь, прежде чем оборвать ответ. */
+    val voiceInterruptHoldMs: Int = 300,
+    /** Задержка после старта TTS, когда эхо ещё не слушаем. */
+    val bargeInGuardMs: Int = 400,
+    /** Длительность одного аудиочанка распознавания, мс. */
+    val chunkMs: Int = 100,
+    /** Минимальная длительность записи команды, мс. */
+    val commandMinMs: Int = 700,
+    /** Максимальная длительность записи команды, с. */
+    val commandMaxSeconds: Int = 15,
+    /** Пауза после ответа, прежде чем принимать продолжение, мс. */
+    val followUpCooldownMs: Int = 800,
+    /** Кулдаун после срабатывания кодового слова, мс. */
+    val wakeCooldownMs: Int = 4000,
+    /** Не чаще одного срабатывания кодового слова за этот интервал, мс. */
+    val wakeMinIntervalMs: Int = 4000,
+    /** Сколько помнить громкость перед срабатыванием кодового слова, мс. */
+    val wakeLoudWindowMs: Int = 1500,
+    /** Системное эхоподавление (AEC) на микрофоне. */
+    val echoCancellation: Boolean = true,
+    /** Системное шумоподавление (NS) на микрофоне. */
+    val noiseSuppression: Boolean = true,
+    /** Детектор речи (VAD) вместо простого порога громкости. */
+    val vadEnabled: Boolean = true,
+    /** Чувствительность VAD: множитель порога к шуму ×10 (20…60). */
+    val vadSensitivity: Int = 30,
+    /** Сколько миллисекунд тишины VAD ждёт перед «речь закончилась». */
+    val vadHangoverMs: Int = 300,
+    /** Словарь замен: «слышит = писать», по правилу на строку. */
+    val speechReplacements: String = "",
+    /** Озвучивать ответ по предложениям, начиная раньше. */
+    val ttsSentenceChunks: Boolean = true,
     /** Утренняя сводка: просроченные задачи, напоминания и открытые задачи. */
     val proactiveEnabled: Boolean = false,
     /** Время утренней сводки в минутах от полуночи. */
@@ -213,6 +257,28 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val legacySpeakEnabled = booleanPreferencesKey("speak_enabled")
         val voiceReplyMode = stringPreferencesKey("voice_reply_mode")
         val followUpEnabled = booleanPreferencesKey("follow_up_enabled")
+        val followUpSeconds = intPreferencesKey("follow_up_seconds")
+        val commandSilenceMs = intPreferencesKey("command_silence_ms")
+        val voiceInterruptEnabled = booleanPreferencesKey("voice_interrupt_enabled")
+        val voiceInterruptLoud = booleanPreferencesKey("voice_interrupt_loud")
+        val voiceStopWords = stringPreferencesKey("voice_stop_words")
+        val voiceInterruptRms = intPreferencesKey("voice_interrupt_rms")
+        val voiceInterruptHoldMs = intPreferencesKey("voice_interrupt_hold_ms")
+        val bargeInGuardMs = intPreferencesKey("barge_in_guard_ms")
+        val chunkMs = intPreferencesKey("audio_chunk_ms")
+        val commandMinMs = intPreferencesKey("command_min_ms")
+        val commandMaxSeconds = intPreferencesKey("command_max_seconds")
+        val followUpCooldownMs = intPreferencesKey("follow_up_cooldown_ms")
+        val wakeCooldownMs = intPreferencesKey("wake_cooldown_ms")
+        val wakeMinIntervalMs = intPreferencesKey("wake_min_interval_ms")
+        val wakeLoudWindowMs = intPreferencesKey("wake_loud_window_ms")
+        val echoCancellation = booleanPreferencesKey("audio_echo_cancel")
+        val noiseSuppression = booleanPreferencesKey("audio_noise_suppress")
+        val vadEnabled = booleanPreferencesKey("vad_enabled")
+        val vadSensitivity = intPreferencesKey("vad_sensitivity")
+        val vadHangoverMs = intPreferencesKey("vad_hangover_ms")
+        val speechReplacements = stringPreferencesKey("speech_replacements")
+        val ttsSentenceChunks = booleanPreferencesKey("tts_sentence_chunks")
         val proactiveEnabled = booleanPreferencesKey("proactive_enabled")
         val proactiveMinute = intPreferencesKey("proactive_minute")
         val eveningDigestEnabled = booleanPreferencesKey("evening_digest_enabled")
@@ -280,6 +346,28 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             voiceReplyMode = p[Keys.voiceReplyMode]
                 ?: if (p[Keys.legacySpeakEnabled] == false) "never" else "auto",
             followUpEnabled = p[Keys.followUpEnabled] ?: true,
+            followUpSeconds = (p[Keys.followUpSeconds] ?: 10).coerceIn(3, 60),
+            commandSilenceMs = (p[Keys.commandSilenceMs] ?: 1200).coerceIn(400, 5000),
+            voiceInterruptEnabled = p[Keys.voiceInterruptEnabled] ?: true,
+            voiceInterruptLoud = p[Keys.voiceInterruptLoud] ?: true,
+            voiceStopWords = p[Keys.voiceStopWords] ?: "стоп, тихо, замолчи, хватит",
+            voiceInterruptRms = (p[Keys.voiceInterruptRms] ?: 1500).coerceIn(300, 4000),
+            voiceInterruptHoldMs = (p[Keys.voiceInterruptHoldMs] ?: 300).coerceIn(100, 2000),
+            bargeInGuardMs = (p[Keys.bargeInGuardMs] ?: 400).coerceIn(0, 2000),
+            chunkMs = (p[Keys.chunkMs] ?: 100).coerceIn(40, 200),
+            commandMinMs = (p[Keys.commandMinMs] ?: 700).coerceIn(300, 5000),
+            commandMaxSeconds = (p[Keys.commandMaxSeconds] ?: 15).coerceIn(3, 120),
+            followUpCooldownMs = (p[Keys.followUpCooldownMs] ?: 800).coerceIn(0, 3000),
+            wakeCooldownMs = (p[Keys.wakeCooldownMs] ?: 4000).coerceIn(500, 15000),
+            wakeMinIntervalMs = (p[Keys.wakeMinIntervalMs] ?: 4000).coerceIn(500, 15000),
+            wakeLoudWindowMs = (p[Keys.wakeLoudWindowMs] ?: 1500).coerceIn(500, 5000),
+            echoCancellation = p[Keys.echoCancellation] ?: true,
+            noiseSuppression = p[Keys.noiseSuppression] ?: true,
+            vadEnabled = p[Keys.vadEnabled] ?: true,
+            vadSensitivity = (p[Keys.vadSensitivity] ?: 30).coerceIn(15, 60),
+            vadHangoverMs = (p[Keys.vadHangoverMs] ?: 300).coerceIn(100, 1000),
+            speechReplacements = p[Keys.speechReplacements] ?: "",
+            ttsSentenceChunks = p[Keys.ttsSentenceChunks] ?: true,
             proactiveEnabled = p[Keys.proactiveEnabled] ?: false,
             proactiveMinute = (p[Keys.proactiveMinute] ?: (9 * 60)).coerceIn(0, 1439),
             eveningDigestEnabled = p[Keys.eveningDigestEnabled] ?: false,
@@ -350,6 +438,28 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.openUiVoiceCommand] = value.openUiOnVoiceCommand
             p[Keys.voiceReplyMode] = value.voiceReplyMode
             p[Keys.followUpEnabled] = value.followUpEnabled
+            p[Keys.followUpSeconds] = value.followUpSeconds
+            p[Keys.commandSilenceMs] = value.commandSilenceMs
+            p[Keys.voiceInterruptEnabled] = value.voiceInterruptEnabled
+            p[Keys.voiceInterruptLoud] = value.voiceInterruptLoud
+            p[Keys.voiceStopWords] = value.voiceStopWords
+            p[Keys.voiceInterruptRms] = value.voiceInterruptRms
+            p[Keys.voiceInterruptHoldMs] = value.voiceInterruptHoldMs
+            p[Keys.bargeInGuardMs] = value.bargeInGuardMs
+            p[Keys.chunkMs] = value.chunkMs
+            p[Keys.commandMinMs] = value.commandMinMs
+            p[Keys.commandMaxSeconds] = value.commandMaxSeconds
+            p[Keys.followUpCooldownMs] = value.followUpCooldownMs
+            p[Keys.wakeCooldownMs] = value.wakeCooldownMs
+            p[Keys.wakeMinIntervalMs] = value.wakeMinIntervalMs
+            p[Keys.wakeLoudWindowMs] = value.wakeLoudWindowMs
+            p[Keys.echoCancellation] = value.echoCancellation
+            p[Keys.noiseSuppression] = value.noiseSuppression
+            p[Keys.vadEnabled] = value.vadEnabled
+            p[Keys.vadSensitivity] = value.vadSensitivity
+            p[Keys.vadHangoverMs] = value.vadHangoverMs
+            p[Keys.speechReplacements] = value.speechReplacements
+            p[Keys.ttsSentenceChunks] = value.ttsSentenceChunks
             p[Keys.proactiveEnabled] = value.proactiveEnabled
             p[Keys.proactiveMinute] = value.proactiveMinute
             p[Keys.eveningDigestEnabled] = value.eveningDigestEnabled

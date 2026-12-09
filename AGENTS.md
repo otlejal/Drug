@@ -53,7 +53,7 @@ $env:PATH="$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:LOCALAPPDATA
 | Версия | `3.30-drug` (`versionCode 42`) |
 | APK | `dist/Drug-3.30-drug.apk`, 78,1 МБ |
 | SHA256 | `47BB6EF235932345FDDB5029269B3F1738965B54F31EC941700A6A9EAA4EEE9E` |
-| Тесты | **284 JVM**, **68 instrumented** (4 Vosk пропускаются без модели) |
+| Тесты | **319 JVM**, **68 instrumented** (4 Vosk пропускаются без модели) |
 | Эмулятор | `Pixel_API35`, установлена 3.30 |
 | Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), 3.27; 3.30 придёт автообновлением |
 | Подпись | собственный keystore `CN=Drug`, обновления с 3.13 обычные |
@@ -209,7 +209,7 @@ Chat / голос / расписание
 ## 10. Definition of Done
 
 - `assembleDebug` и `assembleRelease` проходят.
-- JVM-тесты: **284+, 0 падений**.
+- JVM-тесты: **319+, 0 падений**.
 - Instrumented: **67+, 0 падений** (4 Vosk могут пропускаться).
 - Приложение запускается на `Pixel_API35`, в `logcat -b crash` нет падений.
 - Если менялся экран — есть скриншот из приложения или обновлён макет.
