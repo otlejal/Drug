@@ -489,6 +489,7 @@ class JarvisService : Service() {
         var agentStatus = AgentTrace.STATUS_DONE
         var htmlPath: String? = null
         var htmlTitle = ""
+        var htmlExpanded = false
         var speechText: String? = null
         var promptTokens = 0
         var completionTokens = 0
@@ -526,6 +527,7 @@ class JarvisService : Service() {
             agentStatus = result.status
             htmlPath = result.html?.path
             htmlTitle = result.html?.title.orEmpty()
+            htmlExpanded = result.html?.expand == true
             speechText = result.speech
             promptTokens = result.promptTokens
             completionTokens = result.completionTokens
@@ -564,6 +566,7 @@ class JarvisService : Service() {
                 traceStatus = agentStatus,
                 htmlPath = htmlPath,
                 htmlTitle = htmlTitle,
+                htmlExpanded = htmlExpanded,
                 voiceText = speechText.orEmpty(),
                 promptTokens = promptTokens,
                 completionTokens = completionTokens,

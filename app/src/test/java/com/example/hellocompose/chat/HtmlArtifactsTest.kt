@@ -20,6 +20,24 @@ class HtmlArtifactsTest {
     }
 
     @Test
+    fun markerCarriesExpandFlag() {
+        val artifact = HtmlArtifact("html/abc.html", "Виджет", expand = true)
+        val (parsed, _) = HtmlArtifacts.parseMarker(HtmlArtifacts.marker(artifact))
+
+        assertEquals("html/abc.html", parsed?.path)
+        assertEquals("Виджет", parsed?.title)
+        assertTrue(parsed?.expand == true)
+    }
+
+    @Test
+    fun parsesLegacyMarkerWithoutExpand() {
+        val (parsed, _) = HtmlArtifacts.parseMarker("[[html:html/old.html|Старое]]")
+
+        assertEquals("html/old.html", parsed?.path)
+        assertEquals(false, parsed?.expand)
+    }
+
+    @Test
     fun rejectsUnsafeMarkerPath() {
         val (parsed, clean) = HtmlArtifacts.parseMarker("[[html:../secret.html|bad]]")
         assertNull(parsed)

@@ -1,8 +1,8 @@
 # ТЗ: ИИ-агент «Друг»
 
-- **Версия:** 2.18
+- **Версия:** 2.19
 - **Статус:** P0, P1, P2 и P3 реализованы. Готовы аудит, стриминг, расписание, HTML-карточки, настройка поведения, документы, Markdown, голос как инструмент, утренняя и вечерняя сводки, поиск по истории с локальными векторами, календарь, контакты, звонки, SMS, резервные копии, устойчивое кодовое слово, живые настройки, несколько провайдеров, новый дизайн, докачка моделей, редактирование заметок, событийные триггеры, GPS-места, Bluetooth и «в машине», тихие часы, ретраи 429/5xx, автоматическое запоминание фактов, память по сущностям, восстановление прерванных запусков, SSH-серверы, доступ к файлам телефона, настройки безопасности, шифрованные бэкапы, тема виджетов, свой HEX-акцент, параллельные вызовы, пользовательские инструменты create_tool, подагенты с параллельными ветками, встроенный Python (Chaquopy), время сообщений и скорость ответа и собственная подпись release, автообновление с GitHub.
-- **Версия приложения:** `3.28-drug` (`versionCode 40`).
+- **Версия приложения:** `3.29-drug` (`versionCode 41`).
 - **Основание:** [`AGENT.md`](AGENT.md) — разбор текущего состояния и пробелов.
 - **Напоминания и таймеры:** отдельное ТЗ — [`REMINDERS.md`](REMINDERS.md).
 
@@ -165,6 +165,9 @@
 | AG-64 | Автообновление с GitHub (**готово**) | `update/`: `UpdateInfo` читает `dist/latest.json` (`versionCode`, `versionName`, `apkUrl`, `sha256`, `sizeBytes`), `UpdateChecker` качает APK только с GitHub по HTTPS и сверяет SHA-256, `Updater` хранит состояние и запускает системный установщик через `FileProvider`; `UpdateWorker` проверяет раз в 12 часов, `UpdateNotifier` показывает уведомление; экран «Настройки → Обновления» с автопроверкой, фоновой загрузкой и прогрессом; разрешение `REQUEST_INSTALL_PACKAGES`; скрипт `scripts/latest.ps1` |
 
 | AG-65 | Экраны 3, 4, 8, 21, 23 и 24 по макету (**готово**) | Композер: сегмент внизу, SVG-скрепка и круглая кнопка отправки/стоп; меню: подписанные «Настройки», плитки и «Новая ветка» внизу; инструменты: бейджи категорий и сегменты у каждого инструмента; Python: четыре тумблера и лимиты 2×2; модель: карточки с прогрессом, микрофон и память сегментами, порог чувствительности; состояние: карточка режима, метрики 2×2, последний ответ и два тумблера |
+
+| AG-66 | Агент разворачивает HTML-виджет (**готово**) | `show_html` принимает `expand=true`; флаг едет в маркере и `conversations.json` (`ChatMessage.htmlExpanded`), карточка один раз открывается на весь экран и сбрасывает флаг; без флага HTML остаётся карточкой в чате |
+
 ### P3 — потом
 
 - Нейросетевые эмбеддинги для истории: локальные векторы на n-граммах закрывают
@@ -375,7 +378,7 @@ ChatScreen / JarvisService / ScheduleWorker
 ## 9. Критерии приёмки
 
 - [x] Сборка `assembleDebug` проходит.
-- [x] JVM-тесты проходят: **282 теста, 0 падений**, включая `AgentRunnerTest` (8 тестов), `ProviderTest`, `TriggerRulesTest`, `BluetoothTriggerRulesTest`, `FactAutoCaptureTest`, `EntityRepositoryTest`, `EveningSummaryTest`, `PendingRunTest`, `GeoDistanceTest`, `QuietHoursTest`, `SshServerTest`, `SshFormatTest`, `SshClientIntegrationTest` (живой SSH-сервер), `FetchUrlGuardTest`, `PhoneFilesPathTest`, `BackupCryptoTest`, `SecretRedactorTest`, `ToolPolicyTest`, `ToolBatchTest`, `AccentColorsTest`, `CustomToolTest`, `SubagentToolsTest`, `MessageMetaTest`, `UpdateInfoTest`, `UpdateCheckerTest` (MockWebServer) и ретраи Anthropic/OpenAI.
+- [x] JVM-тесты проходят: **284 теста, 0 падений**, включая `AgentRunnerTest` (8 тестов), `ProviderTest`, `TriggerRulesTest`, `BluetoothTriggerRulesTest`, `FactAutoCaptureTest`, `EntityRepositoryTest`, `EveningSummaryTest`, `PendingRunTest`, `GeoDistanceTest`, `QuietHoursTest`, `SshServerTest`, `SshFormatTest`, `SshClientIntegrationTest` (живой SSH-сервер), `FetchUrlGuardTest`, `PhoneFilesPathTest`, `BackupCryptoTest`, `SecretRedactorTest`, `ToolPolicyTest`, `ToolBatchTest`, `AccentColorsTest`, `CustomToolTest`, `SubagentToolsTest`, `MessageMetaTest`, `UpdateInfoTest`, `UpdateCheckerTest` (MockWebServer) и ретраи Anthropic/OpenAI.
 - [x] Инструмент вызывается, результат возвращается модели, ответ сохраняется.
 - [x] При исчерпании шагов возвращается отчёт, а не ошибка.
 - [x] Память и правила агента попадают в системный промпт.

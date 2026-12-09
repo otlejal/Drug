@@ -620,6 +620,7 @@ private fun BranchChat(
                 reply.status,
                 htmlPath = reply.html?.path,
                 htmlTitle = reply.html?.title.orEmpty(),
+                htmlExpanded = reply.html?.expand == true,
                 voiceText = reply.speech.orEmpty(),
                 promptTokens = reply.promptTokens,
                 completionTokens = reply.completionTokens,
@@ -649,6 +650,7 @@ private fun BranchChat(
                 reply.status,
                 htmlPath = reply.html?.path,
                 htmlTitle = reply.html?.title.orEmpty(),
+                htmlExpanded = reply.html?.expand == true,
                 voiceText = reply.speech.orEmpty(),
                 promptTokens = reply.promptTokens,
                 completionTokens = reply.completionTokens,
@@ -676,6 +678,7 @@ private fun BranchChat(
                 reply.status,
                 htmlPath = reply.html?.path,
                 htmlTitle = reply.html?.title.orEmpty(),
+                htmlExpanded = reply.html?.expand == true,
                 voiceText = reply.speech.orEmpty(),
                 promptTokens = reply.promptTokens,
                 completionTokens = reply.completionTokens,
@@ -751,6 +754,9 @@ private fun BranchChat(
                         speaking = speakingTs == message.ts,
                         htmlNetwork = settings.securityHtmlNetwork,
                         htmlScripts = settings.securityHtmlScripts,
+                        onHtmlAutoExpanded = {
+                            ChatRepository.setHtmlExpanded(branch.id, message.ts, false)
+                        },
                         onSpeak = if (message.role == "assistant" && message.text.isNotBlank()) {
                             {
                                 speakMessage(
@@ -1031,6 +1037,7 @@ private fun BranchChat(
                                 reply.status,
                                 htmlPath = reply.html?.path,
                                 htmlTitle = reply.html?.title.orEmpty(),
+                                htmlExpanded = reply.html?.expand == true,
                                 voiceText = reply.speech.orEmpty(),
                                 promptTokens = reply.promptTokens,
                                 completionTokens = reply.completionTokens,
@@ -1452,7 +1459,8 @@ private fun MessageBubble(
     speaking: Boolean = false,
     onSpeak: (() -> Unit)? = null,
     htmlNetwork: Boolean = false,
-    htmlScripts: Boolean = true
+    htmlScripts: Boolean = true,
+    onHtmlAutoExpanded: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val colors = OcTheme.colors
@@ -1481,7 +1489,12 @@ private fun MessageBubble(
             )
         }
         if (message.htmlPath != null) {
-            HtmlCard(message, htmlNetwork = htmlNetwork, htmlScripts = htmlScripts)
+            HtmlCard(
+                message,
+                htmlNetwork = htmlNetwork,
+                htmlScripts = htmlScripts,
+                onAutoExpanded = onHtmlAutoExpanded
+            )
         }
         if (!isUser && onSpeak != null && message.text.isNotBlank()) {
             TextButton(
@@ -1553,12 +1566,14 @@ private fun MessageBubble(
 private fun HtmlCard(
     message: ChatMessage,
     htmlNetwork: Boolean,
-    htmlScripts: Boolean
+    htmlScripts: Boolean,
+    onAutoExpanded: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val path = message.htmlPath ?: return
     var html by remember(path) { mutableStateOf<String?>(null) }
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember(message.ts) { mutableStateOf(false) }
+    var autoExpanded by remember(message.ts) { mutableStateOf(false) }
 
     LaunchedEffect(path) {
         html = withContext(Dispatchers.IO) { HtmlArtifacts.read(context, path) }
@@ -1574,6 +1589,14 @@ private fun HtmlCard(
         html?.let { HtmlArtifacts.withBaseStyle(it, dark, accent, allowNetwork = htmlNetwork) }
     }
     val title = message.htmlTitle.ifBlank { "HTML" }
+
+    LaunchedEffect(message.ts, message.htmlExpanded, rendered) {
+        if (message.htmlExpanded && !autoExpanded && rendered != null) {
+            autoExpanded = true
+            expanded = true
+            onAutoExpanded()
+        }
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),

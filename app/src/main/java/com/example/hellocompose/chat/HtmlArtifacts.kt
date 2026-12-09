@@ -12,7 +12,9 @@ import java.util.UUID
 data class HtmlArtifact(
     /** Путь относительно filesDir, например html/<uuid>.html. */
     val path: String,
-    val title: String
+    val title: String,
+    /** Развернуть карточку на весь экран сразу после показа. */
+    val expand: Boolean = false
 )
 
 /**
@@ -89,19 +91,22 @@ object HtmlArtifacts {
     fun parseMarker(text: String): Pair<HtmlArtifact?, String> {
         val match = MARKER.find(text) ?: return null to text
         val payload = match.groupValues[1]
-        val path = payload.substringBefore('|')
+        val parts = payload.split('|')
+        val path = parts.getOrNull(0).orEmpty()
         val title = runCatching {
-            URLDecoder.decode(payload.substringAfter('|', ""), "UTF-8")
+            URLDecoder.decode(parts.getOrNull(1).orEmpty(), "UTF-8")
         }.getOrDefault("HTML")
+        val expand = parts.getOrNull(2) == "1"
         val clean = text.removeRange(match.range).trim()
         if (!safePath(path)) return null to text
-        return HtmlArtifact(path, title.ifBlank { "HTML" }) to clean
+        return HtmlArtifact(path, title.ifBlank { "HTML" }, expand) to clean
     }
 
     /** Метка, которую AgentRunner вырезает из ответа инструмента. */
     fun marker(artifact: HtmlArtifact): String {
         val title = URLEncoder.encode(artifact.title, "UTF-8")
-        return "$MARKER_PREFIX${artifact.path}|$title]]"
+        val expand = if (artifact.expand) "1" else "0"
+        return "$MARKER_PREFIX${artifact.path}|$title|$expand]]"
     }
 
     fun sanitize(html: String): String {

@@ -25,10 +25,20 @@ class ShowHtmlSkill : Skill {
         "Показать красивый HTML-блок прямо в чате: сводка, таблица, карточки, сравнение. " +
             "Передай готовый HTML с inline CSS и JavaScript. JS разрешён для интерактивности " +
             "(кнопки, вкладки, счётчики), но без внешних библиотек, сети и iframe. " +
-            "Используй, когда просят оформить ответ наглядно."
+            "Используй, когда просят оформить ответ наглядно. " +
+            "Для интерактивного виджета (калькулятор, дашборд, игра) передай expand=true — " +
+            "карточка сразу откроется на весь экран."
     override val parameters = htmlSchema("html") {
         put("html", JSONObject().put("type", "string").put("description", "Готовый HTML"))
         put("title", JSONObject().put("type", "string").put("description", "Заголовок карточки"))
+        put(
+            "expand",
+            JSONObject().put("type", "boolean")
+                .put(
+                    "description",
+                    "Открыть карточку сразу на весь экран. Для интерактивных виджетов."
+                )
+        )
     }
 
     override fun execute(args: JSONObject): String {
@@ -38,6 +48,8 @@ class ShowHtmlSkill : Skill {
         val artifact = runCatching {
             HtmlArtifacts.save(DeviceControl.context(), html, args.optString("title"))
         }.getOrElse { return "Ошибка HTML: ${it.message}" }
-        return "${HtmlArtifacts.marker(artifact)}\nHTML показан в чате."
+            .copy(expand = args.optBoolean("expand", false))
+        return "${HtmlArtifacts.marker(artifact)}\n" +
+            if (artifact.expand) "HTML открыт на весь экран." else "HTML показан в чате."
     }
 }

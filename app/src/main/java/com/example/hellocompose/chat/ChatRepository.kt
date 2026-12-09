@@ -33,6 +33,8 @@ data class ChatMessage(
     /** HTML-карточка, созданная агентом. */
     val htmlPath: String? = null,
     val htmlTitle: String = "",
+    /** Агент попросил открыть карточку на весь экран. */
+    val htmlExpanded: Boolean = false,
     /** Приложенный PDF/TXT. */
     val documentId: String? = null,
     val documentName: String = "",
@@ -180,6 +182,7 @@ object ChatRepository {
         autoTitle: Boolean = true,
         htmlPath: String? = null,
         htmlTitle: String = "",
+        htmlExpanded: Boolean = false,
         documentId: String? = null,
         documentName: String = "",
         voiceText: String = "",
@@ -209,6 +212,7 @@ object ChatRepository {
                             traceStatus = traceStatus,
                             htmlPath = htmlPath,
                             htmlTitle = htmlTitle,
+                            htmlExpanded = htmlExpanded,
                             documentId = documentId,
                             documentName = documentName,
                             voiceText = voiceText,
@@ -248,6 +252,25 @@ object ChatRepository {
         }
     }
 
+    /** Сбрасывает флаг авторазворота после первого показа. */
+    fun setHtmlExpanded(branchId: String, ts: Long, expanded: Boolean) {
+        synchronized(lock) {
+            _branches.value = _branches.value.map { branch ->
+                if (branch.id != branchId) branch
+                else branch.copy(
+                    messages = branch.messages.map { message ->
+                        if (message.ts == ts) {
+                            message.copy(htmlExpanded = expanded)
+                        } else {
+                            message
+                        }
+                    }
+                )
+            }
+            persist()
+        }
+    }
+
     fun deleteMessagesAfter(branchId: String, ts: Long) {
         synchronized(lock) {
             _branches.value = _branches.value.map { branch ->
@@ -277,6 +300,7 @@ object ChatRepository {
         traceStatus: String = "DONE",
         htmlPath: String? = null,
         htmlTitle: String = "",
+        htmlExpanded: Boolean = false,
         voiceText: String = "",
         promptTokens: Int = 0,
         completionTokens: Int = 0,
@@ -298,6 +322,7 @@ object ChatRepository {
             traceStatus,
             htmlPath = htmlPath,
             htmlTitle = htmlTitle,
+            htmlExpanded = htmlExpanded,
             voiceText = voiceText,
             promptTokens = promptTokens,
             completionTokens = completionTokens,
@@ -347,6 +372,7 @@ object ChatRepository {
                             .put("traceStatus", message.traceStatus)
                             .put("htmlPath", message.htmlPath)
                             .put("htmlTitle", message.htmlTitle)
+                            .put("htmlExpanded", message.htmlExpanded)
                             .put("documentId", message.documentId)
                             .put("documentName", message.documentName)
                             .put("voiceText", message.voiceText)
@@ -415,6 +441,7 @@ object ChatRepository {
                                     traceStatus = m.optString("traceStatus", "DONE"),
                                     htmlPath = m.optString("htmlPath", "").ifBlank { null },
                                     htmlTitle = m.optString("htmlTitle", ""),
+                                    htmlExpanded = m.optBoolean("htmlExpanded", false),
                                     documentId = m.optString("documentId", "").ifBlank { null },
                                     documentName = m.optString("documentName", ""),
                                     voiceText = m.optString("voiceText", ""),

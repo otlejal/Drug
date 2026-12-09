@@ -138,7 +138,8 @@ class ScheduleWorker(
             },
             status,
             htmlPath = html?.path,
-            htmlTitle = html?.title.orEmpty()
+            htmlTitle = html?.title.orEmpty(),
+            htmlExpanded = html?.expand == true
         )
         exchangeSaved = true
     }

@@ -1,9 +1,9 @@
 {
-  "versionCode": 40,
-  "versionName": "3.28-drug",
-  "apkUrl": "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.28-drug.apk",
-  "sha256": "f19edc737c757fc179d9a83a843684e8fe13b40e83307bb1e85ec3f18d4260d0",
+  "versionCode": 41,
+  "versionName": "3.29-drug",
+  "apkUrl": "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.29-drug.apk",
+  "sha256": "83b20bf721ead03c5703d7395d2cb7678f5b341f15c1ce0d5ed3362f5fbc79b0",
   "sizeBytes": 81904375,
-  "publishedAt": "2026-12-08T23:59:31Z",
-  "notes": "Экраны 3, 4, 8, 21, 23 и 24 приведены к макетам: композер со скрепкой, «Новая ветка» внизу меню, бейджи и сегменты инструментов, карточки модели и состояния."
+  "publishedAt": "2026-12-09T00:10:08Z",
+  "notes": "Агент может развернуть HTML-виджет в диалоге: show_html(expand=true) сразу открывает карточку на весь экран."
 }

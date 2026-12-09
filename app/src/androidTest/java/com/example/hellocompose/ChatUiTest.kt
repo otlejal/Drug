@@ -97,6 +97,36 @@ class ChatUiTest {
     }
 
     @Test
+    fun autoExpandsHtmlWhenAgentRequests() {
+        composeRule.setContent {
+            JarvisTheme(darkTheme = true) {
+                ChatShell(
+                    settings = JarvisSettings(apiKey = "sk-test"),
+                    onOpenSettings = {},
+                    onOpenNotes = {},
+                    onOpenSchedules = {},
+                    onSaveToolModes = {}
+                )
+            }
+        }
+
+        ChatRepository.addMessage(
+            branchId,
+            "assistant",
+            "Открываю виджет",
+            autoTitle = false,
+            htmlPath = htmlPath,
+            htmlTitle = "Авто-карточка",
+            htmlExpanded = true
+        )
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Закрыть").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Закрыть").assertIsDisplayed().performClick()
+    }
+
+    @Test
     fun showsAnswerSpeedAndTokens() {
         ChatRepository.addMessage(
             branchId,
