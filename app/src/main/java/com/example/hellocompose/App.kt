@@ -29,7 +29,10 @@ import com.example.hellocompose.update.UpdateWorker
 import com.example.hellocompose.update.Updater
 import com.example.hellocompose.ai.ToolPolicy
 import com.example.hellocompose.service.UiPrefs
-import androidx.glance.appwidget.updateAll
+import com.example.hellocompose.service.JarvisState
+import com.example.hellocompose.widget.WidgetUpdater
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -73,14 +76,22 @@ class App : Application() {
         Updater.init(this)
         UpdateWorker.schedule(this)
         Updater.autoCheckOnStart(this)
-        kotlinx.coroutines.CoroutineScope(
+        WidgetUpdater.request(this)
+        val widgetScope = kotlinx.coroutines.CoroutineScope(
             kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default
-        ).launch {
+        )
+        widgetScope.launch {
             NotesRepository.tasks.collect {
-                runCatching {
-                    com.example.hellocompose.widget.TasksWidget().updateAll(this@App)
-                }
+                WidgetUpdater.request(this@App)
             }
+        }
+        widgetScope.launch {
+            JarvisState.status
+                .map { it.running to it.phase }
+                .distinctUntilChanged()
+                .collect {
+                    WidgetUpdater.request(this@App)
+                }
         }
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())

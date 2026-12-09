@@ -1,9 +1,9 @@
 {
-  "versionCode": 41,
-  "versionName": "3.29-drug",
-  "apkUrl": "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.29-drug.apk",
-  "sha256": "83b20bf721ead03c5703d7395d2cb7678f5b341f15c1ce0d5ed3362f5fbc79b0",
-  "sizeBytes": 81904375,
-  "publishedAt": "2026-12-09T00:10:08Z",
-  "notes": "Агент может развернуть HTML-виджет в диалоге: show_html(expand=true) сразу открывает карточку на весь экран."
+  "versionCode": 42,
+  "versionName": "3.30-drug",
+  "apkUrl": "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.30-drug.apk",
+  "sha256": "47bb6ef235932345fddb5029269b3f1738965b54f31ec941700a6a9eaa4eee9e",
+  "sizeBytes": 81904383,
+  "publishedAt": "2026-12-09T09:31:20Z",
+  "notes": "Виджеты «Друг» и «Задачи» обновляются сразу после изменений, а превью в настройках и макете совпадает с реальными виджетами."
 }

@@ -19,7 +19,6 @@ import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -91,7 +90,7 @@ private fun WidgetContent(context: Context, theme: String) {
             verticalAlignment = Alignment.Vertical.CenterVertically
         ) {
             Text(
-                "${active.size} задачи",
+                tasksLabel(active.size),
                 style = TextStyle(
                     color = ColorProvider(colors.accent),
                     fontSize = 19.sp,
@@ -174,10 +173,17 @@ class ToggleTaskAction : ActionCallback {
         val id = parameters[TaskIdKey] ?: return
         NotesRepository.init(context)
         NotesRepository.toggleTask(id)
-        TasksWidget().updateAll(context)
+        WidgetUpdater.updateNow(context)
     }
 }
 
 class TasksWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = TasksWidget()
+}
+
+/** «1 задача», «3 задачи», «5 задач». */
+private fun tasksLabel(count: Int): String = when {
+    count % 10 == 1 && count % 100 != 11 -> "$count задача"
+    count % 10 in 2..4 && count % 100 !in 12..14 -> "$count задачи"
+    else -> "$count задач"
 }

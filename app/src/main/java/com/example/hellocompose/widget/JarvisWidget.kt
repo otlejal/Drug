@@ -1,24 +1,22 @@
 package com.example.hellocompose.widget
 
-import android.content.ComponentName
 import android.content.Context
-import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ButtonDefaults
 import androidx.glance.ExperimentalGlanceApi
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.action.ActionParameters
-import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
@@ -30,7 +28,6 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import com.example.hellocompose.MainActivity
 import com.example.hellocompose.data.SettingsRepository
 import com.example.hellocompose.service.JarvisPhase
 import com.example.hellocompose.service.JarvisService
@@ -40,8 +37,8 @@ import com.example.hellocompose.service.JarvisState
  * Home-screen widget.
  *
  * Starting a microphone foreground service is only allowed while the app is visible
- * (Android 14 "while-in-use" rule), so the "Слушать" button opens the app with a
- * start request instead of calling startForegroundService from the background.
+ * (Android 14 "while-in-use" rule), so the "Слушать" button uses the same invisible
+ * trampoline as the quick-settings tile instead of starting the service in the background.
  */
 class JarvisWidget : GlanceAppWidget() {
 
@@ -60,11 +57,12 @@ class JarvisWidget : GlanceAppWidget() {
 private fun WidgetContent(context: Context, theme: String) {
     val colors = WidgetTheme.palette(theme)
     val status = JarvisState.status.value
-    val running = com.example.hellocompose.service.ListeningRegistry.isRunning(context)
+    val running = status.running || com.example.hellocompose.service.ListeningRegistry.isRunning(context)
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
             .background(ColorProvider(colors.background))
+            .cornerRadius(24.dp)
             .padding(12.dp),
         verticalAlignment = Alignment.Vertical.CenterVertically
     ) {
@@ -84,16 +82,19 @@ private fun WidgetContent(context: Context, theme: String) {
         if (running) {
             androidx.glance.Button(
                 text = "Остановить",
-                onClick = actionRunCallback<StopListeningAction>()
+                onClick = actionRunCallback<StopListeningAction>(),
+                colors = ButtonDefaults.buttonColors(
+                    backgroundColor = ColorProvider(colors.accent),
+                    contentColor = ColorProvider(colors.background)
+                )
             )
         } else {
-            val extras = Bundle().apply { putBoolean(MainActivity.EXTRA_START, true) }
             androidx.glance.Button(
                 text = "Слушать",
-                onClick = actionStartActivity(
-                    ComponentName(context, MainActivity::class.java),
-                    actionParametersOf(),
-                    extras
+                onClick = actionStartActivity<com.example.hellocompose.tile.StartListeningActivity>(),
+                colors = ButtonDefaults.buttonColors(
+                    backgroundColor = ColorProvider(colors.accent),
+                    contentColor = ColorProvider(colors.background)
                 )
             )
         }
@@ -118,7 +119,7 @@ class StopListeningAction : ActionCallback {
     ) {
         JarvisService.stop(context)
         kotlinx.coroutines.delay(300)
-        JarvisWidget().updateAll(context)
+        WidgetUpdater.updateNow(context)
     }
 }
 

@@ -47,8 +47,7 @@ import com.example.hellocompose.speech.Speaker
 import com.example.hellocompose.speech.SpeechModels
 import com.example.hellocompose.speech.SpeechText
 import com.example.hellocompose.tile.JarvisTileService
-import com.example.hellocompose.widget.JarvisWidget
-import androidx.glance.appwidget.updateAll
+import com.example.hellocompose.widget.WidgetUpdater
 import com.example.hellocompose.wake.WakeWordMatcher
 import com.example.hellocompose.wake.WakeWordTracker
 import kotlinx.coroutines.CoroutineScope
@@ -146,7 +145,6 @@ class JarvisService : Service() {
         ListeningRegistry.set(this, false)
         loopJob?.cancel()
         releaseAudioRouting()
-        refreshSurfaces()
         speaker.shutdown()
         mediaSession?.isActive = false
         mediaSession?.release()
@@ -162,6 +160,7 @@ class JarvisService : Service() {
                 phase = if (it.phase == JarvisPhase.ERROR) JarvisPhase.ERROR else JarvisPhase.STOPPED
             )
         }
+        refreshSurfaces()
         super.onDestroy()
     }
 
@@ -847,14 +846,7 @@ class JarvisService : Service() {
             )
         }
         Timber.d("Tile refresh requested: %s", tile.isSuccess)
-        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
-            val result = runCatching { JarvisWidget().updateAll(this@JarvisService) }
-            Timber.d(
-                "Widget refresh: %s %s",
-                result.isSuccess,
-                result.exceptionOrNull()?.message.orEmpty()
-            )
-        }
+        WidgetUpdater.request(this)
     }
 
     private fun fail(message: String) {

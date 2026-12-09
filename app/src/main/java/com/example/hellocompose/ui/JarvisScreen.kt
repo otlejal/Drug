@@ -136,6 +136,7 @@ import com.example.hellocompose.ui.theme.AccentPresets
 import com.example.hellocompose.ui.theme.OcTheme
 import com.example.hellocompose.ui.theme.accentColor
 import com.example.hellocompose.ui.theme.parseAccentHex
+import com.example.hellocompose.widget.WidgetTheme
 import com.example.hellocompose.wake.WakeWordMatcher
 import com.example.hellocompose.widget.TasksWidget
 import kotlinx.coroutines.Dispatchers
@@ -502,89 +503,104 @@ fun JarvisScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                val lightWidget = settings.widgetTheme == "light"
-                val widgetBg = if (lightWidget) Color(0xFFFFFFFF) else Color(0xFF161616)
-                val widgetText = if (lightWidget) Color(0xFF161616) else Color(0xFFFAFAFA)
-                val widgetMuted = if (lightWidget) Color(0xFF5C5C5C) else Color(0xFFAEAEAE)
-                val widgetAccent = accentColor(
-                    if (lightWidget) settings.accentLight else settings.accentDark
-                )
-                val widgetBorder = if (lightWidget) Color(0x1A000000) else Color(0x1AFFFFFF)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val palette = WidgetTheme.palette(settings.widgetTheme)
+                val widgetBg = palette.background
+                val widgetText = palette.text
+                val widgetMuted = palette.muted
+                val widgetAccent = palette.accent
+                val widgetCheckbox = palette.checkbox
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = widgetBg,
-                        border = BorderStroke(1.dp, widgetBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(
+                            Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                "ДРУГ",
+                                color = widgetText,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                if (status.running) "Слушаю" else "Выключен",
+                                color = widgetMuted,
+                                fontSize = 12.sp
+                            )
+                            Box(
+                                Modifier
+                                    .padding(top = 4.dp)
+                                    .background(widgetAccent, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 14.dp, vertical = 7.dp)
+                            ) {
                                 Text(
-                                    "ДРУГ",
-                                    color = widgetText,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.weight(1f)
+                                    if (status.running) "Остановить" else "Слушать",
+                                    color = widgetBg,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium
                                 )
-                                Text("слушаю", color = widgetAccent, fontSize = 11.sp)
-                            }
-                            Text("18:44", color = widgetText, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Пятница, 8 декабря", color = widgetMuted, fontSize = 12.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("3 задачи", "2 заметки").forEach { label ->
-                                    Text(
-                                        label,
-                                        color = widgetAccent,
-                                        fontSize = 11.sp,
-                                        modifier = Modifier
-                                            .background(
-                                                widgetAccent.copy(alpha = 0.14f),
-                                                RoundedCornerShape(6.dp)
-                                            )
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
                             }
                         }
                     }
+
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = widgetBg,
-                        border = BorderStroke(1.dp, widgetBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(
+                            Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    "Задачи",
-                                    color = widgetText,
-                                    fontWeight = FontWeight.SemiBold,
+                                    "3 задачи",
+                                    color = widgetAccent,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.Bold,
                                     modifier = Modifier.weight(1f)
                                 )
-                                Text("＋", color = widgetMuted, fontSize = 16.sp)
+                                Text("+", color = widgetText, fontSize = 26.sp)
                             }
-                            listOf("Заехать к бабушке" to "до пятницы", "Сдать отчёт" to "просрочено")
-                                .forEach { (title, sub) ->
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                            listOf(
+                                "Заехать к бабушке",
+                                "Сдать отчёт",
+                                "Позвонить врачу"
+                            ).take(2).forEach { title ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(24.dp)
+                                            .background(widgetCheckbox, RoundedCornerShape(8.dp))
+                                            .padding(2.dp)
+                                    ) {
                                         Box(
                                             Modifier
-                                                .size(16.dp)
-                                                .background(widgetBg, CircleShape)
-                                                .border(1.dp, widgetMuted, CircleShape)
+                                                .fillMaxSize()
+                                                .background(widgetBg, RoundedCornerShape(6.dp))
                                         )
-                                        Column(Modifier.padding(start = 8.dp)) {
-                                            Text(title, color = widgetText, fontSize = 13.sp)
-                                            Text(
-                                                sub,
-                                                color = if (sub == "просрочено") {
-                                                    Color(0xFFF17471)
-                                                } else {
-                                                    widgetMuted
-                                                },
-                                                fontSize = 11.sp
-                                            )
-                                        }
                                     }
+                                    Text(
+                                        title,
+                                        color = widgetText,
+                                        fontSize = 18.sp,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(start = 12.dp)
+                                    )
                                 }
+                            }
+                            Text(
+                                "ещё 1",
+                                color = widgetMuted,
+                                fontSize = 14.sp,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
                         }
                     }
                 }

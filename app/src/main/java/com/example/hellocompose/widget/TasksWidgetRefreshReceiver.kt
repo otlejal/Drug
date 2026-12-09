@@ -3,7 +3,6 @@ package com.example.hellocompose.widget
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,7 +19,7 @@ class TasksWidgetRefreshReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
-                TasksWidget().updateAll(context.applicationContext)
+                WidgetUpdater.updateNow(context.applicationContext)
             } finally {
                 pending.finish()
             }
