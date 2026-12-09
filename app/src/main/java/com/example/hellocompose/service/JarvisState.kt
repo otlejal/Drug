@@ -21,6 +21,9 @@ data class JarvisStatus(
     val partial: String = "",
     val lastQuery: String = "",
     val lastAnswer: String = "",
+    val lastPromptTokens: Int = 0,
+    val lastCompletionTokens: Int = 0,
+    val lastGenerationMs: Long = 0L,
     val error: String? = null
 )
 

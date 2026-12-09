@@ -2,6 +2,7 @@ package com.example.hellocompose.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.EditNote
@@ -44,6 +46,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hellocompose.chat.Branch
 import com.example.hellocompose.chat.ChatRepository
@@ -73,92 +76,162 @@ fun JarvisDrawerContent(
     val colors = OcTheme.colors
     val formatter = remember { SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()) }
 
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = OcSpacing.lg, end = OcSpacing.sm, top = OcSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            "ДРУГ",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.textBase,
-            modifier = Modifier.weight(1f)
-        )
-        IconButton(
-            onClick = onOpenSettings,
-            modifier = Modifier.testTag("open_settings")
-        ) {
-            Icon(Icons.Outlined.Settings, contentDescription = "Настройки", tint = colors.iconMuted)
-        }
-    }
-
-    DrawerAction(Icons.Outlined.EditNote, "Заметки и задачи", "open_notes", onOpenNotes)
-    DrawerAction(Icons.Outlined.Schedule, "Расписание агента", "open_schedules", onOpenSchedules)
-
-    TextField(
-        value = search,
-        onValueChange = onSearchChange,
-        placeholder = { Text("Поиск по веткам") },
-        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = colors.iconMuted) },
-        singleLine = true,
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = colors.layer02,
-            unfocusedContainerColor = colors.layer02,
-            disabledContainerColor = colors.layer02,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent
-        ),
-        shape = RoundedCornerShape(10.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = OcSpacing.md, vertical = OcSpacing.sm)
-    )
-    DrawerAction(Icons.Outlined.Add, "Новая ветка", "new_branch", onNewBranch)
-    HorizontalDivider(thickness = 1.dp, color = colors.borderBase)
-
     val filtered = if (search.isBlank()) branches else branches.filter { item ->
         item.title.contains(search, ignoreCase = true) ||
             item.messages.any { it.text.contains(search, ignoreCase = true) }
     }
-    LazyColumn(Modifier.fillMaxSize()) {
-        items(filtered, key = { it.id }) { item ->
-            val selected = item.id == selectedId
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = OcSpacing.lg, end = OcSpacing.sm, top = OcSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "ДРУГ",
+                fontSize = 26.sp,
+                lineHeight = 32.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.5).sp,
+                color = colors.textBase,
+                modifier = Modifier.weight(1f)
+            )
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = OcSpacing.sm, vertical = 1.dp)
-                    .background(
-                        if (selected) colors.accentSoft else Color.Transparent,
-                        RoundedCornerShape(8.dp)
-                    )
-                    .clickable { onSelectBranch(item.id) }
-                    .padding(start = OcSpacing.md, end = OcSpacing.xs, top = OcSpacing.sm, bottom = OcSpacing.sm),
+                    .clickable(onClick = onOpenSettings)
+                    .testTag("open_settings")
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        item.title,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (selected) colors.textAccent else colors.textBase,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        "${formatter.format(Date(item.createdAt))} · ${item.messages.size}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textFaint
+                Box(
+                    modifier = Modifier
+                        .size(33.dp)
+                        .background(colors.layer02, RoundedCornerShape(9.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Outlined.Settings,
+                        contentDescription = null,
+                        tint = colors.iconMuted,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
-                IconButton(onClick = { onDeleteBranch(item.id) }, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        Icons.Outlined.Delete,
-                        contentDescription = "Удалить",
-                        tint = colors.iconMuted,
-                        modifier = Modifier.size(17.dp)
-                    )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Настройки",
+                    fontSize = 12.sp,
+                    color = colors.textMuted
+                )
+            }
+        }
+
+        DrawerAction(Icons.Outlined.EditNote, "Заметки и задачи", "open_notes", onOpenNotes)
+        DrawerAction(Icons.Outlined.Schedule, "Расписание агента", "open_schedules", onOpenSchedules)
+
+        TextField(
+            value = search,
+            onValueChange = onSearchChange,
+            placeholder = { Text("Поиск по веткам") },
+            leadingIcon = {
+                Icon(Icons.Outlined.Search, contentDescription = null, tint = colors.iconMuted)
+            },
+            singleLine = true,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = colors.layer02,
+                unfocusedContainerColor = colors.layer02,
+                disabledContainerColor = colors.layer02,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent
+            ),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = OcSpacing.md, vertical = OcSpacing.sm)
+        )
+
+        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            items(filtered, key = { it.id }) { item ->
+                val selected = item.id == selectedId
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 1.dp)
+                        .background(
+                            if (selected) colors.layer02 else Color.Transparent,
+                            RoundedCornerShape(10.dp)
+                        )
+                        .clickable { onSelectBranch(item.id) }
+                        .padding(
+                            start = OcSpacing.md,
+                            end = OcSpacing.xs,
+                            top = OcSpacing.sm,
+                            bottom = OcSpacing.sm
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            item.title,
+                            fontSize = 14.5.sp,
+                            lineHeight = 19.sp,
+                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                            color = colors.textBase,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "${formatter.format(Date(item.createdAt))} · " +
+                                messagesLabel(item.messages.size),
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp,
+                            color = colors.textMuted
+                        )
+                    }
+                    IconButton(
+                        onClick = { onDeleteBranch(item.id) },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            Icons.Outlined.Delete,
+                            contentDescription = "Удалить",
+                            tint = colors.textFaint,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
                 }
             }
+        }
+
+        HorizontalDivider(thickness = 1.dp, color = colors.borderBase)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onNewBranch)
+                .testTag("new_branch")
+                .padding(horizontal = OcSpacing.lg, vertical = OcSpacing.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(33.dp)
+                    .background(colors.layer02, RoundedCornerShape(9.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Outlined.Add,
+                    contentDescription = null,
+                    tint = colors.iconMuted,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(Modifier.width(11.dp))
+            Text(
+                "Новая ветка",
+                fontSize = 14.5.sp,
+                color = colors.textBase
+            )
         }
     }
 }
@@ -170,18 +243,48 @@ private fun DrawerAction(
     tag: String,
     onClick: () -> Unit
 ) {
+    val colors = OcTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = OcSpacing.lg, vertical = OcSpacing.md)
-            .testTag(tag),
+            .testTag(tag)
+            .padding(horizontal = OcSpacing.lg, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = OcTheme.colors.iconMuted, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(OcSpacing.md))
-        Text(title, style = MaterialTheme.typography.bodyMedium, color = OcTheme.colors.textBase)
+        Box(
+            modifier = Modifier
+                .size(33.dp)
+                .background(colors.layer02, RoundedCornerShape(9.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = colors.iconMuted, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(11.dp))
+        Text(
+            title,
+            fontSize = 14.5.sp,
+            color = colors.textBase,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = colors.textFaint,
+            modifier = Modifier.size(18.dp)
+        )
     }
+}
+
+/** «2 сообщения», «12 сообщений», «0». */
+private fun messagesLabel(count: Int): String {
+    if (count == 0) return "0"
+    val word = when {
+        count % 10 == 1 && count % 100 != 11 -> "сообщение"
+        count % 10 in 2..4 && count % 100 !in 12..14 -> "сообщения"
+        else -> "сообщений"
+    }
+    return "$count $word"
 }
 
 /**

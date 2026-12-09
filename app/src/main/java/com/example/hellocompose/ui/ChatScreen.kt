@@ -30,14 +30,27 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -46,14 +59,13 @@ import androidx.compose.material3.Divider
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
@@ -88,6 +100,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -106,23 +119,22 @@ import com.example.hellocompose.chat.ChatMessage
 import com.example.hellocompose.chat.ChatRepository
 import com.example.hellocompose.chat.HtmlArtifacts
 import com.example.hellocompose.chat.MessageStep
-import com.example.hellocompose.customtools.CustomToolStore
 import com.example.hellocompose.data.JarvisSettings
+import com.example.hellocompose.ui.components.OcBadge
+import com.example.hellocompose.ui.components.OcCard
+import com.example.hellocompose.ui.components.OcDivider
 import com.example.hellocompose.ui.components.OcMenuButton
-import com.example.hellocompose.ui.components.OcSegmented
 import com.example.hellocompose.ui.components.OcTopBar
 import com.example.hellocompose.ui.theme.MonoFamily
 import com.example.hellocompose.ui.theme.OcTheme
 import com.example.hellocompose.documents.DocumentAttachment
 import com.example.hellocompose.documents.DocumentImporter
-import com.example.hellocompose.mcp.McpClient
 import com.example.hellocompose.memory.FactAutoCapture
 import com.example.hellocompose.runs.PendingRun
 import com.example.hellocompose.runs.RunRecovery
 import com.example.hellocompose.security.SecretRedactor
 import com.example.hellocompose.service.JarvisService
 import com.example.hellocompose.skills.Skill
-import com.example.hellocompose.skills.SkillRegistry
 import com.example.hellocompose.speech.Speaker
 import com.example.hellocompose.speech.SpeechText
 import kotlinx.coroutines.CancellationException
@@ -219,6 +231,7 @@ fun ChatShell(
                 .background(MaterialTheme.colorScheme.background)
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .imePadding()
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 10.dp),
@@ -258,12 +271,24 @@ fun ChatShell(
                 }
                 if (branch != null) {
                     var menuExpanded by remember { mutableStateOf(false) }
-                    TextButton(onClick = {
+                    IconButton(onClick = {
                         ToolPolicy.load(settings.toolModes)
                         toolsDialog = true
-                    }) { Text("🛠") }
+                    }) {
+                        Icon(
+                            Icons.Outlined.Build,
+                            contentDescription = "Инструменты",
+                            tint = OcTheme.colors.iconBase
+                        )
+                    }
                     Box {
-                        TextButton(onClick = { menuExpanded = true }) { Text("⋮") }
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                Icons.Filled.MoreVert,
+                                contentDescription = "Ещё",
+                                tint = OcTheme.colors.iconBase
+                            )
+                        }
                         DropdownMenu(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false }
@@ -301,7 +326,7 @@ fun ChatShell(
     }
 
     if (toolsDialog) {
-        ToolsDialog(
+        ToolsScreen(
             mcpServers = settings.mcpServers,
             onDismiss = { toolsDialog = false },
             onSave = onSaveToolModes
@@ -868,23 +893,35 @@ private fun BranchChat(
             border = BorderStroke(1.dp, OcTheme.colors.borderBase)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                modifier = Modifier.padding(start = 4.dp, end = 3.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box {
-                    TextButton(
-                        onClick = { attachMenuOpen = true },
-                        enabled = !sending && !importingDocument,
-                        modifier = Modifier.testTag("chat_attach")
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable(
+                                enabled = !sending && !importingDocument,
+                                onClick = { attachMenuOpen = true }
+                            )
+                            .testTag("chat_attach"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text("📎", style = MaterialTheme.typography.titleLarge)
+                        Icon(
+                            Icons.Outlined.AttachFile,
+                            contentDescription = "Прикрепить",
+                            tint = OcTheme.colors.iconMuted,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                     DropdownMenu(
                         expanded = attachMenuOpen,
                         onDismissRequest = { attachMenuOpen = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("📷 Фото") },
+                            text = { Text("Фото") },
+                            leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null) },
                             onClick = {
                                 attachMenuOpen = false
                                 picker.launch(
@@ -895,7 +932,10 @@ private fun BranchChat(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("📄 Документ") },
+                            text = { Text("Документ") },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.Description, contentDescription = null)
+                            },
                             onClick = {
                                 attachMenuOpen = false
                                 documentPicker.launch(
@@ -905,85 +945,103 @@ private fun BranchChat(
                         )
                     }
                 }
-                TextField(
+                BasicTextField(
                     value = input,
                     onValueChange = {
                         input = it
                         ChatDrafts.set(branch.id, it)
                     },
-                    modifier = Modifier.weight(1f).testTag("chat_input"),
-                    placeholder = { Text("Вопрос…") },
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 4.dp)
+                        .testTag("chat_input"),
+                    textStyle = TextStyle(
+                        fontSize = 14.sp,
+                        color = OcTheme.colors.textBase
+                    ),
                     maxLines = 4,
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        disabledContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        disabledIndicatorColor = Color.Transparent
-                    )
+                    decorationBox = { innerTextField ->
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (input.isEmpty()) {
+                                Text(
+                                    "Вопрос…",
+                                    fontSize = 14.sp,
+                                    color = OcTheme.colors.textFaint
+                                )
+                            }
+                            innerTextField()
+                        }
+                    }
                 )
                 SendButton(
-                enabled = !sending && !importingDocument,
-                onClick = {
-                    val text = input.trim()
-                    if (text.isEmpty() && pendingImage == null && pendingDocument == null) {
-                        return@SendButton
-                    }
-                    val document = pendingDocument
-                    val requestText = text.ifBlank {
-                        when {
-                            document != null -> "Проанализируй документ «${document.name}»."
-                            else -> "Что на изображении?"
+                    enabled = !importingDocument,
+                    running = sending,
+                    onClick = {
+                        if (sending) {
+                            job?.cancel()
+                            return@SendButton
                         }
-                    }
-                    val modelQuestion = if (document != null) {
-                        buildString {
-                            append(requestText)
-                            append("\n\n[К сообщению приложен документ «")
-                            append(document.name)
-                            append("» (id=")
-                            append(document.id)
-                            append("). Прочитай его через read_document.]")
+                        val text = input.trim()
+                        if (text.isEmpty() && pendingImage == null && pendingDocument == null) {
+                            return@SendButton
                         }
-                    } else {
-                        requestText
-                    }
-                    val image = pendingImage
-                    val history = ChatRepository.history(branch.id)
-                    ChatRepository.addMessage(
-                        branch.id,
-                        "user",
-                        requestText,
-                        image,
-                        documentId = document?.id,
-                        documentName = document?.name.orEmpty()
-                    )
-                    input = ""
-                    ChatDrafts.clear(branch.id)
-                    pendingImage = null
-                    pendingDocument = null
-                    request(requestText, image, history, modelQuestion) { reply ->
+                        val document = pendingDocument
+                        val requestText = text.ifBlank {
+                            when {
+                                document != null -> "Проанализируй документ «${document.name}»."
+                                else -> "Что на изображении?"
+                            }
+                        }
+                        val modelQuestion = if (document != null) {
+                            buildString {
+                                append(requestText)
+                                append("\n\n[К сообщению приложен документ «")
+                                append(document.name)
+                                append("» (id=")
+                                append(document.id)
+                                append("). Прочитай его через read_document.]")
+                            }
+                        } else {
+                            requestText
+                        }
+                        val image = pendingImage
+                        val history = ChatRepository.history(branch.id)
                         ChatRepository.addMessage(
                             branch.id,
-                            "assistant",
-                            reply.text,
-                            reply.files.firstOrNull(),
-                            reply.steps.toMessageSteps(),
-                            reply.status,
-                            htmlPath = reply.html?.path,
-                            htmlTitle = reply.html?.title.orEmpty(),
-                            voiceText = reply.speech.orEmpty(),
-                            promptTokens = reply.promptTokens,
-                            completionTokens = reply.completionTokens,
-                            generationMs = reply.generationMs
+                            "user",
+                            requestText,
+                            image,
+                            documentId = document?.id,
+                            documentName = document?.name.orEmpty()
                         )
+                        input = ""
+                        ChatDrafts.clear(branch.id)
+                        pendingImage = null
+                        pendingDocument = null
+                        request(requestText, image, history, modelQuestion) { reply ->
+                            ChatRepository.addMessage(
+                                branch.id,
+                                "assistant",
+                                reply.text,
+                                reply.files.firstOrNull(),
+                                reply.steps.toMessageSteps(),
+                                reply.status,
+                                htmlPath = reply.html?.path,
+                                htmlTitle = reply.html?.title.orEmpty(),
+                                voiceText = reply.speech.orEmpty(),
+                                promptTokens = reply.promptTokens,
+                                completionTokens = reply.completionTokens,
+                                generationMs = reply.generationMs
+                            )
+                        }
+                    },
+                    onLongClick = {
+                        JarvisService.requestCommand(context.applicationContext)
                     }
-                },
-                onLongClick = {
-                    JarvisService.requestCommand(context.applicationContext)
-                }
-            )
+                )
             }
         }
     }
@@ -1331,20 +1389,22 @@ private fun toolLabel(name: String): String = when {
 @Composable
 private fun SendButton(
     enabled: Boolean,
+    running: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val active = enabled || running
     Box(
         modifier = Modifier
-            .size(54.dp)
+            .size(40.dp)
             .clip(CircleShape)
             .background(
-                if (enabled) MaterialTheme.colorScheme.primary
+                if (active) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.surfaceVariant
             )
             .combinedClickable(
-                enabled = enabled,
+                enabled = active,
                 onClick = onClick,
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1354,11 +1414,12 @@ private fun SendButton(
             .testTag("chat_send"),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            "→",
-            style = MaterialTheme.typography.titleLarge,
-            color = if (enabled) MaterialTheme.colorScheme.onPrimary
-            else MaterialTheme.colorScheme.onSurfaceVariant
+        Icon(
+            imageVector = if (running) Icons.Filled.Stop else Icons.AutoMirrored.Filled.Send,
+            contentDescription = if (running) "Остановить" else "Отправить",
+            tint = if (active) MaterialTheme.colorScheme.onPrimary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
         )
     }
 }
@@ -1675,291 +1736,6 @@ private fun HtmlWebView(
         },
         modifier = modifier
     )
-}
-
-@Composable
-private fun ToolsDialog(
-    mcpServers: String,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit
-) {
-    val revision by ToolPolicy.revision.collectAsStateWithLifecycle()
-    val grouped = SkillRegistry.categories()
-    val expanded = remember { mutableStateMapOf<String, Boolean>() }
-    var mcpLoading by remember { mutableStateOf(mcpServers.isNotBlank()) }
-    var mcpReload by remember { mutableStateOf(0) }
-    var mcpDiscovery by remember { mutableStateOf<McpClient.Discovery?>(null) }
-    var mcpError by remember { mutableStateOf("") }
-
-    LaunchedEffect(mcpServers, mcpReload) {
-        if (mcpServers.isBlank()) {
-            mcpDiscovery = null
-            mcpLoading = false
-            return@LaunchedEffect
-        }
-        mcpLoading = true
-        mcpError = ""
-        val result = withContext(Dispatchers.IO) {
-            runCatching { McpClient().discoverStatus(mcpServers.lines()) }
-        }
-        mcpDiscovery = result.getOrNull()
-        mcpError = result.exceptionOrNull()?.message ?: ""
-        mcpLoading = false
-    }
-
-    val mcpTools = mcpDiscovery?.tools ?: emptyList()
-    val mcpServersStatus = mcpDiscovery?.servers ?: emptyList()
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            Column {
-                OcTopBar(
-                    title = "Инструменты ИИ",
-                    subtitle = "Выкл · Спросить · Да",
-                    onBack = onDismiss
-                )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                Text(
-                    "Категорию можно включить целиком или настроить каждый инструмент: " +
-                        "Выкл · Спросить · Да.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
-                        onClick = {
-                            ToolPolicy.setCategory(SkillRegistry.names().toList(), "allow")
-                            CustomToolStore.all().forEach { ToolPolicy.set(it.name, "allow") }
-                            onSave(ToolPolicy.toJson())
-                        }
-                    ) { Text("Разрешить все") }
-                    TextButton(
-                        onClick = {
-                            ToolPolicy.setCategory(SkillRegistry.names().toList(), "ask")
-                            ToolPolicy.set("speak", "allow")
-                            CustomToolStore.all().forEach { ToolPolicy.set(it.name, "ask") }
-                            onSave(ToolPolicy.toJson())
-                        }
-                    ) { Text("Спросить всё") }
-                }
-                LazyColumn(
-                    modifier = Modifier.weight(1f).padding(top = 8.dp)
-                ) {
-                    grouped.forEach { (category, list) ->
-                        item(key = "category_$category") {
-                            val allAllowed = remember(revision, category, list) {
-                                list.all { ToolPolicy.mode(it.name) == "allow" }
-                            }
-                            val open = expanded[category] == true
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { expanded[category] = !open }
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    if (open) "▾" else "▸",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(end = 8.dp)
-                                )
-                                Text(
-                                    category,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    "${list.size}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(end = 8.dp)
-                                )
-                                Switch(
-                                    checked = allAllowed,
-                                    onCheckedChange = { on ->
-                                        ToolPolicy.setCategory(
-                                            list.map { it.name },
-                                            if (on) "allow" else "off"
-                                        )
-                                        onSave(ToolPolicy.toJson())
-                                    }
-                                )
-                            }
-                        }
-                        if (expanded[category] == true) {
-                            items(list, key = { it.name }) { skill ->
-                                ToolPermissionRow(
-                                    name = skill.name,
-                                    description = skill.description,
-                                    revision = revision
-                                ) { onSave(ToolPolicy.toJson()) }
-                            }
-                        }
-                    }
-
-                    if (mcpServers.isNotBlank()) {
-                        item(key = "mcp_category") {
-                            val allAllowed = mcpTools.isNotEmpty() &&
-                                mcpTools.all { ToolPolicy.mode(it.alias) == "allow" }
-                            val open = expanded["MCP"] == true
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { expanded["MCP"] = !open }
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    if (open) "▾" else "▸",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(end = 8.dp)
-                                )
-                                Text(
-                                    "MCP",
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                TextButton(onClick = { mcpReload += 1 }) {
-                                    Text(if (mcpLoading) "…" else "↻")
-                                }
-                                Text(
-                                    if (mcpLoading) "…" else "${mcpTools.size}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(end = 8.dp)
-                                )
-                                Switch(
-                                    checked = allAllowed,
-                                    enabled = mcpTools.isNotEmpty() && !mcpLoading,
-                                    onCheckedChange = { on ->
-                                        ToolPolicy.setCategory(
-                                            mcpTools.map { it.alias },
-                                            if (on) "allow" else "off"
-                                        )
-                                        onSave(ToolPolicy.toJson())
-                                    }
-                                )
-                            }
-                        }
-                        if (expanded["MCP"] == true) {
-                            if (mcpLoading) {
-                                item(key = "mcp_loading") {
-                                    Text(
-                                        "Подключаю MCP-серверы…",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        modifier = Modifier.padding(vertical = 6.dp)
-                                    )
-                                }
-                            }
-                            if (mcpError.isNotBlank()) {
-                                item(key = "mcp_error") {
-                                    Text(
-                                        "Ошибка MCP: $mcpError",
-                                        color = MaterialTheme.colorScheme.error,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                            }
-                            mcpServersStatus.forEach { server ->
-                                item(key = "mcp_server_${server.url}") {
-                                    McpServerRow(server)
-                                }
-                                items(
-                                    mcpTools.filter { it.serverUrl == server.url },
-                                    key = { it.alias }
-                                ) { tool ->
-                                    ToolPermissionRow(
-                                        name = tool.name,
-                                        description = tool.description,
-                                        revision = revision,
-                                        policyKey = tool.alias
-                                    ) { onSave(ToolPolicy.toJson()) }
-                                }
-                            }
-                            if (!mcpLoading && mcpTools.isEmpty() && mcpError.isBlank()) {
-                                item(key = "mcp_empty") {
-                                    Text(
-                                        "Серверы подключены, но инструментов нет.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        item(key = "mcp_hint") {
-                            Text(
-                                "MCP-серверы добавляются в Настройки → Навыки и MCP.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 8.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-}
-
-@Composable
-private fun McpServerRow(server: McpClient.ServerStatus) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(
-            server.url.removePrefix("https://").removePrefix("http://").take(48),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold
-        )
-        Text(
-            if (server.error != null) "Ошибка: ${server.error.take(140)}"
-            else "Инструментов: ${server.toolCount}",
-            style = MaterialTheme.typography.bodySmall,
-            color = if (server.error != null) MaterialTheme.colorScheme.error
-            else MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun ToolPermissionRow(
-    name: String,
-    description: String,
-    revision: Int,
-    policyKey: String = name,
-    onChanged: () -> Unit
-) {
-    val current = remember(revision, policyKey) { ToolPolicy.mode(policyKey) }
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(name, fontWeight = FontWeight.Medium, fontSize = 14.5.sp)
-        Text(
-            description,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2
-        )
-        OcSegmented(
-            options = listOf("off" to "Выкл", "ask" to "Спросить", "allow" to "Да"),
-            selected = current,
-            onSelect = {
-                ToolPolicy.set(policyKey, it)
-                onChanged()
-            },
-            modifier = Modifier.padding(top = 6.dp)
-        )
-    }
 }
 
 /** Баннер «запуск прерван»: продолжить или скрыть. */

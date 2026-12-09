@@ -1,9 +1,9 @@
 {
-  "versionCode": 39,
-  "versionName": "3.27-drug",
-  "apkUrl": "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.27-drug.apk",
-  "sha256": "8a542c4d9a4b4b2e776b70c62f9e89cb2b7a4207220a372d95abfd1a82388775",
-  "sizeBytes": 81887991,
-  "publishedAt": "2026-12-08T23:32:51Z",
-  "notes": "Экран «Обновления»: автопроверка версии на GitHub, скачивание APK, проверка SHA-256 и установка."
+  "versionCode": 40,
+  "versionName": "3.28-drug",
+  "apkUrl": "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.28-drug.apk",
+  "sha256": "f19edc737c757fc179d9a83a843684e8fe13b40e83307bb1e85ec3f18d4260d0",
+  "sizeBytes": 81904375,
+  "publishedAt": "2026-12-08T23:59:31Z",
+  "notes": "Экраны 3, 4, 8, 21, 23 и 24 приведены к макетам: композер со скрепкой, «Новая ветка» внизу меню, бейджи и сегменты инструментов, карточки модели и состояния."
 }

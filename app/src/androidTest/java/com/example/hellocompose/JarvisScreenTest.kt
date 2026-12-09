@@ -204,9 +204,12 @@ class JarvisScreenTest {
     fun showsMetrics() {
         render()
         composeRule.onNodeWithText("Состояние").performClick()
-        composeRule.onNodeWithText("CPU приложения: 42% (1 ядро = 100%, ядер 8)").assertIsDisplayed()
-        composeRule.onNodeWithText("GPU: 31% (MTK sysfs)").assertIsDisplayed()
-        composeRule.onNodeWithText("RAM: 210 МБ · heap 45 МБ · потоков 23").assertIsDisplayed()
+        composeRule.onNodeWithText("42%").assertIsDisplayed()
+        composeRule.onNodeWithText("CPU приложения").assertIsDisplayed()
+        composeRule.onNodeWithText("31%").assertIsDisplayed()
+        composeRule.onNodeWithText("GPU · MTK sysfs").assertIsDisplayed()
+        composeRule.onNodeWithText("210 МБ").assertIsDisplayed()
+        composeRule.onNodeWithText("PSS").assertIsDisplayed()
     }
 
     @Test

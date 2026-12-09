@@ -1,9 +1,9 @@
-> **⬇️ [Скачать последний APK — 3.27-drug](https://github.com/otlejal/Drug/raw/main/dist/Drug-3.27-drug.apk)**<br>
-> Android 7.0+ · только 64-бит · 78,1 МБ · SHA256 `8A542C4D9A4B4B2E776B70C62F9E89CB2B7A4207220A372D95ABFD1A82388775`
+> **⬇️ [Скачать последний APK — 3.28-drug](https://github.com/otlejal/Drug/raw/main/dist/Drug-3.28-drug.apk)**<br>
+> Android 7.0+ · только 64-бит · 78,1 МБ · SHA256 `F19EDC737C757FC179D9A83A843684E8FE13B40E83307BB1E85EC3F18D4260D0`
 >
 > ⚠️ Подпись сменилась в 3.13: если у вас 3.12 или раньше, обновление поверх
-> невозможно. Сделайте «Экспорт в JSON», удалите приложение, установите 3.27
-> и импортируйте бэкап. С 3.13 на 3.27 обновление обычное, а с 3.27 работает
+> невозможно. Сделайте «Экспорт в JSON», удалите приложение, установите 3.28
+> и импортируйте бэкап. С 3.13 на 3.28 обновление обычное, а с 3.28 работает
 > автообновление из GitHub.
 
 # Друг (Jarvis)
@@ -256,7 +256,7 @@ scripts/                           env / build / test / emulator
 |---|---|
 | [docs/JARVIS.md](docs/JARVIS.md) | что умеет приложение, архитектура, данные, ограничения |
 | [docs/AGENT.md](docs/AGENT.md) | «Друг» как ИИ-агент: что есть, чего не хватает, план развития |
-| [docs/TZ.md](docs/TZ.md) | формальное ТЗ агента, требования AG-01…AG-64, критерии приёмки |
+| [docs/TZ.md](docs/TZ.md) | формальное ТЗ агента, требования AG-01…AG-65, критерии приёмки |
 | [docs/REMINDERS.md](docs/REMINDERS.md) | напоминания, привычки и таймеры: требования, модель, ограничения Android |
 | [docs/BACKLOG.md](docs/BACKLOG.md) | что сделано, что отложено, идеи на будущее |
 | [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) | тулчейн, пути, воспроизведение, troubleshooting |
@@ -268,10 +268,10 @@ scripts/                           env / build / test / emulator
 
 ## Текущий релиз
 
-- **Версия:** `3.27-drug` (`versionCode 39`)
-- **Файл:** [`dist/Drug-3.27-drug.apk`](dist/Drug-3.27-drug.apk)
+- **Версия:** `3.28-drug` (`versionCode 40`)
+- **Файл:** [`dist/Drug-3.28-drug.apk`](dist/Drug-3.28-drug.apk)
 - **Размер:** 78,1 МБ
-- **SHA256:** `8A542C4D9A4B4B2E776B70C62F9E89CB2B7A4207220A372D95ABFD1A82388775`
+- **SHA256:** `F19EDC737C757FC179D9A83A843684E8FE13B40E83307BB1E85EC3F18D4260D0`
 - **Тесты:** 282 JVM-теста и 67 instrumented-тестов, падений нет.
 - **Манифест обновлений:** [`dist/latest.json`](dist/latest.json)
 - **Подпись:** собственный ключ `CN=Drug` (SHA-256 сертификата

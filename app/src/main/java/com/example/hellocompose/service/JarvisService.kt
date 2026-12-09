@@ -547,6 +547,14 @@ class JarvisService : Service() {
         }
 
         // Persist before speaking so the UI shows the answer immediately.
+        JarvisState.update {
+            it.copy(
+                lastAnswer = answer,
+                lastPromptTokens = promptTokens,
+                lastCompletionTokens = completionTokens,
+                lastGenerationMs = generationMs
+            )
+        }
         val savedBranch = runCatching {
             ChatRepository.addExchange(
                 question = text,

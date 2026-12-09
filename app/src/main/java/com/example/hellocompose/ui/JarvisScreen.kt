@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
@@ -38,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material.icons.Icons
@@ -84,6 +86,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -121,12 +124,16 @@ import com.example.hellocompose.service.JarvisStatus
 import com.example.hellocompose.skills.SkillRegistry
 import com.example.hellocompose.speech.SpeechModel
 import com.example.hellocompose.speech.VoiceCatalog
+import com.example.hellocompose.ui.components.OcBadge
 import com.example.hellocompose.ui.components.OcCard
 import com.example.hellocompose.ui.components.OcDivider
 import com.example.hellocompose.ui.components.OcListRow
 import com.example.hellocompose.ui.components.OcMenuButton
+import com.example.hellocompose.ui.components.OcSectionHeader
 import com.example.hellocompose.ui.components.OcSegmented
+import com.example.hellocompose.ui.components.OcSwitchRow
 import com.example.hellocompose.ui.theme.AccentPresets
+import com.example.hellocompose.ui.theme.OcTheme
 import com.example.hellocompose.ui.theme.accentColor
 import com.example.hellocompose.ui.theme.parseAccentHex
 import com.example.hellocompose.wake.WakeWordMatcher
@@ -134,6 +141,7 @@ import com.example.hellocompose.widget.TasksWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 /**
  * Stateless UI so it can be rendered in Compose tests without Android services.
@@ -174,7 +182,6 @@ fun JarvisScreen(
     onRequestContactsCalendarPermission: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val selectedModelReady = installedModelIds.contains(settings.modelId)
     var showPromptPreview by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var notificationTick by remember { mutableStateOf(0) }
@@ -584,53 +591,161 @@ fun JarvisScreen(
             }
 
             Section("Состояние", expanded["Состояние"] == true, { toggleSection(expanded, "Состояние") }, visible = currentCategory == "Состояние") {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Режим: ${status.phase.name}")
-                        if (status.partial.isNotBlank()) Text("Слышу: ${status.partial}")
-                        if (status.lastQuery.isNotBlank()) Text("Вопрос: ${status.lastQuery}")
-                        if (status.lastAnswer.isNotBlank()) Text("Ответ: ${status.lastAnswer}")
-                        status.error?.let {
-                            Text("Ошибка: $it", color = MaterialTheme.colorScheme.error)
+                val colors = OcTheme.colors
+                val wakeTitle = settings.wakeWord.trim()
+                    .replaceFirstChar {
+                        if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString()
+                    }
+                    .ifBlank { "Друг" }
+                val micLabel = if (settings.inputDeviceKey.isBlank()) {
+                    "Авто"
+                } else {
+                    micOptions.firstOrNull { it.key == settings.inputDeviceKey }?.label ?: "Авто"
+                }
+
+                OcCard {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = colors.accentSoft
+                        ) {
+                            Text(
+                                phaseText(status),
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                                color = colors.textAccent,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Text(
+                            wakeTitle,
+                            fontSize = 22.sp,
+                            lineHeight = 27.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textBase
+                        )
+                        Text(
+                            "Микрофон: $micLabel",
+                            fontSize = 11.5.sp,
+                            color = colors.textMuted
+                        )
+                        Button(
+                            onClick = onToggle,
+                            modifier = Modifier.fillMaxWidth().testTag("state_toggle"),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.layer02,
+                                contentColor = colors.textBase
+                            )
+                        ) {
+                            Text(
+                                if (status.running) "Остановить прослушивание"
+                                else "Включить прослушивание"
+                            )
                         }
                     }
                 }
-                Card(
-                    modifier = Modifier.fillMaxWidth().testTag("metrics"),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatCell(
+                        value = metrics?.let {
+                            "${MetricsSampler.formatPercent(it.cpuAppPercent)}%"
+                        } ?: "—",
+                        label = "CPU приложения",
+                        modifier = Modifier.weight(1f)
                     )
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (metrics == null) {
-                            Text("Считаю…")
+                    StatCell(
+                        value = metrics?.let {
+                            "${MetricsSampler.formatPercent(it.cpuDevicePercent)}%"
+                        } ?: "—",
+                        label = "CPU устройства",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatCell(
+                        value = metrics?.let { "${it.pssMb} МБ" } ?: "—",
+                        label = "PSS",
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatCell(
+                        value = metrics?.gpuPercent?.let {
+                            "${MetricsSampler.formatPercent(it.toDouble())}%"
+                        } ?: "—",
+                        label = "GPU · ${metrics?.gpuSource ?: "нет данных"}",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                OcSectionHeader("Последний ответ")
+                OcCard {
+                    Column(
+                        Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (status.lastQuery.isBlank() && status.lastAnswer.isBlank()) {
+                            Text(
+                                "Пока нет ответа",
+                                fontSize = 12.sp,
+                                color = colors.textMuted
+                            )
                         } else {
                             Text(
-                                "CPU приложения: ${MetricsSampler.formatPercent(metrics.cpuAppPercent)}% " +
-                                    "(1 ядро = 100%, ядер ${metrics.cores})"
+                                "Вопрос: ${status.lastQuery}",
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                color = colors.textBase
                             )
-                            Text("Занято устройство: ${MetricsSampler.formatPercent(metrics.cpuDevicePercent)}%")
                             Text(
-                                "RAM: ${metrics.pssMb} МБ · heap ${metrics.heapMb} МБ · " +
-                                    "потоков ${metrics.threads}"
+                                "Ответ: ${status.lastAnswer}",
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                color = colors.textBase
                             )
-                            if (metrics.gpuPercent != null) {
-                                Text("GPU: ${metrics.gpuPercent}% (${metrics.gpuSource})")
-                            } else {
-                                Text("GPU: нагрузка недоступна (${metrics.gpuSource})")
+                            val meta = answerMeta(status)
+                            if (meta.isNotBlank()) {
+                                Text(
+                                    meta,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.5.sp,
+                                    color = colors.textFaint
+                                )
                             }
+                        }
+                        status.error?.let {
                             Text(
-                                "Распознавание Vosk работает на CPU — GPU для него не нужен",
-                                style = MaterialTheme.typography.bodySmall
+                                "Ошибка: $it",
+                                fontSize = 12.sp,
+                                color = colors.danger
                             )
                         }
                     }
                 }
+
+                OcSwitchRow(
+                    title = "Открывать экран по команде",
+                    checked = settings.openUiOnVoiceCommand,
+                    onCheckedChange = {
+                        onSettingsChange(settings.copy(openUiOnVoiceCommand = it))
+                    }
+                )
+                OcDivider()
+                OcSwitchRow(
+                    title = "Продолжать диалог 10 секунд",
+                    checked = settings.followUpEnabled,
+                    onCheckedChange = {
+                        onSettingsChange(settings.copy(followUpEnabled = it))
+                    }
+                )
+                Text(
+                    "Голосовой сервис работает в фоне через foreground-уведомление.",
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = colors.textFaint
+                )
             }
 
             Section("Прослушивание", expanded["Прослушивание"] == true, { toggleSection(expanded, "Прослушивание") }, visible = currentCategory == "Прослушивание") {
@@ -730,66 +845,156 @@ fun JarvisScreen(
             }
 
             Section("Модель", expanded["Модель"] == true, { toggleSection(expanded, "Модель") }, visible = currentCategory == "Модель") {
+                val colors = OcTheme.colors
+                var adjustThreshold by remember { mutableStateOf(false) }
+
                 models.forEach { model ->
                     val installed = installedModelIds.contains(model.id)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().testTag("model_${model.id}"),
-                        verticalAlignment = Alignment.CenterVertically
+                    val selected = settings.modelId == model.id
+                    val downloading = selected && downloadProgress != null
+                    OcCard(
+                        onClick = { onSettingsChange(settings.copy(modelId = model.id)) },
+                        borderColor = if (selected) colors.bgAccent else null,
+                        modifier = Modifier.fillMaxWidth().testTag("model_${model.id}")
                     ) {
-                        RadioButton(
-                            selected = settings.modelId == model.id,
-                            onClick = { onSettingsChange(settings.copy(modelId = model.id)) }
-                        )
-                        Column(Modifier.weight(1f)) {
-                            Text(model.title)
-                            Text(
-                                model.details + if (installed) " · скачана" else " · не скачана",
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                        Column(
+                            Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        model.title,
+                                        fontSize = 14.5.sp,
+                                        lineHeight = 19.sp,
+                                        color = colors.textBase
+                                    )
+                                    Text(
+                                        model.details,
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 16.sp,
+                                        color = colors.textMuted
+                                    )
+                                }
+                                OcBadge(
+                                    text = when {
+                                        downloading -> "${downloadProgress}%"
+                                        installed -> "установлена"
+                                        else -> "не скачана"
+                                    },
+                                    color = when {
+                                        downloading -> colors.warning
+                                        installed -> colors.success
+                                        else -> colors.textMuted
+                                    }
+                                )
+                            }
+                            if (downloading) {
+                                LinearProgressIndicator(
+                                    progress = { (downloadProgress ?: 0) / 100f },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = colors.bgAccent,
+                                    trackColor = colors.layer02
+                                )
+                            }
                         }
                     }
                 }
-                OutlinedButton(
+
+                Button(
                     onClick = onDownloadModel,
                     enabled = downloadProgress == null,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.layer02,
+                        contentColor = colors.textBase
+                    )
                 ) {
                     Text(
-                        when {
-                            downloadProgress != null -> "Скачиваю $downloadProgress%"
-                            selectedModelReady -> "Перекачать выбранную модель"
-                            else -> "Скачать выбранную модель"
-                        }
+                        if (downloadProgress != null) "Скачиваю $downloadProgress%"
+                        else "Загрузить модели"
+                    )
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Микрофон",
+                        fontSize = 11.sp,
+                        letterSpacing = 0.7.sp,
+                        color = colors.textFaint,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onRefreshDevices) {
+                        Text("Обновить", fontSize = 12.sp)
+                    }
+                }
+                OcSegmented(
+                    options = listOf("" to "Авто") +
+                        micOptions.map { it.key to shortMicLabel(it.label) },
+                    selected = settings.inputDeviceKey,
+                    onSelect = { onSettingsChange(settings.copy(inputDeviceKey = it)) },
+                    modifier = Modifier.testTag("mic_segmented")
+                )
+
+                Text(
+                    "Держать модель в памяти",
+                    fontSize = 11.sp,
+                    letterSpacing = 0.7.sp,
+                    color = colors.textFaint
+                )
+                OcSegmented(
+                    options = listOf(
+                        "0" to "0",
+                        "5" to "5 мин",
+                        "15" to "15 мин",
+                        "-1" to "Всегда"
+                    ),
+                    selected = settings.modelKeepAliveMinutes.toString(),
+                    onSelect = {
+                        onSettingsChange(settings.copy(modelKeepAliveMinutes = it.toInt()))
+                    },
+                    modifier = Modifier.testTag("keep_alive_segmented")
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { adjustThreshold = !adjustThreshold }
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Порог чувствительности",
+                            fontSize = 14.5.sp,
+                            lineHeight = 19.sp,
+                            color = colors.textBase
+                        )
+                        Text(
+                            "RMS ${settings.wakeRmsThreshold}",
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp,
+                            color = colors.textMuted
+                        )
+                    }
+                    OcBadge("настроить", color = colors.textMuted)
+                }
+                if (adjustThreshold) {
+                    Slider(
+                        value = settings.wakeRmsThreshold.toFloat(),
+                        onValueChange = {
+                            onSettingsChange(settings.copy(wakeRmsThreshold = it.toInt()))
+                        },
+                        valueRange = 100f..2000f,
+                        steps = 18,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 Text(
-                    "Кодовое слово всегда распознаёт компактная модель (быстро и всегда в памяти). " +
-                        "Выбранная модель используется для самого запроса.",
-                    style = MaterialTheme.typography.bodySmall
-                )
-
-                Text("Держать модель в памяти", style = MaterialTheme.typography.titleSmall)
-                listOf(
-                    0 to "Выкл (выгружать сразу)",
-                    5 to "5 минут",
-                    15 to "15 минут",
-                    -1 to "Всегда"
-                ).forEach { (minutes, label) ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.testTag("keep_$minutes")
-                    ) {
-                        RadioButton(
-                            selected = settings.modelKeepAliveMinutes == minutes,
-                            onClick = { onSettingsChange(settings.copy(modelKeepAliveMinutes = minutes)) }
-                        )
-                        Text(label)
-                    }
-                }
-                Text(
-                    "Полная модель занимает ~1.2 ГБ RAM. Держать «Всегда» — быстрый первый ответ, " +
-                        "но память занята постоянно.",
-                    style = MaterialTheme.typography.bodySmall
+                    "Модели скачиваются с докачкой. Кодовое слово: «${settings.wakeWord}».",
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = colors.textFaint
                 )
             }
 
@@ -1691,85 +1896,62 @@ fun JarvisScreen(
             }
 
             Section("Python", expanded["Python"] == true, { toggleSection(expanded, "Python") }, visible = currentCategory == "Python") {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Встроенный Python")
-                        Text(
-                            "Инструмент python_exec для вычислений и обработки данных. " +
-                                "Запуск по умолчанию спрашивает подтверждение.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    Switch(
-                        checked = settings.pythonEnabled,
-                        onCheckedChange = {
-                            pythonStatus = ""
-                            onSettingsChange(settings.copy(pythonEnabled = it))
-                        },
-                        modifier = Modifier.testTag("python_toggle")
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Разрешить сеть")
-                        Text(
-                            "Python сможет открывать сокеты и качать данные. Это идёт в обход " +
-                                "переключателя «Сетевые инструменты агента» и может отправить " +
-                                "файлы приложения наружу.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    Switch(
-                        checked = settings.pythonAllowNetwork,
-                        onCheckedChange = {
-                            onSettingsChange(settings.copy(pythonAllowNetwork = it))
-                        },
-                        modifier = Modifier.testTag("python_network_toggle")
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Разрешить процессы")
-                        Text(
-                            "Python сможет запускать subprocess и системные команды от имени " +
-                                "приложения. Самый рискованный режим — включайте только для " +
-                                "доверенных скриптов.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    Switch(
-                        checked = settings.pythonAllowProcesses,
-                        onCheckedChange = {
-                            onSettingsChange(settings.copy(pythonAllowProcesses = it))
-                        },
-                        modifier = Modifier.testTag("python_processes_toggle")
-                    )
-                }
+                val colors = OcTheme.colors
+                OcSwitchRow(
+                    title = "Встроенный Python",
+                    subtitle = "инструмент python_exec",
+                    checked = settings.pythonEnabled,
+                    onCheckedChange = {
+                        pythonStatus = ""
+                        onSettingsChange(settings.copy(pythonEnabled = it))
+                    },
+                    modifier = Modifier.testTag("python_toggle")
+                )
+                OcDivider()
                 val allPython = settings.pythonAllowNetwork && settings.pythonAllowProcesses
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Дать Python все права")
-                        Text(
-                            "Сразу включает Python, сеть и процессы. Для личного доверенного " +
-                                "кода; все ограничения ниже всё равно можно настроить вручную.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    Switch(
-                        checked = allPython,
-                        onCheckedChange = {
-                            onSettingsChange(
-                                settings.copy(
-                                    pythonEnabled = if (it) true else settings.pythonEnabled,
-                                    pythonAllowNetwork = it,
-                                    pythonAllowProcesses = it
-                                )
+                OcSwitchRow(
+                    title = "Дать Python все права",
+                    subtitle = "сеть и процессы сразу",
+                    checked = allPython,
+                    onCheckedChange = {
+                        onSettingsChange(
+                            settings.copy(
+                                pythonEnabled = if (it) true else settings.pythonEnabled,
+                                pythonAllowNetwork = it,
+                                pythonAllowProcesses = it
                             )
-                        },
-                        modifier = Modifier.testTag("python_all_toggle")
-                    )
-                }
-                Text("Лимиты Python", style = MaterialTheme.typography.titleSmall)
+                        )
+                    },
+                    modifier = Modifier.testTag("python_all_toggle")
+                )
+                OcDivider()
+                OcSwitchRow(
+                    title = "Разрешить сеть",
+                    subtitle = "в обход сетевых настроек агента",
+                    checked = settings.pythonAllowNetwork,
+                    onCheckedChange = {
+                        onSettingsChange(settings.copy(pythonAllowNetwork = it))
+                    },
+                    modifier = Modifier.testTag("python_network_toggle")
+                )
+                OcDivider()
+                OcSwitchRow(
+                    title = "Разрешить процессы",
+                    subtitle = "subprocess и команды ОС",
+                    checked = settings.pythonAllowProcesses,
+                    onCheckedChange = {
+                        onSettingsChange(settings.copy(pythonAllowProcesses = it))
+                    },
+                    modifier = Modifier.testTag("python_processes_toggle")
+                )
+
+                Text(
+                    "Лимиты",
+                    fontSize = 11.sp,
+                    letterSpacing = 0.7.sp,
+                    color = colors.textFaint,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NumberSettingField(
                         label = "Таймаут, с",
@@ -1814,27 +1996,7 @@ fun JarvisScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                Text(
-                    buildString {
-                        append(
-                            "Сейчас: ${settings.pythonTimeoutSeconds} с, код до " +
-                                "${settings.pythonMaxCodeChars}, вывод до " +
-                                "${settings.pythonMaxOutputChars}, ошибка до " +
-                                "${settings.pythonMaxErrorChars}. "
-                        )
-                        if (!settings.pythonAllowNetwork) append("Сеть отключена. ")
-                        if (!settings.pythonAllowProcesses) append("Процессы отключены. ")
-                        append("Это не граница безопасности ОС: код видит файлы приложения, ")
-                        append("поэтому запускай только доверенные скрипты.")
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (settings.pythonAllowNetwork || settings.pythonAllowProcesses) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-                OutlinedButton(
+                Button(
                     onClick = {
                         pythonStatus = "Проверяю…"
                         scope.launch {
@@ -1843,11 +2005,31 @@ fun JarvisScreen(
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().testTag("python_test")
+                    modifier = Modifier.fillMaxWidth().testTag("python_test"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.layer02,
+                        contentColor = colors.textBase
+                    )
                 ) { Text("Проверить Python") }
                 if (pythonStatus.isNotBlank()) {
-                    Text(pythonStatus, style = MaterialTheme.typography.bodySmall)
+                    OcCard {
+                        Text(
+                            pythonStatus,
+                            modifier = Modifier.padding(12.dp),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = colors.textMuted
+                        )
+                    }
                 }
+                Text(
+                    "Это не песочница ОС: код видит файлы приложения. " +
+                        "Запуск по подтверждению.",
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = colors.textFaint
+                )
             }
 
             if (currentCategory == null) {
@@ -2234,6 +2416,55 @@ private fun phaseText(status: JarvisStatus): String = when {
     status.phase == JarvisPhase.THINKING -> "Думаю…"
     status.phase == JarvisPhase.SPEAKING -> "Отвечаю…"
     else -> "Работает"
+}
+
+private fun answerMeta(status: JarvisStatus): String {
+    if (status.lastGenerationMs <= 0L && status.lastCompletionTokens == 0) return ""
+    val seconds = status.lastGenerationMs / 1000.0
+    val rate = if (seconds > 0) status.lastCompletionTokens / seconds else 0.0
+    return "${decimalOne(seconds)} с · ${status.lastCompletionTokens} ток · " +
+        "${decimalOne(rate)} ток/с"
+}
+
+private fun decimalOne(value: Double): String =
+    String.format(Locale.US, "%.1f", value).replace('.', ',')
+
+/** Короткая подпись для сегментов микрофона. */
+private fun shortMicLabel(label: String): String = when {
+    label.startsWith("Микрофон телефона") -> "Телефон"
+    label.startsWith("Гарнитура") -> "Гарнитура"
+    label.startsWith("USB") -> "USB"
+    label.startsWith("Bluetooth LE") -> "BT LE"
+    label.startsWith("Bluetooth") -> "Bluetooth"
+    else -> label.substringBefore(" ·")
+}
+
+@Composable
+private fun StatCell(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    OcCard(modifier = modifier) {
+        Column(
+            Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                value,
+                fontSize = 17.sp,
+                lineHeight = 21.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = OcTheme.colors.textBase
+            )
+            Text(
+                label,
+                fontSize = 10.5.sp,
+                lineHeight = 14.sp,
+                color = OcTheme.colors.textMuted
+            )
+        }
+    }
 }
 
 @Composable

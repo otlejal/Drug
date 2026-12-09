@@ -50,12 +50,12 @@ $env:PATH="$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:LOCALAPPDATA
 
 | Что | Значение |
 |---|---|
-| Версия | `3.27-drug` (`versionCode 39`) |
-| APK | `dist/Drug-3.27-drug.apk`, 78,1 МБ |
-| SHA256 | `8A542C4D9A4B4B2E776B70C62F9E89CB2B7A4207220A372D95ABFD1A82388775` |
+| Версия | `3.28-drug` (`versionCode 40`) |
+| APK | `dist/Drug-3.28-drug.apk`, 78,1 МБ |
+| SHA256 | `F19EDC737C757FC179D9A83A843684E8FE13B40E83307BB1E85EC3F18D4260D0` |
 | Тесты | **282 JVM**, **67 instrumented** (4 Vosk пропускаются без модели) |
-| Эмулятор | `Pixel_API35`, установлена 3.27 |
-| Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), установлена 3.27 |
+| Эмулятор | `Pixel_API35`, установлена 3.28 |
+| Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), 3.27; 3.28 придёт автообновлением |
 | Подпись | собственный keystore `CN=Drug`, обновления с 3.13 обычные |
 
 Реализовано: мультипровайдерный ИИ, стриминг, расписания, событийные триггеры,
@@ -276,7 +276,7 @@ Chat / голос / расписание
 
 | Файл | О чём |
 |---|---|
-| [`docs/TZ.md`](docs/TZ.md) | формальное ТЗ, требования AG-01…AG-64, критерии приёмки |
+| [`docs/TZ.md`](docs/TZ.md) | формальное ТЗ, требования AG-01…AG-65, критерии приёмки |
 | [`docs/JARVIS.md`](docs/JARVIS.md) | что умеет приложение, архитектура, данные, ограничения |
 | [`docs/AGENT.md`](docs/AGENT.md) | агентность: что есть, чего не хватает, план |
 | [`docs/BACKLOG.md`](docs/BACKLOG.md) | сделано, отложено, открытые вопросы |
