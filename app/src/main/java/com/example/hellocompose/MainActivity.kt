@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
     private val remindersRequests = MutableStateFlow(0)
     private val updateRequests = MutableStateFlow(0)
     private val branchRequests = MutableStateFlow(0)
+    private val draftRequests = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,7 +100,8 @@ class MainActivity : ComponentActivity() {
                 newTaskRequests,
                 remindersRequests,
                 updateRequests,
-                branchRequests
+                branchRequests,
+                draftRequests
             )
         }
     }
@@ -138,6 +140,9 @@ class MainActivity : ComponentActivity() {
                 ChatRepository.activeBranchId.value = branchId
                 branchRequests.value += 1
             }
+        intent.getStringExtra(EXTRA_DRAFT)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { draftRequests.value = it }
     }
 
     companion object {
@@ -147,6 +152,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_REMINDERS = "com.example.hellocompose.EXTRA_OPEN_REMINDERS"
         const val EXTRA_OPEN_UPDATES = "com.example.hellocompose.EXTRA_OPEN_UPDATES"
         const val EXTRA_OPEN_BRANCH = "com.example.hellocompose.EXTRA_OPEN_BRANCH"
+        const val EXTRA_DRAFT = "com.example.hellocompose.EXTRA_DRAFT"
 
         fun startIntent(context: android.content.Context): Intent =
             Intent(context, MainActivity::class.java).apply {
@@ -164,7 +170,8 @@ fun JarvisApp(
     newTaskRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
     remindersRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
     updateRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
-    branchRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) }
+    branchRequests: MutableStateFlow<Int> = remember { MutableStateFlow(0) },
+    draftRequests: MutableStateFlow<String?> = remember { MutableStateFlow(null) }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -397,6 +404,7 @@ fun JarvisApp(
     val remindersRequest by remindersRequests.collectAsStateWithLifecycle()
     val updateRequest by updateRequests.collectAsStateWithLifecycle()
     val branchRequest by branchRequests.collectAsStateWithLifecycle()
+    val draftRequest by draftRequests.collectAsStateWithLifecycle()
     var showSettings by remember { mutableStateOf(false) }
     var showNotes by remember { mutableStateOf(false) }
     var showRuns by remember { mutableStateOf(false) }
@@ -445,6 +453,19 @@ fun JarvisApp(
             showNotes = false
             showRuns = false
             showSchedules = false
+        }
+    }
+    LaunchedEffect(draftRequest) {
+        if (!draftRequest.isNullOrBlank()) {
+            showSettings = false
+            showNotes = false
+            showRuns = false
+            showSchedules = false
+            showProviders = false
+            showTriggers = false
+            showSsh = false
+            showFiles = false
+            showUpdates = false
         }
     }
 
@@ -621,6 +642,8 @@ fun JarvisApp(
 
             !showSettings -> ChatShell(
                 settings = settings,
+                pendingDraft = draftRequest,
+                onDraftConsumed = { draftRequests.value = null },
                 onOpenSettings = { showSettings = true },
                 onOpenNotes = { showNotes = true },
                 onOpenSchedules = { showSchedules = true },

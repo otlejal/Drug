@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.runs.RunRecord
 import com.example.hellocompose.runs.RunRepository
+import com.example.hellocompose.runs.RunStats
 import com.example.hellocompose.runs.RunStep
 import kotlinx.coroutines.launch
 import com.example.hellocompose.ui.components.OcChip
@@ -110,6 +111,9 @@ fun RunsScreen(
             ) {
                 item {
                     StatsCard(runs = runs, inputPrice = inputPrice, outputPrice = outputPrice)
+                }
+                item {
+                    ErrorsCard(runs = runs)
                 }
                 item {
                     Row(
@@ -187,6 +191,71 @@ fun RunsScreen(
                 TextButton(onClick = { confirmClear = false }) { Text("Отмена") }
             }
         )
+    }
+}
+
+@Composable
+private fun ErrorsCard(runs: List<RunRecord>) {
+    val stats = remember(runs) { RunStats.compute(runs) }
+    Card(
+        modifier = Modifier.fillMaxWidth().testTag("error_dashboard"),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Дашборд ошибок", style = MaterialTheme.typography.titleMedium)
+            if (stats.total == 0) {
+                Text(
+                    "Пока нет запусков — статистика появится после первого ответа.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                return@Column
+            }
+            Text(
+                "Успешно: ${(stats.successRate * 100).toInt()}% · ошибки: ${stats.failed} · " +
+                    "по лимиту: ${stats.budget} · остановлено: ${stats.cancelled}" +
+                    if (stats.interrupted > 0) " · прервано: ${stats.interrupted}" else "",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                "Упавших шагов: ${stats.failedSteps}",
+                style = MaterialTheme.typography.bodySmall
+            )
+            if (stats.toolFailures.isNotEmpty()) {
+                Text(
+                    "Чаще ломаются",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                stats.toolFailures.forEach { failure ->
+                    Text(
+                        "• ${failure.tool} ×${failure.count}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+            if (stats.errors.isNotEmpty()) {
+                Text(
+                    "Частые ошибки",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                stats.errors.forEach { error ->
+                    Text(
+                        "• ${error.message} ×${error.count}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            if (stats.failed == 0 && stats.cancelled == 0 && stats.toolFailures.isEmpty()) {
+                Text(
+                    "Ошибок не было — все запуски завершились штатно.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
     }
 }
 

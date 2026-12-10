@@ -12,7 +12,8 @@ data class EveningSummary(
     val overdueTasks: List<TaskItem>,
     val tomorrowTasks: List<TaskItem>,
     val tomorrowReminders: List<Reminder>,
-    val pendingReminders: List<Reminder>
+    val pendingReminders: List<Reminder>,
+    val suggestions: List<ProactiveSuggestion> = emptyList()
 ) {
     val hasContent: Boolean
         get() = openTasks > 0 || overdueTasks.isNotEmpty() || tomorrowTasks.isNotEmpty() ||
@@ -44,6 +45,10 @@ data class EveningSummary(
                 pendingReminders.map { "• не выполнено: ${it.text}" }
             ).take(5)
         if (items.isNotEmpty()) append(items.joinToString("\n"))
+        if (suggestions.isNotEmpty()) {
+            append("\n\nЧто можно сделать:\n")
+            append(suggestions.joinToString("\n") { "• ${it.text}" })
+        }
     }.trim()
 
     fun shortText(): String =
@@ -79,12 +84,32 @@ object EveningSummaryBuilder {
             !it.pending && it.triggerAt in tomorrowStart..tomorrowEnd
         }
         val pendingReminders = activeReminders.filter { it.pending }
+        val suggestions = buildList {
+            if (overdueTasks.isNotEmpty()) {
+                add(
+                    ProactiveSuggestion(
+                        text = "Закрыть просроченное",
+                        prompt = "Помоги разобраться с просроченными задачами: предложи, " +
+                            "что перенести, а что закрыть."
+                    )
+                )
+            }
+            if (tomorrowTasks.isEmpty() && tomorrowReminders.isEmpty() && activeTasks.isNotEmpty()) {
+                add(
+                    ProactiveSuggestion(
+                        text = "Спланировать завтра",
+                        prompt = "Помоги спланировать завтрашний день по моим открытым задачам."
+                    )
+                )
+            }
+        }.take(2)
         return EveningSummary(
             openTasks = activeTasks.size,
             overdueTasks = overdueTasks,
             tomorrowTasks = tomorrowTasks,
             tomorrowReminders = tomorrowReminders,
-            pendingReminders = pendingReminders
+            pendingReminders = pendingReminders,
+            suggestions = suggestions
         )
     }
 }

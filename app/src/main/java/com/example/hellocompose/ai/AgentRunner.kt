@@ -26,6 +26,21 @@ import java.util.Collections
 import java.util.UUID
 
 /**
+ * Ограничения запуска. Значение 0 в настройках означает «без ограничения»:
+ * агент останавливается сам, когда задача выполнена.
+ */
+object AgentBudget {
+    fun steps(value: Int): Int =
+        if (value <= 0) Int.MAX_VALUE else value.coerceIn(1, 1_000)
+
+    fun seconds(value: Int): Int =
+        if (value <= 0) Int.MAX_VALUE else value.coerceIn(10, 86_400)
+
+    fun toolCalls(value: Int): Int =
+        if (value <= 0) Int.MAX_VALUE else value.coerceIn(1, 10_000)
+}
+
+/**
  * Цикл агента: цель → вызов инструментов → наблюдение → следующий шаг → ответ.
  *
  * Отличия от простого function calling:
@@ -146,9 +161,9 @@ object AgentRunner {
         trackPending: Boolean = true
     ): Result = withContext(Dispatchers.IO) {
         val limits = budget ?: Budget(
-            maxSteps = settings.agentMaxSteps.coerceIn(1, 30),
-            maxSeconds = settings.agentMaxSeconds.coerceIn(10, 600),
-            maxToolCalls = settings.agentMaxToolCalls.coerceIn(1, 50)
+            maxSteps = AgentBudget.steps(settings.agentMaxSteps),
+            maxSeconds = AgentBudget.seconds(settings.agentMaxSeconds),
+            maxToolCalls = AgentBudget.toolCalls(settings.agentMaxToolCalls)
         )
         val runId = UUID.randomUUID().toString()
         val steps = mutableListOf<Step>()

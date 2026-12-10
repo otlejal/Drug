@@ -1509,17 +1509,35 @@ fun JarvisScreen(
                 }
                 OutlinedTextField(
                     value = settings.systemPrompt,
-                    onValueChange = { onSettingsChange(settings.copy(systemPrompt = it)) },
-                    label = { Text("Характер и стиль") },
-                    minLines = 3,
+                    onValueChange = {
+                        onSettingsChange(settings.copy(systemPrompt = it.take(4_000)))
+                    },
+                    label = { Text("Мастер-промпт") },
+                    minLines = 4,
                     modifier = Modifier.fillMaxWidth().testTag("system_prompt")
                 )
                 Text(
-                    "Добавляется к базовым правилам агента. Их нельзя отключить из настроек: " +
-                        "они отвечают за работу с инструментами и безопасность. " +
-                        "Пиши здесь только обращение, тон и предпочтения.",
+                    "${settings.systemPrompt.length}/4000 символов. Это характер, тон и " +
+                        "предпочтения агента. Фиксированные правила работы с инструментами " +
+                        "и безопасностью добавляются автоматически и не отключаются.",
                     style = MaterialTheme.typography.bodySmall
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { showPromptPreview = true },
+                        modifier = Modifier.weight(1f).testTag("prompt_preview")
+                    ) { Text("Предпросмотр") }
+                    OutlinedButton(
+                        onClick = {
+                            onSettingsChange(
+                                settings.copy(
+                                    systemPrompt = JarvisSettings.DEFAULT_SYSTEM_PROMPT
+                                )
+                            )
+                        },
+                        modifier = Modifier.weight(1f).testTag("prompt_reset")
+                    ) { Text("Сбросить") }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Открывать экран по слову", modifier = Modifier.weight(1f))
                     Switch(
@@ -1620,40 +1638,109 @@ fun JarvisScreen(
                     style = MaterialTheme.typography.bodySmall
                 )
 
-                Text("Максимум шагов: ${settings.agentMaxSteps}",
-                    style = MaterialTheme.typography.titleSmall)
-                Slider(
-                    value = settings.agentMaxSteps.toFloat(),
-                    onValueChange = {
-                        onSettingsChange(settings.copy(agentMaxSteps = it.toInt().coerceIn(1, 30)))
-                    },
-                    valueRange = 1f..30f,
-                    steps = 28,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                val unlimitedSteps = settings.agentMaxSteps <= 0
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Максимум шагов")
+                        Text(
+                            if (unlimitedSteps) {
+                                "Без ограничения: агент остановится сам, когда задача выполнена."
+                            } else {
+                                "${settings.agentMaxSteps} шагов"
+                            },
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = unlimitedSteps,
+                        onCheckedChange = { on ->
+                            onSettingsChange(settings.copy(agentMaxSteps = if (on) 0 else 8))
+                        },
+                        modifier = Modifier.testTag("agent_unlimited_steps")
+                    )
+                }
+                if (!unlimitedSteps) {
+                    Slider(
+                        value = settings.agentMaxSteps.toFloat(),
+                        onValueChange = {
+                            onSettingsChange(settings.copy(agentMaxSteps = it.toInt().coerceIn(1, 30)))
+                        },
+                        valueRange = 1f..30f,
+                        steps = 28,
+                        modifier = Modifier.fillMaxWidth().testTag("agent_steps")
+                    )
+                }
 
-                Text("Максимум секунд: ${settings.agentMaxSeconds}",
-                    style = MaterialTheme.typography.titleSmall)
-                Slider(
-                    value = settings.agentMaxSeconds.toFloat(),
-                    onValueChange = {
-                        onSettingsChange(settings.copy(agentMaxSeconds = it.toInt().coerceIn(10, 300)))
-                    },
-                    valueRange = 10f..300f,
-                    steps = 28,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                val unlimitedSeconds = settings.agentMaxSeconds <= 0
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Максимум секунд")
+                        Text(
+                            if (unlimitedSeconds) {
+                                "Без ограничения по времени. Это главный предохранитель — " +
+                                    "лучше оставить лимит, если шаги тоже без ограничения."
+                            } else {
+                                "${settings.agentMaxSeconds} секунд"
+                            },
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = unlimitedSeconds,
+                        onCheckedChange = { on ->
+                            onSettingsChange(settings.copy(agentMaxSeconds = if (on) 0 else 90))
+                        },
+                        modifier = Modifier.testTag("agent_unlimited_seconds")
+                    )
+                }
+                if (!unlimitedSeconds) {
+                    Slider(
+                        value = settings.agentMaxSeconds.toFloat(),
+                        onValueChange = {
+                            onSettingsChange(settings.copy(agentMaxSeconds = it.toInt().coerceIn(10, 300)))
+                        },
+                        valueRange = 10f..300f,
+                        steps = 28,
+                        modifier = Modifier.fillMaxWidth().testTag("agent_seconds")
+                    )
+                }
 
-                Text("Максимум вызовов инструментов: ${settings.agentMaxToolCalls}",
-                    style = MaterialTheme.typography.titleSmall)
-                Slider(
-                    value = settings.agentMaxToolCalls.toFloat(),
-                    onValueChange = {
-                        onSettingsChange(settings.copy(agentMaxToolCalls = it.toInt().coerceIn(1, 50)))
-                    },
-                    valueRange = 1f..50f,
-                    steps = 48,
-                    modifier = Modifier.fillMaxWidth()
+                val unlimitedCalls = settings.agentMaxToolCalls <= 0
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Максимум вызовов инструментов")
+                        Text(
+                            if (unlimitedCalls) {
+                                "Без ограничения: столько вызовов, сколько нужно задаче."
+                            } else {
+                                "${settings.agentMaxToolCalls} вызовов"
+                            },
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = unlimitedCalls,
+                        onCheckedChange = { on ->
+                            onSettingsChange(settings.copy(agentMaxToolCalls = if (on) 0 else 12))
+                        },
+                        modifier = Modifier.testTag("agent_unlimited_calls")
+                    )
+                }
+                if (!unlimitedCalls) {
+                    Slider(
+                        value = settings.agentMaxToolCalls.toFloat(),
+                        onValueChange = {
+                            onSettingsChange(settings.copy(agentMaxToolCalls = it.toInt().coerceIn(1, 50)))
+                        },
+                        valueRange = 1f..50f,
+                        steps = 48,
+                        modifier = Modifier.fillMaxWidth().testTag("agent_calls")
+                    )
+                }
+                Text(
+                    "Счётчик шагов — это раунды «модель → инструмент». Слишком большой лимит " +
+                        "без ограничения времени может долго тратить токены.",
+                    style = MaterialTheme.typography.bodySmall
                 )
 
                 Text("Тариф для оценки стоимости", style = MaterialTheme.typography.titleSmall)

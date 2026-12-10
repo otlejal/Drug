@@ -9,7 +9,7 @@
 | **JVM (unit)** | `app/src/test/java/…` | секунды | логику без Android: промпты, цикл агента, парсинг, планировщики, HTML, документы |
 | **Instrumented** | `app/src/androidTest/java/…` | ~1 мин | реальный Compose-UI и Vosk на эмуляторе |
 
-Текущее состояние: **319 JVM-тестов, 0 падений** и **68 instrumented-тестов, 0 падений**
+Текущее состояние: **332 JVM-теста, 0 падений** и **68 instrumented-тестов, 0 падений**
 на эмуляторе `Pixel_API35`. На Xiaomi/HyperOS instrumented-тесты блокируются системой —
 гонять на эмуляторе.
 
@@ -21,6 +21,7 @@
 | `wake/WakeWordTrackerTest` | 10 | пауза между сегментами Vosk, окно 3 с, порядок слов, сброс, пустой final |
 | `ai/AiClientTest` | 14 | OpenAI-совместимый ответ, SSE-стриминг, tool_calls, ошибки HTTP, отсутствие ключа, Anthropic `/v1/messages`, tool_use и SSE, ретраи 429/503 |
 | `ai/AgentRunnerTest` | 8 | вызов инструмента, финальный отчёт при бюджете, отмена HTTP, память и правила в промпте, два `tool_calls` из одного ответа, белый список подзадачи, usage и время генерации |
+| `ai/AgentBudgetTest` | 3 | 0 и отрицательные значения = без ограничения, ограничение диапазонов шагов/секунд/вызовов |
 | `ai/AgentPromptTest` | 3 | профиль поведения, примеры, порядок слоёв промпта |
 | `ai/AgentTraceTest` | 2 | накопление стрима и очистка после финала |
 | `chat/HtmlArtifactsTest` | 10 | маркеры HTML и `expand`, старые метки, запрет небезопасных путей, CSP, санитайзер, тема |
@@ -31,6 +32,7 @@
 | `metrics/MetricsSamplerTest` | 7 | CPU/RAM/GPU-парсинг, проценты, мусор |
 | `reminders/ReminderScheduleTest` | 6 | ежедневные, будни, свои дни, интервал, перенос после «Готово» |
 | `runs/RunRecordTest` | 4 | стоимость по тарифу, тариф модели из запуска, отсутствие usage, подсчёт шагов |
+| `runs/RunStatsTest` | 5 | доля успеха, ошибки/лимиты/остановки, топ падающих инструментов, группировка ошибок, пустой журнал |
 | `schedule/ScheduleTimeTest` | 5 | следующий запуск, будни, свои дни, описание |
 | `skills/FetchUrlSkillTest` | 3 | извлечение текста, блокировка локальных адресов, схемы |
 | `skills/ScheduleSkillsTest` | 3 | разбор времени, повторов и дней |
@@ -46,14 +48,14 @@
 | `chat/MessageMetaTest` | 6 | время сегодня/вчера/раньше, полная строка с токенами и ток/с, без usage, без времени генерации, тысячи |
 | `skills/DateTimeParsingTest` | 6 | epoch, ISO со смещением, дата/время, срок до конца дня |
 | `proactive/ProactiveTimeTest` | 4 | следующее время сводки и границы дня |
-| `proactive/ProactiveSummaryTest` | 4 | просроченные/сегодняшние задачи и напоминания, пустая сводка |
+| `proactive/ProactiveSummaryTest` | 7 | просроченные/сегодняшние задачи и напоминания, пустая сводка, предложения действий |
 | `triggers/QuietHoursTest` | 5 | интервал через полночь, дневной интервал, одинаковые границы, выключение |
 | `triggers/TriggerRulesTest` | 5 | просроченные задачи, сортировка, событие в окне 15 минут, смена ключа, места в радиусе |
 | `triggers/GeoDistanceTest` | 3 | нулевое расстояние, градус широты, симметрия |
 | `triggers/BluetoothTriggerRulesTest` | 7 | фильтр имени, включение правил, кулдауны, тихие часы, «в машине» |
 | `memory/FactAutoCaptureTest` | 9 | разбор JSON и списка, секреты, дедуп, MockWebServer-запрос |
 | `runs/PendingRunTest` | 4 | снимок запуска, шаги, null-ветка, битый JSON |
-| `proactive/EveningSummaryTest` | 2 | остаток, просрочка, планы на завтра, пустой день |
+| `proactive/EveningSummaryTest` | 4 | остаток, просрочка, планы на завтра, пустой день, предложения |
 | `memory/EntityRepositoryTest` | 7 | сущности, обновление, связи, удаление, промпт, JSON, tools |
 | `ssh/SshServerTest` | 9 | валидация, адрес, шифрование секретов в JSON, битые записи |
 | `ssh/SshFormatTest` | 6 | усечение вывода, формат результата, SHA-256 отпечатка |
@@ -253,7 +255,7 @@ I ActivityTaskManager: START ... cmp=com.example.hellocompose/.MainActivity ... 
 
 ```powershell
 .\scripts\test.ps1 -All
-# ожидаемо: ALL GREEN, unit tests=131 failures=0
+# ожидаемо: ALL GREEN, unit tests=332 failures=0
 ```
 
 Если менялись только доки или ресурсы — достаточно `testDebugUnitTest`, но перед
