@@ -5,6 +5,7 @@ import com.example.hellocompose.ai.AiClient
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.data.SettingsRepository
 import com.example.hellocompose.device.DeviceControl
+import com.example.hellocompose.prompts.PromptPresetStore
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -70,7 +71,7 @@ internal object SubagentTools {
 }
 
 private fun subagentSettings(): JarvisSettings = runBlocking {
-    SettingsRepository(DeviceControl.context()).current()
+    PromptPresetStore.withPrompt(SettingsRepository(DeviceControl.context()).current(), null)
 }
 
 private suspend fun runOne(

@@ -18,6 +18,8 @@ data class JarvisSettings(
     val apiKey: String = "",
     val model: String = DEFAULT_MODEL,
     val systemPrompt: String = DEFAULT_SYSTEM_PROMPT,
+    /** Основной мастер-промпт из библиотеки: чат, голос и расписания. */
+    val promptPresetId: String = "",
     /** "auto" | "changes" | "ask_all". */
     val agentAutonomy: String = "auto",
     val agentMaxSteps: Int = 8,
@@ -244,6 +246,7 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val apiKey = stringPreferencesKey("api_key")
         val model = stringPreferencesKey("model")
         val systemPrompt = stringPreferencesKey("system_prompt")
+        val promptPresetId = stringPreferencesKey("prompt_preset_id")
         val agentAutonomy = stringPreferencesKey("agent_autonomy")
         val agentMaxSteps = intPreferencesKey("agent_max_steps")
         val agentMaxSeconds = intPreferencesKey("agent_max_seconds")
@@ -334,6 +337,7 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             apiKey = secrets.decrypt(p[Keys.apiKey] ?: ""),
             model = p[Keys.model] ?: JarvisSettings.DEFAULT_MODEL,
             systemPrompt = p[Keys.systemPrompt] ?: JarvisSettings.DEFAULT_SYSTEM_PROMPT,
+            promptPresetId = p[Keys.promptPresetId] ?: "",
             agentAutonomy = p[Keys.agentAutonomy] ?: "auto",
             agentMaxSteps = p[Keys.agentMaxSteps] ?: 8,
             agentMaxSeconds = p[Keys.agentMaxSeconds] ?: 90,
@@ -427,6 +431,7 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.apiKey] = secrets.encrypt(value.resolvedApiKey)
             p[Keys.model] = value.resolvedModelId
             p[Keys.systemPrompt] = value.systemPrompt
+            p[Keys.promptPresetId] = value.promptPresetId
             p[Keys.agentAutonomy] = value.agentAutonomy
             p[Keys.agentMaxSteps] = value.agentMaxSteps
             p[Keys.agentMaxSeconds] = value.agentMaxSeconds

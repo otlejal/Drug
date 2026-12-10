@@ -20,6 +20,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -114,6 +116,7 @@ import com.example.hellocompose.ai.ToolApproval
 import com.example.hellocompose.ai.ToolPolicy
 import com.example.hellocompose.chat.Branch
 import com.example.hellocompose.chat.ChatDrafts
+import com.example.hellocompose.prompts.PromptPresetStore
 import com.example.hellocompose.chat.ChatImages
 import com.example.hellocompose.chat.ChatMessage
 import com.example.hellocompose.chat.ChatRepository
@@ -176,6 +179,8 @@ fun ChatShell(
     var renameText by remember { mutableStateOf("") }
     var toolsDialog by remember { mutableStateOf(false) }
     var showModelPicker by remember { mutableStateOf(false) }
+    var promptPicker by remember { mutableStateOf(false) }
+    val promptPresets by PromptPresetStore.presets.collectAsStateWithLifecycle()
     val approval by ToolApproval.current.collectAsStateWithLifecycle()
 
     DisposableEffect(selectedId) {
@@ -268,6 +273,18 @@ fun ChatShell(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             modifier = Modifier.clickable { showModelPicker = true }
+                        )
+                        val presetId = branch.promptPresetId.ifBlank { settings.promptPresetId }
+                        val presetName = promptPresets.firstOrNull { it.id == presetId }?.name
+                            ?: "мастер-промпт"
+                        Text(
+                            text = "Промпт: $presetName",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .clickable { promptPicker = true }
+                                .testTag("prompt_picker")
                         )
                     }
                 }
@@ -402,6 +419,61 @@ fun ChatShell(
                 showModelPicker = false
                 onOpenProviders()
             }
+        )
+    }
+    if (promptPicker && branch != null) {
+        AlertDialog(
+            onDismissRequest = { promptPicker = false },
+            title = { Text("Мастер-промпт ветки") },
+            text = {
+                Column(
+                    Modifier
+                        .heightIn(max = 380.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    PromptPickRow(
+                        label = "Как в настройках",
+                        selected = branch.promptPresetId.isBlank()
+                    ) {
+                        ChatRepository.setPromptPreset(branch.id, "")
+                        promptPicker = false
+                    }
+                    promptPresets.forEach { preset ->
+                        PromptPickRow(
+                            label = preset.name + if (preset.builtin) " · встроенный" else "",
+                            selected = branch.promptPresetId == preset.id
+                        ) {
+                            ChatRepository.setPromptPreset(branch.id, preset.id)
+                            promptPicker = false
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { promptPicker = false }) { Text("Закрыть") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun PromptPickRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            if (selected) "✓" else " ",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(start = 8.dp)
         )
     }
 }
@@ -555,7 +627,10 @@ private fun BranchChat(
                 val base64 = image?.let {
                     withContext(Dispatchers.IO) { ChatImages.base64(context, it) }
                 }
-                val runSettings = settings.forSelection(branch.providerId, branch.model)
+                val runSettings = PromptPresetStore.withPrompt(
+                    settings.forSelection(branch.providerId, branch.model),
+                    branch.promptPresetId
+                )
                 val result = AgentRunner.run(
                     client = AiClient(),
                     settings = runSettings,
