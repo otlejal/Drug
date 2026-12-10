@@ -57,6 +57,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Storage
@@ -112,6 +113,8 @@ import com.example.hellocompose.memory.EntityRepository
 import com.example.hellocompose.memory.EntityTypes
 import com.example.hellocompose.memory.MemoryRepository
 import com.example.hellocompose.phone.PhoneFiles
+import com.example.hellocompose.prompts.PromptPreset
+import com.example.hellocompose.prompts.PromptPresetStore
 import com.example.hellocompose.metrics.MetricsSampler
 import com.example.hellocompose.metrics.MetricsSnapshot
 import com.example.hellocompose.mic.MicDevices
@@ -338,6 +341,8 @@ fun JarvisScreen(
                 else -> "Задачи и календарь"
             }),
         SettingsCategory("Поведение", Icons.Outlined.Tune, "Характер и стиль"),
+        SettingsCategory("Промпты", Icons.Outlined.Bookmarks,
+            PromptPresetStore.get(settings.promptPresetId)?.name ?: "Мастер-промпт"),
         SettingsCategory("Память", Icons.Outlined.Storage, "Факты и сводки"),
         SettingsCategory("Данные", Icons.Outlined.Storage, "Резервная копия"),
         SettingsCategory("Мои инструменты", Icons.Outlined.Build,
@@ -1518,8 +1523,9 @@ fun JarvisScreen(
                 )
                 Text(
                     "${settings.systemPrompt.length}/4000 символов. Это характер, тон и " +
-                        "предпочтения агента. Фиксированные правила работы с инструментами " +
-                        "и безопасностью добавляются автоматически и не отключаются.",
+                        "предпочтения агента по умолчанию. Если в «Промптах» выбран основной " +
+                        "пресет, он важнее этого поля. Фиксированные правила безопасности " +
+                        "добавляются автоматически и не отключаются.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2044,6 +2050,134 @@ fun JarvisScreen(
                             onSettingsChange(settings.withAgentProfile(before))
                         }
                     }) { Text("Отменить последнее изменение") }
+                }
+            }
+
+            Section("Промпты", expanded["Промпты"] == true, { toggleSection(expanded, "Промпты") }, visible = currentCategory == "Промпты") {
+                val promptPresets by PromptPresetStore.presets.collectAsStateWithLifecycle()
+                var editorOpen by remember { mutableStateOf(false) }
+                var editorId by remember { mutableStateOf<String?>(null) }
+                var editorName by remember { mutableStateOf("") }
+                var editorPrompt by remember { mutableStateOf("") }
+                var editorError by remember { mutableStateOf("") }
+
+                fun openEditor(preset: PromptPreset?) {
+                    editorId = preset?.id
+                    editorName = preset?.name ?: ""
+                    editorPrompt = preset?.prompt ?: ""
+                    editorError = ""
+                    editorOpen = true
+                }
+
+                Text(
+                    "Основной пресет применяется к голосу, расписаниям и новым веткам. " +
+                        "В конкретной ветке чата можно выбрать другой: «Промпт: …» под моделью.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                promptPresets.forEach { preset ->
+                    val isMain = settings.promptPresetId == preset.id
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                preset.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (preset.builtin) OcBadge("встроенный")
+                            if (isMain) OcBadge("основной")
+                        }
+                        Text(
+                            preset.prompt,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(
+                                onClick = {
+                                    onSettingsChange(settings.copy(promptPresetId = preset.id))
+                                },
+                                enabled = !isMain,
+                                modifier = Modifier.testTag("preset_main_${preset.id}")
+                            ) { Text(if (isMain) "Основной" else "Сделать основным") }
+                            if (!preset.builtin) {
+                                TextButton(onClick = { openEditor(preset) }) { Text("Изменить") }
+                            }
+                            TextButton(onClick = { PromptPresetStore.duplicate(preset.id) }) {
+                                Text("Дублировать")
+                            }
+                            if (!preset.builtin) {
+                                TextButton(onClick = {
+                                    PromptPresetStore.delete(preset.id)
+                                    if (isMain) {
+                                        onSettingsChange(settings.copy(promptPresetId = ""))
+                                    }
+                                }) { Text("Удалить") }
+                            }
+                        }
+                        Divider()
+                    }
+                }
+                OutlinedButton(
+                    onClick = { openEditor(null) },
+                    modifier = Modifier.fillMaxWidth().testTag("preset_add")
+                ) { Text("Добавить промпт") }
+                Text(
+                    "Встроенные пресеты нельзя изменить или удалить — сделайте копию. " +
+                        "Пустой список слов-остановок и другие настройки голоса — в «Голос».",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                if (editorOpen) {
+                    AlertDialog(
+                        onDismissRequest = { editorOpen = false },
+                        title = {
+                            Text(if (editorId == null) "Новый промпт" else "Изменить промпт")
+                        },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = editorName,
+                                    onValueChange = { editorName = it.take(60) },
+                                    label = { Text("Название") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth().testTag("preset_name")
+                                )
+                                OutlinedTextField(
+                                    value = editorPrompt,
+                                    onValueChange = { editorPrompt = it.take(8_000) },
+                                    label = { Text("Мастер-промпт") },
+                                    minLines = 6,
+                                    modifier = Modifier.fillMaxWidth().testTag("preset_prompt")
+                                )
+                                if (editorError.isNotBlank()) {
+                                    Text(
+                                        editorError,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                val saved = PromptPresetStore.save(
+                                    id = editorId,
+                                    name = editorName,
+                                    prompt = editorPrompt
+                                )
+                                if (saved == null) {
+                                    editorError = "Нужны название и текст промпта."
+                                } else {
+                                    editorOpen = false
+                                }
+                            }) { Text("Сохранить") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { editorOpen = false }) { Text("Отмена") }
+                        }
+                    )
                 }
             }
 
@@ -2701,7 +2835,7 @@ fun JarvisScreen(
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text(
-                        AgentPrompt.preview(settings),
+                        AgentPrompt.preview(PromptPresetStore.withPrompt(settings, null)),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }

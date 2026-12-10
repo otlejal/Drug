@@ -57,7 +57,9 @@ data class Branch(
     val summaryUpToTs: Long = 0L,
     /** Своя модель для этой ветки; пусто — глобальная из настроек. */
     val providerId: String = "",
-    val model: String = ""
+    val model: String = "",
+    /** Пресет мастер-промпта для этой ветки; пусто — основной из настроек. */
+    val promptPresetId: String = ""
 )
 
 /**
@@ -157,12 +159,23 @@ object ChatRepository {
         }
     }
 
-    fun createBranch(firstText: String): Branch {
+    /** Выбор мастер-промпта для ветки; пусто — основной пресет из настроек. */
+    fun setPromptPreset(branchId: String, presetId: String) {
+        synchronized(lock) {
+            _branches.value = _branches.value.map { branch ->
+                if (branch.id == branchId) branch.copy(promptPresetId = presetId) else branch
+            }
+            persist()
+        }
+    }
+
+    fun createBranch(firstText: String, promptPresetId: String = ""): Branch {
         val branch = Branch(
             id = UUID.randomUUID().toString(),
             title = firstText.take(60).ifBlank { "Новая ветка" },
             createdAt = System.currentTimeMillis(),
-            messages = emptyList()
+            messages = emptyList(),
+            promptPresetId = promptPresetId
         )
         synchronized(lock) {
             _branches.value = listOf(branch) + _branches.value
@@ -391,6 +404,7 @@ object ChatRepository {
                         .put("summaryUpTo", branch.summaryUpToTs)
                         .put("providerId", branch.providerId)
                         .put("model", branch.model)
+                        .put("promptPresetId", branch.promptPresetId)
                 )
             }
             file.writeText(array.toString())
@@ -461,7 +475,8 @@ object ChatRepository {
                             summary = obj.optString("summary", ""),
                             summaryUpToTs = obj.optLong("summaryUpTo", 0L),
                             providerId = obj.optString("providerId"),
-                            model = obj.optString("model")
+                            model = obj.optString("model"),
+                            promptPresetId = obj.optString("promptPresetId")
                         )
                     )
                 }

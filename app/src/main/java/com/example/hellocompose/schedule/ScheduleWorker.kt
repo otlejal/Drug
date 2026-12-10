@@ -11,6 +11,7 @@ import com.example.hellocompose.chat.ChatRepository
 import com.example.hellocompose.chat.HtmlArtifact
 import com.example.hellocompose.chat.MessageStep
 import com.example.hellocompose.data.SettingsRepository
+import com.example.hellocompose.prompts.PromptPresetStore
 import com.example.hellocompose.memory.FactAutoCapture
 import com.example.hellocompose.security.SecretRedactor
 import kotlinx.coroutines.CancellationException
@@ -56,7 +57,10 @@ class ScheduleWorker(
 
         try {
             val globalSettings = SettingsRepository(app).current()
-            val settings = globalSettings.forSelection(schedule.providerId, schedule.model)
+            val settings = PromptPresetStore.withPrompt(
+                globalSettings.forSelection(schedule.providerId, schedule.model),
+                null
+            )
             if (settings.resolvedApiKey.isBlank()) {
                 answer = "Не задан API-ключ. Открой настройки приложения и добавь ключ."
             } else {

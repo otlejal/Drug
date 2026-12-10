@@ -44,6 +44,7 @@ import com.example.hellocompose.memory.FactAutoCapture
 import com.example.hellocompose.security.SecretRedactor
 import com.example.hellocompose.model.ModelInstaller
 import com.example.hellocompose.notes.NotesRepository
+import com.example.hellocompose.prompts.PromptPresetStore
 import com.example.hellocompose.speech.BargeInPhrases
 import com.example.hellocompose.speech.LoudnessGate
 import com.example.hellocompose.speech.ModelRepository
@@ -507,7 +508,10 @@ class JarvisService : Service() {
         rawText: String,
         audio: AudioRecord
     ) {
-        val settings = runCatching { settingsRepository.current() }.getOrDefault(liveSettings)
+        val settings = PromptPresetStore.withPrompt(
+            runCatching { settingsRepository.current() }.getOrDefault(liveSettings),
+            null
+        )
         // Пользовательский словарь: имена и термины, которые Vosk слышит неверно.
         val text = SpeechDictionary.apply(settings.speechReplacements, rawText)
         Timber.i("Query: %s", text)

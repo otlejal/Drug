@@ -15,6 +15,7 @@ import com.example.hellocompose.notes.NotesRepository
 import com.example.hellocompose.phone.PhoneFiles
 import com.example.hellocompose.proactive.ProactiveScheduler
 import com.example.hellocompose.python.PythonSandbox
+import com.example.hellocompose.prompts.PromptPresetStore
 import com.example.hellocompose.reminders.ReminderNotifier
 import com.example.hellocompose.reminders.ReminderRepository
 import com.example.hellocompose.runs.RunRecovery
@@ -70,6 +71,7 @@ class App : Application() {
         PhoneFiles.init(this)
         SshServerStore.init(this)
         CustomToolStore.init(this)
+        PromptPresetStore.init(this)
         PythonSandbox.init(this)
         ToolPolicy.load(UiPrefs.toolModes(this))
         UpdateNotifier.ensureChannel(this)

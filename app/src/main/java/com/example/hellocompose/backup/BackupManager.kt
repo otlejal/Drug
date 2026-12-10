@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.hellocompose.chat.ChatDrafts
 import com.example.hellocompose.chat.ChatRepository
 import com.example.hellocompose.notes.NotesRepository
+import com.example.hellocompose.prompts.PromptPresetStore
 import com.example.hellocompose.runs.RunRepository
 import org.json.JSONArray
 import org.json.JSONObject
@@ -33,7 +34,9 @@ object BackupManager {
         val conversations: JSONArray,
         val runs: JSONObject,
         val exportedAt: Long,
-        val counts: Counts
+        val counts: Counts,
+        /** Пользовательские мастер-промпты; в старых бэкапах отсутствуют. */
+        val prompts: JSONArray = JSONArray()
     )
 
     fun export(context: Context): String {
@@ -43,6 +46,8 @@ object BackupManager {
             ?: JSONArray()
         val runs = readObject(File(context.filesDir, "runs.json"))
             ?: JSONObject().put("runs", JSONArray())
+        val prompts = readArray(File(context.filesDir, "prompt_presets.json"))
+            ?: JSONArray()
         return JSONObject()
             .put("format", FORMAT)
             .put("version", VERSION)
@@ -50,6 +55,7 @@ object BackupManager {
             .put("notes", notes)
             .put("conversations", conversations)
             .put("runs", runs)
+            .put("prompts", prompts)
             .toString(2)
     }
 
@@ -70,7 +76,8 @@ object BackupManager {
             conversations = conversations,
             runs = runs,
             exportedAt = root.optLong("exportedAt", 0L),
-            counts = counts(notes, conversations, runs)
+            counts = counts(notes, conversations, runs),
+            prompts = root.optJSONArray("prompts") ?: JSONArray()
         )
     }.getOrNull()
 
@@ -78,6 +85,10 @@ object BackupManager {
         File(context.filesDir, "notes.json").writeText(backup.notes.toString())
         File(context.filesDir, "conversations.json").writeText(backup.conversations.toString())
         File(context.filesDir, "runs.json").writeText(backup.runs.toString())
+        if (backup.prompts.length() > 0) {
+            File(context.filesDir, "prompt_presets.json").writeText(backup.prompts.toString())
+            PromptPresetStore.reload(context)
+        }
         NotesRepository.reload(context)
         ChatRepository.reload(context)
         RunRepository.reload(context)
