@@ -11,15 +11,28 @@ class PromptPresetCodecTest {
     @Test
     fun roundTripKeepsPresets() {
         val presets = listOf(
-            PromptPreset(id = "1", name = "Разработчик", prompt = "Пиши код строго", updatedAt = 5L),
+            PromptPreset(
+                id = "1",
+                name = "Разработчик",
+                prompt = "Пиши код строго",
+                emoji = "👨‍💻",
+                updatedAt = 5L
+            ),
             PromptPreset(id = "2", name = "Юрист", prompt = "Проверяй формулировки", updatedAt = 7L)
         )
         val decoded = PromptPresetCodec.decode(PromptPresetCodec.encode(presets))
         assertEquals(2, decoded.size)
         assertEquals("Разработчик", decoded[0].name)
         assertEquals("Пиши код строго", decoded[0].prompt)
+        assertEquals("👨‍💻", decoded[0].emoji)
         assertEquals(5L, decoded[0].updatedAt)
         assertFalse(decoded[0].builtin)
+    }
+
+    @Test
+    fun missingEmojiFallsBackToDefault() {
+        val raw = """[{"id":"1","name":"Без смайлика","prompt":"Текст"}]"""
+        assertEquals("🤖", PromptPresetCodec.decode(raw).first().emoji)
     }
 
     @Test

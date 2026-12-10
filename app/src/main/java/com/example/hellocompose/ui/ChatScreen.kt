@@ -116,6 +116,7 @@ import com.example.hellocompose.ai.ToolApproval
 import com.example.hellocompose.ai.ToolPolicy
 import com.example.hellocompose.chat.Branch
 import com.example.hellocompose.chat.ChatDrafts
+import com.example.hellocompose.chat.BranchTitler
 import com.example.hellocompose.prompts.PromptPresetStore
 import com.example.hellocompose.chat.ChatImages
 import com.example.hellocompose.chat.ChatMessage
@@ -267,25 +268,31 @@ fun ChatShell(
                         } else {
                             "${provider?.name ?: "Провайдер"} · ${model?.title ?: branch.model}"
                         }
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            modifier = Modifier.clickable { showModelPicker = true }
-                        )
                         val presetId = branch.promptPresetId.ifBlank { settings.promptPresetId }
-                        val presetName = promptPresets.firstOrNull { it.id == presetId }?.name
-                            ?: "мастер-промпт"
-                        Text(
-                            text = "Промпт: $presetName",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            modifier = Modifier
-                                .clickable { promptPicker = true }
-                                .testTag("prompt_picker")
-                        )
+                        val activePreset = promptPresets.firstOrNull { it.id == presetId }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { showModelPicker = true }
+                            )
+                            Text(
+                                text = activePreset?.emoji ?: "🤖",
+                                fontSize = 15.sp,
+                                modifier = Modifier
+                                    .padding(start = 10.dp)
+                                    .clickable { promptPicker = true }
+                                    .testTag("prompt_picker")
+                            )
+                        }
                     }
                 }
                 if (branch != null) {
@@ -432,6 +439,7 @@ fun ChatShell(
                         .verticalScroll(rememberScrollState())
                 ) {
                     PromptPickRow(
+                        emoji = "⚙️",
                         label = "Как в настройках",
                         selected = branch.promptPresetId.isBlank()
                     ) {
@@ -440,6 +448,7 @@ fun ChatShell(
                     }
                     promptPresets.forEach { preset ->
                         PromptPickRow(
+                            emoji = preset.emoji,
                             label = preset.name + if (preset.builtin) " · встроенный" else "",
                             selected = branch.promptPresetId == preset.id
                         ) {
@@ -450,14 +459,25 @@ fun ChatShell(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { promptPicker = false }) { Text("Закрыть") }
+                Row {
+                    TextButton(onClick = {
+                        promptPicker = false
+                        onOpenSettings()
+                    }) { Text("Настроить") }
+                    TextButton(onClick = { promptPicker = false }) { Text("Закрыть") }
+                }
             }
         )
     }
 }
 
 @Composable
-private fun PromptPickRow(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun PromptPickRow(
+    emoji: String,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -465,15 +485,18 @@ private fun PromptPickRow(label: String, selected: Boolean, onClick: () -> Unit)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            if (selected) "✓" else " ",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
+        Text(emoji, fontSize = 17.sp)
         Text(
             label,
             style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(start = 8.dp)
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 10.dp)
+        )
+        Text(
+            if (selected) "✓" else "",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary
         )
     }
 }
@@ -643,6 +666,17 @@ private fun BranchChat(
                     branchId = branch.id
                 )
                 onDone(result)
+                scope.launch(Dispatchers.IO) {
+                    runCatching {
+                        BranchTitler.maybeRename(
+                            AiClient(),
+                            runSettings,
+                            branch.id,
+                            modelQuestion,
+                            result.text
+                        )
+                    }
+                }
                 autoSpeak(result)
                 if (result.status == AgentTrace.STATUS_DONE ||
                     result.status == AgentTrace.STATUS_BUDGET

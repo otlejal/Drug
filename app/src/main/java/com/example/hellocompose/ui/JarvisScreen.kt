@@ -2059,75 +2059,133 @@ fun JarvisScreen(
                 var editorId by remember { mutableStateOf<String?>(null) }
                 var editorName by remember { mutableStateOf("") }
                 var editorPrompt by remember { mutableStateOf("") }
+                var editorEmoji by remember { mutableStateOf("🤖") }
                 var editorError by remember { mutableStateOf("") }
+                var menuPreset by remember { mutableStateOf<PromptPreset?>(null) }
 
                 fun openEditor(preset: PromptPreset?) {
                     editorId = preset?.id
                     editorName = preset?.name ?: ""
                     editorPrompt = preset?.prompt ?: ""
+                    editorEmoji = preset?.emoji ?: "🤖"
                     editorError = ""
                     editorOpen = true
                 }
 
                 Text(
-                    "Основной пресет применяется к голосу, расписаниям и новым веткам. " +
-                        "В конкретной ветке чата можно выбрать другой: «Промпт: …» под моделью.",
+                    "Смайлик — это пресет. Нажмите на него в шапке чата, чтобы выбрать. " +
+                        "«Основной» применяется к голосу, расписаниям и новым веткам.",
                     style = MaterialTheme.typography.bodySmall
                 )
-                promptPresets.forEach { preset ->
-                    val isMain = settings.promptPresetId == preset.id
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                preset.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (preset.builtin) OcBadge("встроенный")
-                            if (isMain) OcBadge("основной")
-                        }
-                        Text(
-                            preset.prompt,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(
-                                onClick = {
-                                    onSettingsChange(settings.copy(promptPresetId = preset.id))
-                                },
-                                enabled = !isMain,
-                                modifier = Modifier.testTag("preset_main_${preset.id}")
-                            ) { Text(if (isMain) "Основной" else "Сделать основным") }
-                            if (!preset.builtin) {
-                                TextButton(onClick = { openEditor(preset) }) { Text("Изменить") }
-                            }
-                            TextButton(onClick = { PromptPresetStore.duplicate(preset.id) }) {
-                                Text("Дублировать")
-                            }
-                            if (!preset.builtin) {
-                                TextButton(onClick = {
-                                    PromptPresetStore.delete(preset.id)
-                                    if (isMain) {
-                                        onSettingsChange(settings.copy(promptPresetId = ""))
-                                    }
-                                }) { Text("Удалить") }
-                            }
-                        }
-                        Divider()
-                    }
-                }
                 OutlinedButton(
                     onClick = { openEditor(null) },
                     modifier = Modifier.fillMaxWidth().testTag("preset_add")
-                ) { Text("Добавить промпт") }
-                Text(
-                    "Встроенные пресеты нельзя изменить или удалить — сделайте копию. " +
-                        "Пустой список слов-остановок и другие настройки голоса — в «Голос».",
-                    style = MaterialTheme.typography.bodySmall
-                )
+                ) { Text("＋ Добавить промпт") }
+
+                promptPresets.forEach { preset ->
+                    val isMain = settings.promptPresetId == preset.id
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { menuPreset = preset }
+                            .padding(vertical = 8.dp)
+                            .testTag("preset_row_${preset.id}")
+                    ) {
+                        Text(preset.emoji, fontSize = 20.sp)
+                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(preset.name, style = MaterialTheme.typography.titleSmall)
+                                if (preset.builtin) OcBadge("встроенный")
+                                if (isMain) OcBadge("основной")
+                            }
+                            Text(
+                                preset.prompt,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            "⋯",
+                            fontSize = 18.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Divider()
+                }
+
+                menuPreset?.let { preset ->
+                    val isMain = settings.promptPresetId == preset.id
+                    AlertDialog(
+                        onDismissRequest = { menuPreset = null },
+                        title = { Text("${preset.emoji} ${preset.name}") },
+                        text = {
+                            Column {
+                                Text(
+                                    preset.prompt,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 5,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                                if (preset.builtin) {
+                                    Text(
+                                        "Встроенный пресет: изменить нельзя, только дублировать.",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                Divider(Modifier.padding(vertical = 6.dp))
+                                TextButton(
+                                    enabled = !isMain,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = {
+                                        onSettingsChange(
+                                            settings.copy(promptPresetId = preset.id)
+                                        )
+                                        menuPreset = null
+                                    }
+                                ) { Text(if (isMain) "Уже основной" else "Сделать основным") }
+                                if (!preset.builtin) {
+                                    TextButton(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = {
+                                            openEditor(preset)
+                                            menuPreset = null
+                                        }
+                                    ) { Text("Изменить") }
+                                }
+                                TextButton(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = {
+                                        PromptPresetStore.duplicate(preset.id)
+                                        menuPreset = null
+                                    }
+                                ) { Text("Дублировать") }
+                                if (!preset.builtin) {
+                                    TextButton(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = {
+                                            PromptPresetStore.delete(preset.id)
+                                            if (isMain) {
+                                                onSettingsChange(settings.copy(promptPresetId = ""))
+                                            }
+                                            menuPreset = null
+                                        }
+                                    ) {
+                                        Text(
+                                            "Удалить",
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { menuPreset = null }) { Text("Закрыть") }
+                        }
+                    )
+                }
 
                 if (editorOpen) {
                     AlertDialog(
@@ -2137,13 +2195,26 @@ fun JarvisScreen(
                         },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(
-                                    value = editorName,
-                                    onValueChange = { editorName = it.take(60) },
-                                    label = { Text("Название") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth().testTag("preset_name")
-                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = editorEmoji,
+                                        onValueChange = { editorEmoji = it.take(8) },
+                                        label = { Text("Смайлик") },
+                                        singleLine = true,
+                                        modifier = Modifier
+                                            .weight(0.35f)
+                                            .testTag("preset_emoji")
+                                    )
+                                    OutlinedTextField(
+                                        value = editorName,
+                                        onValueChange = { editorName = it.take(60) },
+                                        label = { Text("Название") },
+                                        singleLine = true,
+                                        modifier = Modifier
+                                            .weight(0.65f)
+                                            .testTag("preset_name")
+                                    )
+                                }
                                 OutlinedTextField(
                                     value = editorPrompt,
                                     onValueChange = { editorPrompt = it.take(8_000) },
@@ -2165,7 +2236,8 @@ fun JarvisScreen(
                                 val saved = PromptPresetStore.save(
                                     id = editorId,
                                     name = editorName,
-                                    prompt = editorPrompt
+                                    prompt = editorPrompt,
+                                    emoji = editorEmoji
                                 )
                                 if (saved == null) {
                                     editorError = "Нужны название и текст промпта."

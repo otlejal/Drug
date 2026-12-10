@@ -36,6 +36,7 @@ import com.example.hellocompose.ai.AgentTrace
 import com.example.hellocompose.ai.AiClient
 import com.example.hellocompose.ai.ConversationCompactor
 import com.example.hellocompose.chat.ChatRepository
+import com.example.hellocompose.chat.BranchTitler
 import com.example.hellocompose.chat.MessageStep
 import com.example.hellocompose.data.JarvisSettings
 import com.example.hellocompose.data.SettingsRepository
@@ -646,6 +647,13 @@ class JarvisService : Service() {
             scope.launch {
                 runCatching { ConversationCompactor.maybeCompact(ai, settings, savedBranch.id) }
                     .onFailure { Timber.w(it, "Compaction failed") }
+            }
+        }
+        // Первый обмен — короткая тема вместо длинного первого запроса.
+        savedBranch?.let { branch ->
+            scope.launch {
+                runCatching { BranchTitler.maybeRename(ai, settings, branch.id, withoutWake, answer) }
+                    .onFailure { Timber.w(it, "Branch title failed") }
             }
         }
 

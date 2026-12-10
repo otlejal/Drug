@@ -1,9 +1,9 @@
 {
-    "versionCode":  43,
-    "versionName":  "3.31-drug",
-    "apkUrl":  "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.31-drug.apk",
-    "sha256":  "52c2507ec1cb3c6634f91a4731b5ef7b6883349f58353c0f634957d1e4ab04b6",
+    "versionCode":  44,
+    "versionName":  "3.32-drug",
+    "apkUrl":  "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.32-drug.apk",
+    "sha256":  "7d9378114bd8362fa08a9cd6ae7ce6027006b3c935aefe61366c370fe5a5000d",
     "sizeBytes":  81969919,
-    "publishedAt":  "2026-12-10T17:13:56Z",
-    "notes":  "Голос: перебивание стоп-словами и громкой речью, VAD, AEC/шумоподавление, словарь терминов, озвучка по предложениям. Сводки предлагают действия. Дашборд ошибок. Библиотека мастер-промптов. Лимиты шагов можно снять полностью."
+    "publishedAt":  "2026-12-10T17:28:34Z",
+    "notes":  "Промпты: смайлики в компактном списке и в шапке чата. Новая ветка получает короткую тему (2-5 слов) вместо длинного первого запроса."
 }
