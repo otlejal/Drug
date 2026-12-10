@@ -310,6 +310,8 @@ fun JarvisScreen(
         SettingsCategory("Прослушивание", Icons.Outlined.Mic, "Кодовое слово: ${settings.wakeWord}"),
         SettingsCategory("Модель", Icons.Outlined.Memory, settings.modelId),
         SettingsCategory("Голос", Icons.Outlined.RecordVoiceOver, settings.voiceName.ifBlank { "Авто" }),
+        SettingsCategory("Тонкая настройка", Icons.Outlined.Tune,
+            "Чанк ${settings.chunkMs} мс · тишина ${settings.commandSilenceMs} мс"),
         SettingsCategory("ИИ", Icons.Outlined.SmartToy, "${settings.resolvedProvider.name} · ${settings.resolvedModel.title}"),
         SettingsCategory("Агент", Icons.Outlined.Psychology, autonomyLabel(settings.agentAutonomy)),
         SettingsCategory("Проактивность", Icons.Outlined.NotificationsActive,
@@ -750,7 +752,7 @@ fun JarvisScreen(
                 )
                 OcDivider()
                 OcSwitchRow(
-                    title = "Продолжать диалог 10 секунд",
+                    title = "Продолжать диалог",
                     checked = settings.followUpEnabled,
                     onCheckedChange = {
                         onSettingsChange(settings.copy(followUpEnabled = it))
@@ -808,6 +810,85 @@ fun JarvisScreen(
                 )
                 Text(
                     "Ниже — чувствительнее к тихой речи, выше — меньше ложных срабатываний",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Text(
+                    "Пауза тишины: ${String.format(Locale.getDefault(), "%.1f", settings.commandSilenceMs / 1000f)} с",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Slider(
+                    value = settings.commandSilenceMs.toFloat(),
+                    onValueChange = {
+                        onSettingsChange(settings.copy(commandSilenceMs = it.toInt()))
+                    },
+                    valueRange = 500f..3000f,
+                    steps = 24,
+                    modifier = Modifier.fillMaxWidth().testTag("command_silence")
+                )
+                Text(
+                    "Сколько тишины ждать, прежде чем закончить запись команды. " +
+                        "Короче — быстрее ответ, длиннее — не обрывает долгую фразу.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Divider()
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Эхоподавление (AEC)")
+                        Text(
+                            "Гасит собственный голос из динамика, чтобы «стоп» не срабатывал сам.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = settings.echoCancellation,
+                        onCheckedChange = { onSettingsChange(settings.copy(echoCancellation = it)) },
+                        modifier = Modifier.testTag("audio_aec")
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Шумоподавление (NS)")
+                        Text(
+                            "Убирает фон: вентилятор, улицу, гул техники.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = settings.noiseSuppression,
+                        onCheckedChange = { onSettingsChange(settings.copy(noiseSuppression = it)) },
+                        modifier = Modifier.testTag("audio_ns")
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Определение речи (VAD)")
+                        Text(
+                            "Порог речи считается от уровня шума, а не от фиксированного числа. " +
+                                "Выключено — работает старый порог громкости.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = settings.vadEnabled,
+                        onCheckedChange = { onSettingsChange(settings.copy(vadEnabled = it)) },
+                        modifier = Modifier.testTag("vad_enabled")
+                    )
+                }
+
+                Divider()
+                OutlinedTextField(
+                    value = settings.speechReplacements,
+                    onValueChange = { onSettingsChange(settings.copy(speechReplacements = it)) },
+                    label = { Text("Словарь: слышит = писать") },
+                    placeholder = { Text("яндекс = Яндекс\nалису => Алису") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth().testTag("speech_dictionary")
+                )
+                Text(
+                    "По правилу на строку. Применяется к распознанному тексту до отправки в ИИ: " +
+                        "имена, адреса, названия и термины.",
                     style = MaterialTheme.typography.bodySmall
                 )
 
@@ -1038,8 +1119,8 @@ fun JarvisScreen(
                     Column(Modifier.weight(1f)) {
                         Text("Продолжать диалог")
                         Text(
-                            "После голосового ответа слушать продолжение 10 секунд " +
-                                "без кодового слова. Удобно в машине.",
+                            "После ответа слушать продолжение без кодового слова. " +
+                                "Удобно в машине.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -1050,6 +1131,119 @@ fun JarvisScreen(
                         },
                         modifier = Modifier.testTag("follow_up_toggle")
                     )
+                }
+                if (settings.followUpEnabled) {
+                    Text(
+                        "Окно продолжения: ${settings.followUpSeconds} с",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Slider(
+                        value = settings.followUpSeconds.toFloat(),
+                        onValueChange = {
+                            onSettingsChange(settings.copy(followUpSeconds = it.toInt()))
+                        },
+                        valueRange = 3f..30f,
+                        steps = 26,
+                        modifier = Modifier.fillMaxWidth().testTag("follow_up_seconds")
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Озвучивать по предложениям")
+                        Text(
+                            "Начинает говорить раньше, не дожидаясь синтеза всей реплики.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = settings.ttsSentenceChunks,
+                        onCheckedChange = {
+                            onSettingsChange(settings.copy(ttsSentenceChunks = it))
+                        },
+                        modifier = Modifier.testTag("tts_sentence_chunks")
+                    )
+                }
+                Divider()
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Перебивать голосом")
+                        Text(
+                            "Микрофон слушает во время ответа: стоп-слово или громкая " +
+                                "речь обрывают озвучку. После этого снова нужно кодовое слово.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = settings.voiceInterruptEnabled,
+                        onCheckedChange = {
+                            onSettingsChange(settings.copy(voiceInterruptEnabled = it))
+                        },
+                        modifier = Modifier.testTag("voice_interrupt_toggle")
+                    )
+                }
+                if (settings.voiceInterruptEnabled) {
+                    OutlinedTextField(
+                        value = settings.voiceStopWords,
+                        onValueChange = {
+                            onSettingsChange(settings.copy(voiceStopWords = it))
+                        },
+                        label = { Text("Слова-остановки") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("voice_stop_words")
+                    )
+                    Text(
+                        "Через запятую. Пусто — «стоп, тихо, замолчи, хватит».",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Любая громкая речь")
+                            Text(
+                                "Ответ обрывается, если говорить громче порога. " +
+                                    "Выключи, если динамик ловит сам себя.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Switch(
+                            checked = settings.voiceInterruptLoud,
+                            onCheckedChange = {
+                                onSettingsChange(settings.copy(voiceInterruptLoud = it))
+                            },
+                            modifier = Modifier.testTag("voice_interrupt_loud")
+                        )
+                    }
+                    if (settings.voiceInterruptLoud) {
+                        Text(
+                            "Порог перебивания: ${settings.voiceInterruptRms}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Slider(
+                            value = settings.voiceInterruptRms.toFloat(),
+                            onValueChange = {
+                                onSettingsChange(settings.copy(voiceInterruptRms = it.toInt()))
+                            },
+                            valueRange = 400f..4000f,
+                            steps = 35,
+                            modifier = Modifier.fillMaxWidth().testTag("voice_interrupt_rms")
+                        )
+                        Text(
+                            "Держать громко: ${settings.voiceInterruptHoldMs} мс",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Slider(
+                            value = settings.voiceInterruptHoldMs.toFloat(),
+                            onValueChange = {
+                                onSettingsChange(settings.copy(voiceInterruptHoldMs = it.toInt()))
+                            },
+                            valueRange = 100f..1000f,
+                            steps = 8,
+                            modifier = Modifier.fillMaxWidth().testTag("voice_interrupt_hold")
+                        )
+                        Text(
+                            "Ниже — реагирует на короткое «эй», выше — только на уверенную речь.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
                 if (status.phase == JarvisPhase.SPEAKING) {
                     OutlinedButton(
@@ -1100,6 +1294,184 @@ fun JarvisScreen(
                 }
             }
 
+            Section("Тонкая настройка", expanded["Тонкая настройка"] == true, { toggleSection(expanded, "Тонкая настройка") }, visible = currentCategory == "Тонкая настройка") {
+                Text(
+                    "Аудиоцикл и тайминги. Меняй по одному параметру и проверяй живым " +
+                        "голосом: на разных телефонах и микрофонах лучшие значения разные.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Divider()
+
+                Text("Длительность чанка: ${settings.chunkMs} мс",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Slider(
+                    value = settings.chunkMs.toFloat(),
+                    onValueChange = { onSettingsChange(settings.copy(chunkMs = it.toInt())) },
+                    valueRange = 40f..200f,
+                    steps = 7,
+                    modifier = Modifier.fillMaxWidth().testTag("tune_chunk")
+                )
+                Text(
+                    "Меньше — быстрее реакция и выше нагрузка, больше — стабильнее на слабом телефоне.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Text("Минимальная запись: ${settings.commandMinMs} мс",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Slider(
+                    value = settings.commandMinMs.toFloat(),
+                    onValueChange = { onSettingsChange(settings.copy(commandMinMs = it.toInt())) },
+                    valueRange = 300f..2000f,
+                    steps = 16,
+                    modifier = Modifier.fillMaxWidth().testTag("tune_min_capture")
+                )
+                Text(
+                    "Короткие команды («стоп», «да») не обрываются раньше времени.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Text("Максимальная запись: ${settings.commandMaxSeconds} с",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Slider(
+                    value = settings.commandMaxSeconds.toFloat(),
+                    onValueChange = {
+                        onSettingsChange(settings.copy(commandMaxSeconds = it.toInt()))
+                    },
+                    valueRange = 5f..60f,
+                    steps = 10,
+                    modifier = Modifier.fillMaxWidth().testTag("tune_max_capture")
+                )
+                Text(
+                    "Дольше этого команда не записывается, даже если не было паузы.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Text("Пауза перед продолжением: ${settings.followUpCooldownMs} мс",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Slider(
+                    value = settings.followUpCooldownMs.toFloat(),
+                    onValueChange = {
+                        onSettingsChange(settings.copy(followUpCooldownMs = it.toInt()))
+                    },
+                    valueRange = 0f..3000f,
+                    steps = 29,
+                    modifier = Modifier.fillMaxWidth().testTag("tune_followup_cooldown")
+                )
+                Text(
+                    "Сколько подождать после конца речи, прежде чем слушать продолжение. " +
+                        "Больше — меньше шансов поймать эхо.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Text("Кулдаун после ответа: ${settings.wakeCooldownMs} мс",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Slider(
+                    value = settings.wakeCooldownMs.toFloat(),
+                    onValueChange = {
+                        onSettingsChange(settings.copy(wakeCooldownMs = it.toInt()))
+                    },
+                    valueRange = 500f..10000f,
+                    steps = 18,
+                    modifier = Modifier.fillMaxWidth().testTag("tune_wake_cooldown")
+                )
+                Text(
+                    "Кодовое слово не срабатывает сразу после ответа — эхо и хвост речи.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Text("Повтор кодового слова не чаще: ${settings.wakeMinIntervalMs} мс",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Slider(
+                    value = settings.wakeMinIntervalMs.toFloat(),
+                    onValueChange = {
+                        onSettingsChange(settings.copy(wakeMinIntervalMs = it.toInt()))
+                    },
+                    valueRange = 500f..10000f,
+                    steps = 18,
+                    modifier = Modifier.fillMaxWidth().testTag("tune_wake_interval")
+                )
+                Text(
+                    "Защита от двойного срабатывания на одну и ту же фразу.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Text("Окно громкости: ${settings.wakeLoudWindowMs} мс",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Slider(
+                    value = settings.wakeLoudWindowMs.toFloat(),
+                    onValueChange = {
+                        onSettingsChange(settings.copy(wakeLoudWindowMs = it.toInt()))
+                    },
+                    valueRange = 500f..3000f,
+                    steps = 9,
+                    modifier = Modifier.fillMaxWidth().testTag("tune_wake_window")
+                )
+                Text(
+                    "Сколько помнить, что было громко, когда Vosk выдал кодовое слово.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Text("Защита от эха при перебивании: ${settings.bargeInGuardMs} мс",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Slider(
+                    value = settings.bargeInGuardMs.toFloat(),
+                    onValueChange = {
+                        onSettingsChange(settings.copy(bargeInGuardMs = it.toInt()))
+                    },
+                    valueRange = 0f..2000f,
+                    steps = 19,
+                    modifier = Modifier.fillMaxWidth().testTag("tune_barge_guard")
+                )
+                Text(
+                    "Первые миллисекунды озвучки не слушаем: щелчок старта TTS и его эхо.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Text(
+                    "Чувствительность VAD: ×${String.format(Locale.getDefault(), "%.1f", settings.vadSensitivity / 10.0)}",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Slider(
+                    value = settings.vadSensitivity.toFloat(),
+                    onValueChange = {
+                        onSettingsChange(settings.copy(vadSensitivity = it.toInt()))
+                    },
+                    valueRange = 15f..60f,
+                    steps = 8,
+                    modifier = Modifier.fillMaxWidth().testTag("tune_vad_sensitivity")
+                )
+                Text(
+                    "Во сколько раз речь должна быть громче фона. Ниже — слышит тихую речь " +
+                        "и шум, выше — только уверенную.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Text("Удержание речи VAD: ${settings.vadHangoverMs} мс",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Slider(
+                    value = settings.vadHangoverMs.toFloat(),
+                    onValueChange = {
+                        onSettingsChange(settings.copy(vadHangoverMs = it.toInt()))
+                    },
+                    valueRange = 100f..1000f,
+                    steps = 8,
+                    modifier = Modifier.fillMaxWidth().testTag("tune_vad_hangover")
+                )
+                Text(
+                    "Пауза внутри фразы, которую VAD ещё считает речью.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
             Section("ИИ", expanded["ИИ"] == true, { toggleSection(expanded, "ИИ") }, visible = currentCategory == "ИИ") {
                 val provider = settings.resolvedProvider
                 val model = settings.resolvedModel
@@ -1137,17 +1509,35 @@ fun JarvisScreen(
                 }
                 OutlinedTextField(
                     value = settings.systemPrompt,
-                    onValueChange = { onSettingsChange(settings.copy(systemPrompt = it)) },
-                    label = { Text("Характер и стиль") },
-                    minLines = 3,
+                    onValueChange = {
+                        onSettingsChange(settings.copy(systemPrompt = it.take(4_000)))
+                    },
+                    label = { Text("Мастер-промпт") },
+                    minLines = 4,
                     modifier = Modifier.fillMaxWidth().testTag("system_prompt")
                 )
                 Text(
-                    "Добавляется к базовым правилам агента. Их нельзя отключить из настроек: " +
-                        "они отвечают за работу с инструментами и безопасность. " +
-                        "Пиши здесь только обращение, тон и предпочтения.",
+                    "${settings.systemPrompt.length}/4000 символов. Это характер, тон и " +
+                        "предпочтения агента. Фиксированные правила работы с инструментами " +
+                        "и безопасностью добавляются автоматически и не отключаются.",
                     style = MaterialTheme.typography.bodySmall
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { showPromptPreview = true },
+                        modifier = Modifier.weight(1f).testTag("prompt_preview")
+                    ) { Text("Предпросмотр") }
+                    OutlinedButton(
+                        onClick = {
+                            onSettingsChange(
+                                settings.copy(
+                                    systemPrompt = JarvisSettings.DEFAULT_SYSTEM_PROMPT
+                                )
+                            )
+                        },
+                        modifier = Modifier.weight(1f).testTag("prompt_reset")
+                    ) { Text("Сбросить") }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Открывать экран по слову", modifier = Modifier.weight(1f))
                     Switch(
@@ -1248,40 +1638,109 @@ fun JarvisScreen(
                     style = MaterialTheme.typography.bodySmall
                 )
 
-                Text("Максимум шагов: ${settings.agentMaxSteps}",
-                    style = MaterialTheme.typography.titleSmall)
-                Slider(
-                    value = settings.agentMaxSteps.toFloat(),
-                    onValueChange = {
-                        onSettingsChange(settings.copy(agentMaxSteps = it.toInt().coerceIn(1, 30)))
-                    },
-                    valueRange = 1f..30f,
-                    steps = 28,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                val unlimitedSteps = settings.agentMaxSteps <= 0
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Максимум шагов")
+                        Text(
+                            if (unlimitedSteps) {
+                                "Без ограничения: агент остановится сам, когда задача выполнена."
+                            } else {
+                                "${settings.agentMaxSteps} шагов"
+                            },
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = unlimitedSteps,
+                        onCheckedChange = { on ->
+                            onSettingsChange(settings.copy(agentMaxSteps = if (on) 0 else 8))
+                        },
+                        modifier = Modifier.testTag("agent_unlimited_steps")
+                    )
+                }
+                if (!unlimitedSteps) {
+                    Slider(
+                        value = settings.agentMaxSteps.toFloat(),
+                        onValueChange = {
+                            onSettingsChange(settings.copy(agentMaxSteps = it.toInt().coerceIn(1, 30)))
+                        },
+                        valueRange = 1f..30f,
+                        steps = 28,
+                        modifier = Modifier.fillMaxWidth().testTag("agent_steps")
+                    )
+                }
 
-                Text("Максимум секунд: ${settings.agentMaxSeconds}",
-                    style = MaterialTheme.typography.titleSmall)
-                Slider(
-                    value = settings.agentMaxSeconds.toFloat(),
-                    onValueChange = {
-                        onSettingsChange(settings.copy(agentMaxSeconds = it.toInt().coerceIn(10, 300)))
-                    },
-                    valueRange = 10f..300f,
-                    steps = 28,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                val unlimitedSeconds = settings.agentMaxSeconds <= 0
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Максимум секунд")
+                        Text(
+                            if (unlimitedSeconds) {
+                                "Без ограничения по времени. Это главный предохранитель — " +
+                                    "лучше оставить лимит, если шаги тоже без ограничения."
+                            } else {
+                                "${settings.agentMaxSeconds} секунд"
+                            },
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = unlimitedSeconds,
+                        onCheckedChange = { on ->
+                            onSettingsChange(settings.copy(agentMaxSeconds = if (on) 0 else 90))
+                        },
+                        modifier = Modifier.testTag("agent_unlimited_seconds")
+                    )
+                }
+                if (!unlimitedSeconds) {
+                    Slider(
+                        value = settings.agentMaxSeconds.toFloat(),
+                        onValueChange = {
+                            onSettingsChange(settings.copy(agentMaxSeconds = it.toInt().coerceIn(10, 300)))
+                        },
+                        valueRange = 10f..300f,
+                        steps = 28,
+                        modifier = Modifier.fillMaxWidth().testTag("agent_seconds")
+                    )
+                }
 
-                Text("Максимум вызовов инструментов: ${settings.agentMaxToolCalls}",
-                    style = MaterialTheme.typography.titleSmall)
-                Slider(
-                    value = settings.agentMaxToolCalls.toFloat(),
-                    onValueChange = {
-                        onSettingsChange(settings.copy(agentMaxToolCalls = it.toInt().coerceIn(1, 50)))
-                    },
-                    valueRange = 1f..50f,
-                    steps = 48,
-                    modifier = Modifier.fillMaxWidth()
+                val unlimitedCalls = settings.agentMaxToolCalls <= 0
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Максимум вызовов инструментов")
+                        Text(
+                            if (unlimitedCalls) {
+                                "Без ограничения: столько вызовов, сколько нужно задаче."
+                            } else {
+                                "${settings.agentMaxToolCalls} вызовов"
+                            },
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Switch(
+                        checked = unlimitedCalls,
+                        onCheckedChange = { on ->
+                            onSettingsChange(settings.copy(agentMaxToolCalls = if (on) 0 else 12))
+                        },
+                        modifier = Modifier.testTag("agent_unlimited_calls")
+                    )
+                }
+                if (!unlimitedCalls) {
+                    Slider(
+                        value = settings.agentMaxToolCalls.toFloat(),
+                        onValueChange = {
+                            onSettingsChange(settings.copy(agentMaxToolCalls = it.toInt().coerceIn(1, 50)))
+                        },
+                        valueRange = 1f..50f,
+                        steps = 48,
+                        modifier = Modifier.fillMaxWidth().testTag("agent_calls")
+                    )
+                }
+                Text(
+                    "Счётчик шагов — это раунды «модель → инструмент». Слишком большой лимит " +
+                        "без ограничения времени может долго тратить токены.",
+                    style = MaterialTheme.typography.bodySmall
                 )
 
                 Text("Тариф для оценки стоимости", style = MaterialTheme.typography.titleSmall)

@@ -106,4 +106,44 @@ class ProactiveSummaryTest {
         assertTrue(summary.shortText().startsWith("Просрочено:"))
         assertFalse(summary.shortText().contains("\n"))
     }
+
+    @Test
+    fun overdueAddsActionSuggestion() {
+        val summary = ProactiveSummaryBuilder.build(
+            tasks = listOf(task("1", "Просроченная", now - 1000L)),
+            reminders = emptyList(),
+            now = now,
+            dayStart = dayStart,
+            dayEnd = dayEnd
+        )
+        assertTrue(summary.suggestions.any { it.text.contains("Перенести") })
+        assertTrue(summary.suggestions.first().prompt.contains("Перенеси"))
+        assertTrue(summary.body().contains("Что можно сделать"))
+    }
+
+    @Test
+    fun emptyDaySuggestsPlanning() {
+        val summary = ProactiveSummaryBuilder.build(
+            tasks = listOf(task("1", "Без срока", 0L), task("2", "Ещё", 0L)),
+            reminders = emptyList(),
+            now = now,
+            dayStart = dayStart,
+            dayEnd = dayEnd
+        )
+        assertTrue(summary.suggestions.any { it.text == "Спланировать день" })
+    }
+
+    @Test
+    fun manyOpenTasksSuggestReview() {
+        val tasks = (1..5).map { task("$it", "Задача $it", 0L) }
+        val summary = ProactiveSummaryBuilder.build(
+            tasks = tasks,
+            reminders = emptyList(),
+            now = now,
+            dayStart = dayStart,
+            dayEnd = dayEnd
+        )
+        assertTrue(summary.suggestions.any { it.text == "Разобрать открытые задачи" })
+        assertTrue(summary.suggestions.size <= 3)
+    }
 }

@@ -29,6 +29,9 @@ class Speaker(context: Context) {
     private var ready = CompletableDeferred<Boolean>()
     private var utteranceDone: CompletableDeferred<Unit>? = null
 
+    @Volatile
+    private var stopRequested = false
+
     private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status -> onInit(status) }
 
     private fun onInit(status: Int) {
@@ -62,22 +65,48 @@ class Speaker(context: Context) {
         if (!ready.isCompleted) ready.complete(ok)
     }
 
-    suspend fun speak(text: String) {
+    /**
+     * Озвучивает текст. При [chunked] режет его на предложения: первое звучит,
+     * пока синтезируется остальное, — ответ начинается раньше.
+     */
+    suspend fun speak(text: String, chunked: Boolean = true) {
         if (!ready.await()) {
             Timber.w("TTS not ready, skipping speech")
             return
         }
         applyPreferredVoice()
         applyAudioRoute()
-        val done = CompletableDeferred<Unit>()
-        utteranceDone = done
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, UUID.randomUUID().toString())
-        val finished = withTimeoutOrNull(60_000) { done.await() }
-        if (finished == null) Timber.w("TTS timeout, continuing")
-        utteranceDone = null
+        stopRequested = false
+        val chunks = if (chunked) SpeechChunks.split(text) else listOf(text)
+        if (chunks.isEmpty()) return
+        try {
+            for ((index, chunk) in chunks.withIndex()) {
+                if (stopRequested) break
+                val done = CompletableDeferred<Unit>()
+                utteranceDone = done
+                val result = tts.speak(
+                    chunk,
+                    if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
+                    null,
+                    UUID.randomUUID().toString()
+                )
+                if (result != TextToSpeech.SUCCESS) {
+                    Timber.w("TTS speak failed: %d", result)
+                    break
+                }
+                val finished = withTimeoutOrNull(60_000) { done.await() }
+                if (finished == null) {
+                    Timber.w("TTS timeout, continuing")
+                    break
+                }
+            }
+        } finally {
+            utteranceDone = null
+        }
     }
 
     fun stop() {
+        stopRequested = true
         tts.stop()
         utteranceDone?.complete(Unit)
     }

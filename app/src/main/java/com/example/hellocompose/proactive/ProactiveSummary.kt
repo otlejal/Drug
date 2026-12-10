@@ -3,13 +3,20 @@ package com.example.hellocompose.proactive
 import com.example.hellocompose.notes.TaskItem
 import com.example.hellocompose.reminders.Reminder
 
+/** Предложение действия: короткая строка для уведомления и готовый запрос агенту. */
+data class ProactiveSuggestion(
+    val text: String,
+    val prompt: String
+)
+
 /** Готовая утренняя сводка: что просрочено, что сегодня и сколько открыто. */
 data class ProactiveSummary(
     val overdueTasks: List<TaskItem>,
     val todayTasks: List<TaskItem>,
     val overdueReminders: List<Reminder>,
     val todayReminders: List<Reminder>,
-    val openTasks: Int
+    val openTasks: Int,
+    val suggestions: List<ProactiveSuggestion> = emptyList()
 ) {
     val hasContent: Boolean
         get() = openTasks > 0 || overdueTasks.isNotEmpty() || todayTasks.isNotEmpty() ||
@@ -40,6 +47,10 @@ data class ProactiveSummary(
                 todayReminders.map { "• ${it.text}" }
             ).take(4)
         if (items.isNotEmpty()) append(items.joinToString("\n"))
+        if (suggestions.isNotEmpty()) {
+            append("\n\nЧто можно сделать:\n")
+            append(suggestions.joinToString("\n") { "• ${it.text}" })
+        }
     }.trim()
 
     fun shortText(): String =
@@ -75,12 +86,42 @@ object ProactiveSummaryBuilder {
         val todayReminders = activeReminders.filter {
             !it.pending && it.triggerAt in dayStart..dayEnd
         }
+        val suggestions = buildList {
+            if (overdueTasks.isNotEmpty() || overdueReminders.isNotEmpty()) {
+                add(
+                    ProactiveSuggestion(
+                        text = "Перенести просроченное на сегодня",
+                        prompt = "Перенеси все просроченные задачи и напоминания на сегодня " +
+                            "и покажи обновлённый список."
+                    )
+                )
+            }
+            if (todayTasks.isEmpty() && todayReminders.isEmpty() && activeTasks.isNotEmpty()) {
+                add(
+                    ProactiveSuggestion(
+                        text = "Спланировать день",
+                        prompt = "Помоги спланировать день: посмотри мои открытые задачи " +
+                            "и предложи план на сегодня."
+                    )
+                )
+            }
+            if (activeTasks.size >= 5) {
+                add(
+                    ProactiveSuggestion(
+                        text = "Разобрать открытые задачи",
+                        prompt = "Помоги разобрать открытые задачи: сгруппируй их " +
+                            "и предложи, что делать первым."
+                    )
+                )
+            }
+        }.take(3)
         return ProactiveSummary(
             overdueTasks = overdueTasks,
             todayTasks = todayTasks,
             overdueReminders = overdueReminders,
             todayReminders = todayReminders,
-            openTasks = activeTasks.size
+            openTasks = activeTasks.size,
+            suggestions = suggestions
         )
     }
 }

@@ -151,6 +151,8 @@ import kotlin.math.roundToInt
 @Composable
 fun ChatShell(
     settings: JarvisSettings,
+    pendingDraft: String? = null,
+    onDraftConsumed: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onOpenNotes: () -> Unit,
     onOpenSchedules: () -> Unit,
@@ -320,7 +322,12 @@ fun ChatShell(
                     selectedId = created.id
                 })
             } else {
-                BranchChat(branch = branch, settings = settings)
+                BranchChat(
+                    branch = branch,
+                    settings = settings,
+                    pendingDraft = pendingDraft,
+                    onDraftConsumed = onDraftConsumed
+                )
             }
         }
     }
@@ -454,12 +461,22 @@ private fun EmptyState(onNew: () -> Unit) {
 @Composable
 private fun BranchChat(
     branch: Branch,
-    settings: JarvisSettings
+    settings: JarvisSettings,
+    pendingDraft: String? = null,
+    onDraftConsumed: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var input by remember(branch.id) { mutableStateOf(ChatDrafts.get(branch.id)) }
     LaunchedEffect(branch.id) { input = ChatDrafts.get(branch.id) }
+    LaunchedEffect(pendingDraft) {
+        val draft = pendingDraft
+        if (!draft.isNullOrBlank()) {
+            input = draft
+            ChatDrafts.set(branch.id, draft)
+            onDraftConsumed()
+        }
+    }
     var pendingImage by remember { mutableStateOf<String?>(null) }
     var pendingDocument by remember { mutableStateOf<DocumentAttachment?>(null) }
     var importingDocument by remember { mutableStateOf(false) }

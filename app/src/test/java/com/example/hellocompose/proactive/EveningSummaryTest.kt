@@ -74,4 +74,29 @@ class EveningSummaryTest {
         assertTrue(summary.body().contains("День закрыт"))
         assertEquals("Вечерний дайджест", summary.title())
     }
+
+    @Test
+    fun overdueEveningSuggestsClosing() {
+        val summary = EveningSummaryBuilder.build(
+            tasks = listOf(task("1", "просрочена", dueAt = now - 1_000)),
+            reminders = emptyList(),
+            now = now,
+            tomorrowStart = tomorrowStart,
+            tomorrowEnd = tomorrowEnd
+        )
+        assertTrue(summary.suggestions.any { it.text == "Закрыть просроченное" })
+        assertTrue(summary.body().contains("Что можно сделать"))
+    }
+
+    @Test
+    fun emptyTomorrowSuggestsPlanning() {
+        val summary = EveningSummaryBuilder.build(
+            tasks = listOf(task("1", "без срока")),
+            reminders = emptyList(),
+            now = now,
+            tomorrowStart = tomorrowStart,
+            tomorrowEnd = tomorrowEnd
+        )
+        assertTrue(summary.suggestions.any { it.text == "Спланировать завтра" })
+    }
 }

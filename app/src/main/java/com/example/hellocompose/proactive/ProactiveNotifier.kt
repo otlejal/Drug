@@ -51,7 +51,8 @@ object ProactiveNotifier {
             body = summary.body().ifBlank {
                 "На сегодня нет просроченных задач и напоминаний."
             },
-            subtext = "Утренняя сводка"
+            subtext = "Утренняя сводка",
+            prompt = summary.suggestions.firstOrNull()?.prompt
         )
     }
 
@@ -62,7 +63,8 @@ object ProactiveNotifier {
             notificationId = NOTIFICATION_EVENING,
             title = summary.title(),
             body = summary.body().ifBlank { "На завтра ничего не запланировано." },
-            subtext = "Вечерний дайджест"
+            subtext = "Вечерний дайджест",
+            prompt = summary.suggestions.firstOrNull()?.prompt
         )
     }
 
@@ -72,7 +74,8 @@ object ProactiveNotifier {
         notificationId: Int,
         title: String,
         body: String,
-        subtext: String
+        subtext: String,
+        prompt: String?
     ) {
         if (!ReminderPermissions.notificationsGranted(context)) return
         ensureChannel(context)
@@ -86,7 +89,7 @@ object ProactiveNotifier {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(context, channel)
+        val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_reminder)
             .setContentTitle(title)
             .setContentText(body.lineSequence().firstOrNull().orEmpty())
@@ -95,9 +98,21 @@ object ProactiveNotifier {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(pending)
-            .build()
+        if (!prompt.isNullOrBlank()) {
+            val askIntent = Intent(context, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                putExtra(MainActivity.EXTRA_DRAFT, prompt)
+            }
+            val askPending = PendingIntent.getActivity(
+                context,
+                notificationId + 100,
+                askIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, "Спросить", askPending)
+        }
         runCatching {
-            NotificationManagerCompat.from(context).notify(notificationId, notification)
+            NotificationManagerCompat.from(context).notify(notificationId, builder.build())
         }
     }
 }
