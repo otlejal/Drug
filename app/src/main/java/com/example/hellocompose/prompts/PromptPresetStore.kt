@@ -21,6 +21,7 @@ data class PromptPreset(
     val id: String,
     val name: String,
     val prompt: String,
+    val emoji: String = "🤖",
     val builtin: Boolean = false,
     val updatedAt: Long = 0L
 )
@@ -30,6 +31,8 @@ object PromptPresetCodec {
 
     const val MAX_PROMPT_CHARS = 8_000
     const val MAX_NAME_CHARS = 60
+    const val MAX_EMOJI_CHARS = 8
+    const val DEFAULT_EMOJI = "🤖"
 
     fun encode(presets: List<PromptPreset>): String = JSONArray().apply {
         presets.forEach { preset ->
@@ -38,6 +41,7 @@ object PromptPresetCodec {
                     .put("id", preset.id)
                     .put("name", preset.name)
                     .put("prompt", preset.prompt)
+                    .put("emoji", preset.emoji)
                     .put("updatedAt", preset.updatedAt)
             )
         }
@@ -56,6 +60,8 @@ object PromptPresetCodec {
                         name = json.optString("name").trim().take(MAX_NAME_CHARS)
                             .ifBlank { "Без названия" },
                         prompt = prompt,
+                        emoji = json.optString("emoji").trim().take(MAX_EMOJI_CHARS)
+                            .ifBlank { DEFAULT_EMOJI },
                         updatedAt = json.optLong("updatedAt", 0L)
                     )
                 )
@@ -82,6 +88,7 @@ object PromptPresetStore {
             id = "builtin:friend",
             name = "Друг",
             prompt = JarvisSettings.DEFAULT_SYSTEM_PROMPT,
+            emoji = "🙂",
             builtin = true
         ),
         PromptPreset(
@@ -90,6 +97,7 @@ object PromptPresetStore {
             prompt = "Ты — строгий, но справедливый критик. Ищи слабые места в идеях, " +
                 "текстах и решениях, задавай неудобные вопросы и предлагай, как исправить. " +
                 "Не льсти и не смягчай выводы, но объясняй, почему это слабо и что сделать лучше.",
+            emoji = "🔍",
             builtin = true
         ),
         PromptPreset(
@@ -98,6 +106,7 @@ object PromptPresetStore {
             prompt = "Отвечай максимально кратко и по делу: 1–3 предложения или короткий " +
                 "список. Без вступлений, повторов вопроса и лишних пояснений. Если данных " +
                 "не хватает — задай один точный вопрос.",
+            emoji = "⚡",
             builtin = true
         ),
         PromptPreset(
@@ -106,6 +115,7 @@ object PromptPresetStore {
             prompt = "Ты — терпеливый наставник. Объясняй по шагам, простыми словами, " +
                 "с примерами и проверкой понимания. Не давай готовый ответ там, где " +
                 "пользователю полезнее прийти к нему самому, но не мучай догадками.",
+            emoji = "🎓",
             builtin = true
         )
     )
@@ -145,9 +155,11 @@ object PromptPresetStore {
         id?.takeIf { it.isNotBlank() }?.let { wanted -> _presets.value.firstOrNull { it.id == wanted } }
 
     /** Создаёт новый пресет или обновляет пользовательский. null — ошибка. */
-    fun save(id: String?, name: String, prompt: String): PromptPreset? {
+    fun save(id: String?, name: String, prompt: String, emoji: String = "🤖"): PromptPreset? {
         val cleanName = name.trim().take(PromptPresetCodec.MAX_NAME_CHARS)
         val cleanPrompt = prompt.trim().take(PromptPresetCodec.MAX_PROMPT_CHARS)
+        val cleanEmoji = emoji.trim().take(PromptPresetCodec.MAX_EMOJI_CHARS)
+            .ifBlank { PromptPresetCodec.DEFAULT_EMOJI }
         if (cleanName.isEmpty() || cleanPrompt.isEmpty()) return null
         val builtin = id?.let { get(it)?.builtin == true } == true
         if (builtin) return null
@@ -159,6 +171,7 @@ object PromptPresetStore {
                 id = existing?.id ?: UUID.randomUUID().toString(),
                 name = cleanName,
                 prompt = cleanPrompt,
+                emoji = cleanEmoji,
                 builtin = false,
                 updatedAt = System.currentTimeMillis()
             )
@@ -175,7 +188,8 @@ object PromptPresetStore {
         return save(
             id = null,
             name = "${source.name} (копия)",
-            prompt = source.prompt
+            prompt = source.prompt,
+            emoji = source.emoji
         )
     }
 
