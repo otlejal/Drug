@@ -50,12 +50,12 @@ $env:PATH="$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:LOCALAPPDATA
 
 | Что | Значение |
 |---|---|
-| Версия | `3.30-drug` (`versionCode 42`) |
-| APK | `dist/Drug-3.30-drug.apk`, 78,1 МБ |
-| SHA256 | `47BB6EF235932345FDDB5029269B3F1738965B54F31EC941700A6A9EAA4EEE9E` |
+| Версия | `3.31-drug` (`versionCode 43`) |
+| APK | `dist/Drug-3.31-drug.apk`, 78,2 МБ |
+| SHA256 | `52C2507EC1CB3C6634F91A4731B5EF7B6883349F58353C0F634957D1E4AB04B6` |
 | Тесты | **340 JVM**, **68 instrumented** (4 Vosk пропускаются без модели) |
 | Эмулятор | `Pixel_API35`, установлена 3.30 |
-| Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), 3.27; 3.30 придёт автообновлением |
+| Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), 3.27; 3.31 придёт автообновлением |
 | Подпись | собственный keystore `CN=Drug`, обновления с 3.13 обычные |
 
 Реализовано: мультипровайдерный ИИ, стриминг, расписания, событийные триггеры,
