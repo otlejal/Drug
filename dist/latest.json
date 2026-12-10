@@ -1,9 +1,9 @@
 {
-  "versionCode": 42,
-  "versionName": "3.30-drug",
-  "apkUrl": "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.30-drug.apk",
-  "sha256": "47bb6ef235932345fddb5029269b3f1738965b54f31ec941700a6a9eaa4eee9e",
-  "sizeBytes": 81904383,
-  "publishedAt": "2026-12-09T09:31:20Z",
-  "notes": "Виджеты «Друг» и «Задачи» обновляются сразу после изменений, а превью в настройках и макете совпадает с реальными виджетами."
+    "versionCode":  43,
+    "versionName":  "3.31-drug",
+    "apkUrl":  "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.31-drug.apk",
+    "sha256":  "52c2507ec1cb3c6634f91a4731b5ef7b6883349f58353c0f634957d1e4ab04b6",
+    "sizeBytes":  81969919,
+    "publishedAt":  "2026-12-10T17:13:56Z",
+    "notes":  "Голос: перебивание стоп-словами и громкой речью, VAD, AEC/шумоподавление, словарь терминов, озвучка по предложениям. Сводки предлагают действия. Дашборд ошибок. Библиотека мастер-промптов. Лимиты шагов можно снять полностью."
 }
