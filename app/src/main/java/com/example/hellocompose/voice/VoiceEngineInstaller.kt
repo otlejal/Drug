@@ -10,6 +10,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
@@ -23,6 +24,7 @@ import java.util.concurrent.TimeUnit
  */
 object VoiceEngineInstaller {
 
+    private const val TAG = "VoiceEngine"
     const val PACKAGE = "com.example.hellocompose.voice"
     const val SETTINGS_ACTIVITY = "com.example.hellocompose.voice.SettingsActivity"
     const val VERSION_NAME = "1.0"
@@ -32,6 +34,7 @@ object VoiceEngineInstaller {
     private const val APK_FILE = "DrugVoice-1.0.apk"
     private const val SHA256 = "A540CBE873B47144996AE3A1E7920F7B9B076A70A0183ADE59506AC49305CF57"
     private const val MAX_MB = 120
+    private const val MAX_ATTEMPTS = 4
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
@@ -61,54 +64,127 @@ object VoiceEngineInstaller {
             }
     }
 
-    /** Скачивает APK движка в cache/updates и проверяет SHA-256. */
+    /**
+     * Скачивает APK движка в `files/downloads` и проверяет SHA-256.
+     *
+     * Прерванная загрузка продолжается с `.part` по `Range`, а не начинается
+     * заново: файл переживает закрытие приложения и очистку кэша.
+     */
     suspend fun download(context: Context, onProgress: (Int) -> Unit): File =
         withContext(Dispatchers.IO) {
-            val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+            val dir = File(context.filesDir, "downloads").apply { mkdirs() }
             val target = File(dir, APK_FILE)
             val part = File(dir, "$APK_FILE.part")
-            if (target.isFile && sha256(target) == SHA256) return@withContext target
 
-            target.delete()
-            part.delete()
-            val request = Request.Builder().url(APK_URL).build()
-            http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw IOException("HTTP ${response.code} при скачивании движка")
+            if (target.isFile) {
+                if (SHA256 != "PENDING" && sha256(target).equals(SHA256, ignoreCase = true)) {
+                    return@withContext target
                 }
-                val body = response.body ?: throw IOException("Пустое тело ответа")
-                val total = body.contentLength()
-                if (total > MAX_MB * 1024L * 1024L) {
-                    throw IOException("Файл движка больше $MAX_MB МБ")
-                }
-                body.byteStream().use { input ->
-                    part.outputStream().use { output ->
-                        val buffer = ByteArray(128 * 1024)
-                        var written = 0L
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            output.write(buffer, 0, read)
-                            written += read
-                            if (total > 0) {
-                                onProgress(((written * 100) / total).toInt().coerceIn(0, 99))
+                target.delete()
+            }
+
+            var lastError: IOException? = null
+            for (attempt in 0 until MAX_ATTEMPTS) {
+                try {
+                    val resumedFrom = downloadOnce(part, onProgress)
+                    if (part.length() > MAX_MB * 1024L * 1024L) {
+                        part.delete()
+                        error("Файл движка больше $MAX_MB МБ")
+                    }
+                    if (SHA256 != "PENDING") {
+                        val actual = sha256(part)
+                        if (!actual.equals(SHA256, ignoreCase = true)) {
+                            android.util.Log.w(
+                                TAG,
+                                "Hash mismatch after resume from $resumedFrom: $actual"
+                            )
+                            part.delete()
+                            if (resumedFrom > 0) {
+                                // Докачанный файл оказался битым — качаем целиком.
+                                continue
                             }
+                            error("Хеш движка не совпал")
+                        }
+                    }
+                    android.util.Log.i(
+                        TAG,
+                        "Downloaded ${part.length()} bytes from offset $resumedFrom"
+                    )
+                    target.delete()
+                    if (!part.renameTo(target)) {
+                        part.copyTo(target, overwrite = true)
+                        part.delete()
+                    }
+                    onProgress(100)
+                    return@withContext target
+                } catch (e: IOException) {
+                    lastError = e
+                    android.util.Log.w(TAG, "Attempt ${attempt + 1} failed: ${e.message}")
+                    if (attempt < MAX_ATTEMPTS - 1) {
+                        Thread.sleep(1_000L * (attempt + 1))
+                    }
+                }
+            }
+            throw lastError ?: IOException("Не удалось скачать движок")
+        }
+
+    private fun downloadOnce(part: File, onProgress: (Int) -> Unit): Long {
+        val existing = if (part.isFile) part.length() else 0L
+        val start = if (existing > MAX_MB * 1024L * 1024L) {
+            part.delete()
+            0L
+        } else {
+            existing
+        }
+        if (start > 0) android.util.Log.i(TAG, "Resuming engine download from $start")
+        val request = Request.Builder()
+            .url(APK_URL)
+            .apply { if (start > 0) header("Range", "bytes=$start-") }
+            .build()
+
+        http.newCall(request).execute().use { response ->
+            if (response.code == 416 && start > 0) {
+                part.delete()
+                throw IOException("Диапазон не совпал, качаю заново")
+            }
+            if (!response.isSuccessful) {
+                throw IOException("HTTP ${response.code} при скачивании движка")
+            }
+            val body = response.body ?: throw IOException("Пустое тело ответа")
+            val declared = body.contentLength()
+            if (declared > MAX_MB * 1024L * 1024L) {
+                throw IOException("Файл движка больше $MAX_MB МБ")
+            }
+            val append = response.code == 206 && start > 0
+            val contentRange = response.header("Content-Range")
+            if (append && contentRange != null && !contentRange.startsWith("bytes $start-")) {
+                part.delete()
+                throw IOException("Неожиданный Content-Range: $contentRange")
+            }
+            if (!append && part.exists()) part.delete()
+            val already = if (append) start else 0L
+            val total = if (declared > 0) already + declared else -1L
+            body.byteStream().use { input ->
+                FileOutputStream(part, append).use { output ->
+                    val buffer = ByteArray(128 * 1024)
+                    var written = already
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        written += read
+                        if (written > MAX_MB * 1024L * 1024L) {
+                            throw IllegalStateException("Файл движка больше $MAX_MB МБ")
+                        }
+                        if (total > 0) {
+                            onProgress(((written * 100) / total).toInt().coerceIn(0, 99))
                         }
                     }
                 }
             }
-            if (!part.renameTo(target)) {
-                part.copyTo(target, overwrite = true)
-                part.delete()
-            }
-            val actual = sha256(target)
-            if (SHA256 != "PENDING" && actual != SHA256) {
-                target.delete()
-                throw IOException("Хеш движка не совпал")
-            }
-            onProgress(100)
-            target
+            return already
         }
+    }
 
     private fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")

@@ -274,6 +274,7 @@ fun JarvisApp(
     var voiceEngineInstalled by remember { mutableStateOf(false) }
     var voiceEngineBusy by remember { mutableStateOf(false) }
     var voiceEngineProgress by remember { mutableStateOf(0) }
+    var voiceEngineError by remember { mutableStateOf("") }
 
     fun installVoiceEngine() {
         if (!UpdateInstaller.canInstall(context)) {
@@ -284,6 +285,7 @@ fun JarvisApp(
         if (voiceEngineBusy) return
         voiceEngineBusy = true
         voiceEngineProgress = 0
+        voiceEngineError = ""
         scope.launch {
             val result = runCatching {
                 VoiceEngineInstaller.download(context) { percent -> voiceEngineProgress = percent }
@@ -292,8 +294,14 @@ fun JarvisApp(
             result.onSuccess { apk ->
                 runCatching { UpdateInstaller.install(context, apk) }
                     .onSuccess { testResult = "Открыт установщик «Друг · Голос»" }
-                    .onFailure { testResult = "Не удалось открыть установщик: ${it.message}" }
+                    .onFailure {
+                        android.util.Log.e("VoiceEngine", "install intent failed", it)
+                        voiceEngineError = it.message ?: "не удалось открыть установщик"
+                        testResult = "Не удалось открыть установщик: ${it.message}"
+                    }
             }.onFailure {
+                android.util.Log.e("VoiceEngine", "download failed", it)
+                voiceEngineError = it.message ?: "неизвестная ошибка"
                 testResult = "Движок не скачался: ${it.message}"
             }
         }
@@ -820,6 +828,7 @@ fun JarvisApp(
                 voiceEngineInstalled = voiceEngineInstalled,
                 voiceEngineBusy = voiceEngineBusy,
                 voiceEngineProgress = voiceEngineProgress,
+                voiceEngineError = voiceEngineError,
                 onInstallVoiceEngine = { installVoiceEngine() },
                 onOpenVoiceEngine = { VoiceEngineInstaller.openSettings(context) },
                 onTestAi = {

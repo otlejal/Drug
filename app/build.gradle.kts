@@ -24,8 +24,8 @@ android {
         applicationId = "com.example.hellocompose"
         minSdk = 24
         targetSdk = 35
-        versionCode = 46
-        versionName = "3.34-drug"
+        versionCode = 48
+        versionName = "3.36-drug"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

@@ -2,7 +2,10 @@ package com.example.hellocompose.update
 
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import timber.log.Timber
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
@@ -49,6 +52,10 @@ class UpdateChecker(
     /**
      * Скачивает APK в [dest], проверяет размер и SHA-256.
      * [onProgress] получает значение 0..1.
+     *
+     * Прерванная загрузка не начинается заново: недокачанный файл лежит рядом
+     * с `dest` как `.part`, следующий запрос идёт с `Range: bytes=N-`.
+     * Внутри одного вызова есть несколько автоповторов.
      */
     fun download(
         info: UpdateInfo,
@@ -57,33 +64,89 @@ class UpdateChecker(
     ): File {
         require(urlValidator(info.apkUrl)) { "недопустимый адрес обновления" }
         dest.parentFile?.mkdirs()
-        if (dest.exists()) dest.delete()
+        val part = File(dest.parentFile, dest.name + ".part")
+
+        // Уже скачано и цело — не тратим трафик.
+        if (dest.isFile) {
+            if (DownloadResume.isComplete(dest.length(), info.sizeBytes) &&
+                sha256(dest).equals(info.sha256, ignoreCase = true)
+            ) {
+                onProgress(1f)
+                return dest
+            }
+            dest.delete()
+        }
+
+        var lastError: IOException? = null
+        repeat(MAX_DOWNLOAD_ATTEMPTS) { attempt ->
+            try {
+                downloadOnce(info, part, onProgress)
+                if (part.length() != info.sizeBytes) {
+                    part.delete()
+                    error("размер файла не совпал")
+                }
+                if (!sha256(part).equals(info.sha256, ignoreCase = true)) {
+                    part.delete()
+                    error("контрольная сумма не совпала")
+                }
+                dest.delete()
+                if (!part.renameTo(dest)) {
+                    part.copyTo(dest, overwrite = true)
+                    part.delete()
+                }
+                onProgress(1f)
+                return dest
+            } catch (e: IOException) {
+                lastError = e
+                Timber.w(e, "Update download attempt %d failed", attempt + 1)
+                if (attempt < MAX_DOWNLOAD_ATTEMPTS - 1) {
+                    Thread.sleep(RETRY_DELAYS_MS[attempt])
+                }
+            }
+        }
+        throw lastError ?: IOException("не удалось скачать обновление")
+    }
+
+    private fun downloadOnce(info: UpdateInfo, part: File, onProgress: (Float) -> Unit) {
+        val existing = DownloadResume.startOffset(part.length(), info.sizeBytes)
+        if (existing == 0L && part.exists()) part.delete()
+        if (existing > 0) {
+            Timber.i("Resuming update download from %d bytes", existing)
+            onProgress(DownloadResume.percent(existing, info.sizeBytes) / 100f)
+        }
 
         val request = Request.Builder()
             .url(info.apkUrl)
             .header("Accept", "application/vnd.android.package-archive")
+            .apply { if (existing > 0) header("Range", "bytes=$existing-") }
             .build()
 
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("сервер вернул HTTP ${response.code}")
-            val body = response.body ?: error("пустой ответ")
+            if (response.code == 416 && existing > 0) {
+                part.delete()
+                throw IOException("диапазон не совпал, качаю заново")
+            }
+            if (!response.isSuccessful) throw IOException("сервер вернул HTTP ${response.code}")
+            val body = response.body ?: throw IOException("пустой ответ")
             val declared = body.contentLength()
-            if (declared > UpdateInfo.MAX_APK_BYTES) error("файл слишком большой")
+            if (declared > UpdateInfo.MAX_APK_BYTES) throw IOException("файл слишком большой")
+
+            val append = response.code == 206 && existing > 0
+            if (!append && part.exists()) part.delete()
+            val already = if (append) existing else 0L
 
             body.byteStream().use { input ->
-                dest.outputStream().use { output ->
+                FileOutputStream(part, append).use { output ->
                     val buffer = ByteArray(64 * 1024)
-                    var total = 0L
+                    var total = already
                     var lastPercent = -1
                     while (true) {
                         val read = input.read(buffer)
                         if (read < 0) break
                         output.write(buffer, 0, read)
                         total += read
-                        if (total > UpdateInfo.MAX_APK_BYTES) error("файл слишком большой")
-                        val percent = ((total * 100) / info.sizeBytes)
-                            .toInt()
-                            .coerceIn(0, 100)
+                        if (total > UpdateInfo.MAX_APK_BYTES) throw IOException("файл слишком большой")
+                        val percent = DownloadResume.percent(total, info.sizeBytes)
                         if (percent != lastPercent) {
                             lastPercent = percent
                             onProgress(percent / 100f)
@@ -92,18 +155,6 @@ class UpdateChecker(
                 }
             }
         }
-
-        if (dest.length() != info.sizeBytes) {
-            dest.delete()
-            error("размер файла не совпал")
-        }
-        val actual = sha256(dest)
-        if (!actual.equals(info.sha256, ignoreCase = true)) {
-            dest.delete()
-            error("контрольная сумма не совпала")
-        }
-        onProgress(1f)
-        return dest
     }
 
     companion object {
@@ -113,6 +164,8 @@ class UpdateChecker(
             "https://raw.githubusercontent.com/otlejal/Drug/main/dist/latest.json"
 
         private const val MAX_MANIFEST_CHARS = 64_000
+        private const val MAX_DOWNLOAD_ATTEMPTS = 4
+        private val RETRY_DELAYS_MS = longArrayOf(1_000, 3_000, 8_000)
 
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)

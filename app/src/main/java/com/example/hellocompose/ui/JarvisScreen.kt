@@ -178,6 +178,7 @@ fun JarvisScreen(
     voiceEngineInstalled: Boolean = false,
     voiceEngineBusy: Boolean = false,
     voiceEngineProgress: Int = 0,
+    voiceEngineError: String = "",
     onInstallVoiceEngine: () -> Unit = {},
     onOpenVoiceEngine: () -> Unit = {},
     onTestAi: () -> Unit,
@@ -1352,6 +1353,13 @@ fun JarvisScreen(
                                 "модели качаются внутри и удаляются в любой момент.",
                             style = MaterialTheme.typography.bodySmall
                         )
+                        if (voiceEngineError.isNotBlank()) {
+                            Text(
+                                "Ошибка: $voiceEngineError",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 }
                 Divider()
