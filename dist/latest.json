@@ -1,9 +1,9 @@
 {
-    "versionCode":  45,
-    "versionName":  "3.33-drug",
-    "apkUrl":  "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.33-drug.apk",
-    "sha256":  "58c1059166d50b81560d2f11f0fad624659ae0e4983b7d99cbe0ecf8bdbd7348",
-    "sizeBytes":  81986303,
-    "publishedAt":  "2026-12-12T17:02:22Z",
-    "notes":  "Голос: выбор TTS-движка (RHVoice, SherpaTTS и другие), список его голосов, настройки и удаление движка. Основное приложение не раздувается — нейроголоса подключаются отдельным движком."
+    "versionCode":  46,
+    "versionName":  "3.34-drug",
+    "apkUrl":  "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.34-drug.apk",
+    "sha256":  "5fc6f49f6307323c3e685df4483ee8a8e8445d627010c0341cf0e5942704533a",
+    "sizeBytes":  81986343,
+    "publishedAt":  "2026-12-12T17:40:56Z",
+    "notes":  "Голос: отдельный движок «Друг · Голос» с 4 русскими голосами Piper (MIT), установка одной кнопкой из настроек. Выбор TTS-движка теперь видит сторонние движки на Android 11+."
 }

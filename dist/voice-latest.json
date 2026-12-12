@@ -1,0 +1,10 @@
+{
+    "versionCode": 1,
+    "versionName": "1.0",
+    "package": "com.example.hellocompose.voice",
+    "apkUrl": "https://github.com/otlejal/Drug/raw/main/dist/DrugVoice-1.0.apk",
+    "sha256": "a540cbe873b47144996ae3a1e7920f7b9b076a70a0183ade59506ac49305cf57",
+    "sizeBytes": 78885909,
+    "voices": ["piper-dmitri", "piper-denis", "piper-irina", "piper-ruslan"],
+    "notes": "Офлайн-синтез Piper ru_RU (MIT) через sherpa-onnx. Модели голосов скачиваются в приложении движка и удаляются там же."
+}
