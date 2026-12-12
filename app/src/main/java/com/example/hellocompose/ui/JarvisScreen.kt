@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -174,6 +175,11 @@ fun JarvisScreen(
     onOpenEngineSettings: (String) -> Unit = {},
     onUninstallEngine: (String) -> Unit = {},
     onReloadVoices: () -> Unit = {},
+    voiceEngineInstalled: Boolean = false,
+    voiceEngineBusy: Boolean = false,
+    voiceEngineProgress: Int = 0,
+    onInstallVoiceEngine: () -> Unit = {},
+    onOpenVoiceEngine: () -> Unit = {},
     onTestAi: () -> Unit,
     onSettingsChange: (JarvisSettings) -> Unit,
     onRefreshDevices: () -> Unit,
@@ -1319,6 +1325,34 @@ fun JarvisScreen(
                             "они появятся в этом списке.",
                         style = MaterialTheme.typography.bodySmall
                     )
+                }
+                when {
+                    voiceEngineInstalled -> TextButton(onClick = onOpenVoiceEngine) {
+                        Text("Открыть «Друг · Голос»")
+                    }
+                    voiceEngineBusy -> Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        LinearProgressIndicator(
+                            progress = { voiceEngineProgress / 100f },
+                            modifier = Modifier.width(120.dp)
+                        )
+                        Text(
+                            if (voiceEngineProgress > 0) "$voiceEngineProgress%" else "Загрузка…",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    else -> {
+                        Button(onClick = onInstallVoiceEngine) {
+                            Text("Установить нейроголос")
+                        }
+                        Text(
+                            "Отдельный движок «Друг · Голос»: 4 русских голоса Piper, " +
+                                "модели качаются внутри и удаляются в любой момент.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
                 Divider()
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("voice_auto")) {

@@ -30,6 +30,14 @@
 
     <!-- Фонарик есть не на всех устройствах; приложение должно ставиться и без него. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- Android 11+ скрывает чужие пакеты: без этого список TTS-движков пуст,
+         кроме движка по умолчанию, к которому приложение уже подключилось. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
     <queries>

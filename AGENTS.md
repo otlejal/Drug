@@ -50,12 +50,13 @@ $env:PATH="$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:LOCALAPPDATA
 
 | Что | Значение |
 |---|---|
-| Версия | `3.33-drug` (`versionCode 45`) |
-| APK | `dist/Drug-3.33-drug.apk`, 78,2 МБ |
-| SHA256 | `58C1059166D50B81560D2F11F0FAD624659AE0E4983B7D99CBE0ECF8BDBD7348` |
+| Версия | `3.34-drug` (`versionCode 46`) |
+| APK | `dist/Drug-3.34-drug.apk`, 78,2 МБ |
+| SHA256 | `5FC6F49F6307323C3E685DF4483EE8A8E8445D627010C0341CF0E5942704533A` |
+| Движок голоса | `dist/DrugVoice-1.0.apk`, 75,2 МБ, SHA256 `A540CBE873B47144996AE3A1E7920F7B9B076A70A0183ADE59506AC49305CF57` |
 | Тесты | **351 JVM**, **68 instrumented** (4 Vosk пропускаются без модели) |
 | Эмулятор | `Pixel_API35`, установлена 3.30 |
-| Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), 3.27; 3.33 придёт автообновлением |
+| Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), 3.27; 3.34 придёт автообновлением |
 | Подпись | собственный keystore `CN=Drug`, обновления с 3.13 обычные |
 
 Реализовано: мультипровайдерный ИИ, стриминг, расписания, событийные триггеры,
@@ -116,6 +117,7 @@ HelloCompose/
 │       ├── main/python/drug_python.py   песочница Python
 │       ├── test/                        JVM-тесты
 │       └── androidTest/                 Compose UI-тесты
+├── voice/                               отдельный движок «Друг · Голос» (sherpa-onnx)
 ```
 
 ## 6. Дизайн и макеты

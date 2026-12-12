@@ -69,6 +69,8 @@ import com.example.hellocompose.ui.theme.accentColor
 import com.example.hellocompose.widget.JarvisWidget
 import com.example.hellocompose.widget.TasksWidget
 import com.example.hellocompose.triggers.TriggerScheduler
+import com.example.hellocompose.update.UpdateInstaller
+import com.example.hellocompose.voice.VoiceEngineInstaller
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -269,11 +271,39 @@ fun JarvisApp(
     var micOptions by remember { mutableStateOf<List<MicDevices.Option>>(emptyList()) }
     var voices by remember { mutableStateOf<List<VoiceCatalog.Option>>(emptyList()) }
     var ttsEngines by remember { mutableStateOf<List<VoiceCatalog.Engine>>(emptyList()) }
+    var voiceEngineInstalled by remember { mutableStateOf(false) }
+    var voiceEngineBusy by remember { mutableStateOf(false) }
+    var voiceEngineProgress by remember { mutableStateOf(0) }
+
+    fun installVoiceEngine() {
+        if (!UpdateInstaller.canInstall(context)) {
+            testResult = "Разреши установку из этого приложения"
+            UpdateInstaller.openInstallPermission(context)
+            return
+        }
+        if (voiceEngineBusy) return
+        voiceEngineBusy = true
+        voiceEngineProgress = 0
+        scope.launch {
+            val result = runCatching {
+                VoiceEngineInstaller.download(context) { percent -> voiceEngineProgress = percent }
+            }
+            voiceEngineBusy = false
+            result.onSuccess { apk ->
+                runCatching { UpdateInstaller.install(context, apk) }
+                    .onSuccess { testResult = "Открыт установщик «Друг · Голос»" }
+                    .onFailure { testResult = "Не удалось открыть установщик: ${it.message}" }
+            }.onFailure {
+                testResult = "Движок не скачался: ${it.message}"
+            }
+        }
+    }
 
     fun refreshTts(engine: String) {
         scope.launch {
             val installed = withContext(Dispatchers.IO) { VoiceCatalog.engines(context) }
             ttsEngines = installed
+            voiceEngineInstalled = VoiceEngineInstaller.isInstalled(context)
             val available = engine.isEmpty() || installed.any { it.id == engine }
             if (!available) {
                 repository.save(savedSettings.copy(ttsEngine = "", voiceName = ""))
@@ -787,6 +817,11 @@ fun JarvisApp(
                     }.onFailure { testResult = "Не удалось открыть удаление движка" }
                 },
                 onReloadVoices = { refreshTts(settings.ttsEngine) },
+                voiceEngineInstalled = voiceEngineInstalled,
+                voiceEngineBusy = voiceEngineBusy,
+                voiceEngineProgress = voiceEngineProgress,
+                onInstallVoiceEngine = { installVoiceEngine() },
+                onOpenVoiceEngine = { VoiceEngineInstaller.openSettings(context) },
                 onTestAi = {
                     scope.launch {
                         testResult = "Проверяю подключение…"
