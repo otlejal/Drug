@@ -11,9 +11,14 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * Thin coroutine wrapper around the system TextToSpeech engine (ru-RU).
+ * Обёртка над системным TextToSpeech (ru-RU) с выбором движка.
+ *
+ * Пустой [engine] — системный движок по умолчанию. Движок можно поменять на
+ * лету через [setEngine]: старый освобождается, новый инициализируется в фоне.
  */
-class Speaker(context: Context) {
+class Speaker(context: Context, engine: String = "") {
+
+    private val appContext = context.applicationContext
 
     /** TTS voice name from settings; applied lazily before speaking. */
     @Volatile
@@ -22,6 +27,12 @@ class Speaker(context: Context) {
     /** Route speech through SCO (Bluetooth headset/watch) instead of the phone speaker. */
     @Volatile
     var useVoiceCommunication: Boolean = false
+
+    @Volatile
+    private var engineName: String = engine
+
+    @Volatile
+    private var tts: TextToSpeech = build(engine)
 
     private var appliedVoice: String? = null
     private var appliedCommunication: Boolean? = null
@@ -32,19 +43,37 @@ class Speaker(context: Context) {
     @Volatile
     private var stopRequested = false
 
-    private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status -> onInit(status) }
+    private fun build(name: String): TextToSpeech {
+        val ref = arrayOfNulls<TextToSpeech>(1)
+        fun create(enginePackage: String?): TextToSpeech =
+            TextToSpeech(
+                appContext,
+                TextToSpeech.OnInitListener { status -> onInit(ref[0], status) },
+                enginePackage
+            )
 
-    private fun onInit(status: Int) {
+        val created = runCatching { create(name.ifBlank { null }) }
+            .getOrElse {
+                Timber.w(it, "TTS engine %s unavailable, falling back to default", name)
+                create(null)
+            }
+        ref[0] = created
+        return created
+    }
+
+    private fun onInit(instance: TextToSpeech?, status: Int) {
+        // Пока движок инициализировался, его могли заменить — старый ответ игнорируем.
+        if (instance == null || instance !== tts) return
         val ok = status == TextToSpeech.SUCCESS
         if (ok) {
             val ru = Locale("ru", "RU")
-            val result = tts.setLanguage(ru)
+            val result = instance.setLanguage(ru)
             if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
                 Timber.w("ru-RU TTS not available, falling back to default locale")
-                tts.setLanguage(Locale.getDefault())
+                instance.setLanguage(Locale.getDefault())
             }
-            tts.setSpeechRate(1.0f)
-            tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            instance.setSpeechRate(1.0f)
+            instance.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
                 override fun onDone(utteranceId: String?) {
                     utteranceDone?.complete(Unit)
@@ -66,6 +95,27 @@ class Speaker(context: Context) {
     }
 
     /**
+     * Переключает движок синтеза. Повторный вызов с тем же именем ничего не делает.
+     * Голос сбрасывается: имена голосов у разных движков не совпадают.
+     */
+    @Synchronized
+    fun setEngine(name: String) {
+        if (name == engineName) return
+        engineName = name
+        appliedVoice = null
+        appliedCommunication = null
+        stopRequested = true
+        val previous = tts
+        ready = CompletableDeferred()
+        tts = build(name)
+        runCatching {
+            previous.stop()
+            previous.shutdown()
+        }
+        Timber.i("TTS engine switched to %s", name.ifBlank { "default" })
+    }
+
+    /**
      * Озвучивает текст. При [chunked] режет его на предложения: первое звучит,
      * пока синтезируется остальное, — ответ начинается раньше.
      */
@@ -74,8 +124,9 @@ class Speaker(context: Context) {
             Timber.w("TTS not ready, skipping speech")
             return
         }
-        applyPreferredVoice()
-        applyAudioRoute()
+        val engine = tts
+        applyPreferredVoice(engine)
+        applyAudioRoute(engine)
         stopRequested = false
         val chunks = if (chunked) SpeechChunks.split(text) else listOf(text)
         if (chunks.isEmpty()) return
@@ -84,7 +135,7 @@ class Speaker(context: Context) {
                 if (stopRequested) break
                 val done = CompletableDeferred<Unit>()
                 utteranceDone = done
-                val result = tts.speak(
+                val result = engine.speak(
                     chunk,
                     if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,
                     null,
@@ -100,6 +151,8 @@ class Speaker(context: Context) {
                     break
                 }
             }
+        } catch (e: Exception) {
+            Timber.w(e, "TTS interrupted")
         } finally {
             utteranceDone = null
         }
@@ -107,15 +160,15 @@ class Speaker(context: Context) {
 
     fun stop() {
         stopRequested = true
-        tts.stop()
+        runCatching { tts.stop() }
         utteranceDone?.complete(Unit)
     }
 
-    private fun applyAudioRoute() {
+    private fun applyAudioRoute(engine: TextToSpeech) {
         val desired = useVoiceCommunication
         if (appliedCommunication == desired) return
         runCatching {
-            tts.setAudioAttributes(
+            engine.setAudioAttributes(
                 android.media.AudioAttributes.Builder()
                     .setUsage(
                         if (desired) android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION
@@ -129,11 +182,11 @@ class Speaker(context: Context) {
         }.onFailure { Timber.w(it, "Cannot set TTS audio attributes") }
     }
 
-    private fun applyPreferredVoice() {
+    private fun applyPreferredVoice(engine: TextToSpeech) {
         val name = preferredVoice
         if (name == appliedVoice) return
         if (name.isNullOrBlank()) {
-            runCatching { tts.defaultVoice?.let { tts.voice = it } }
+            runCatching { engine.defaultVoice?.let { engine.voice = it } }
                 .onSuccess {
                     appliedVoice = null
                     Timber.i("TTS voice reset to system default")
@@ -141,8 +194,8 @@ class Speaker(context: Context) {
                 .onFailure { Timber.w(it, "Cannot reset TTS voice") }
             return
         }
-        val voice = runCatching { tts.voices?.firstOrNull { it.name == name } }.getOrNull() ?: return
-        runCatching { tts.voice = voice }
+        val voice = runCatching { engine.voices?.firstOrNull { it.name == name } }.getOrNull() ?: return
+        runCatching { engine.voice = voice }
             .onSuccess {
                 appliedVoice = name
                 Timber.i("TTS voice set to %s", name)
@@ -151,7 +204,9 @@ class Speaker(context: Context) {
     }
 
     fun shutdown() {
-        tts.stop()
-        tts.shutdown()
+        runCatching {
+            tts.stop()
+            tts.shutdown()
+        }
     }
 }

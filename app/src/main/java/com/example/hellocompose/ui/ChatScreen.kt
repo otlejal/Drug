@@ -591,6 +591,7 @@ private fun BranchChat(
     val recoveredRun by RunRecovery.recovered.collectAsStateWithLifecycle()
     var speakingTs by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(settings.voiceName) { speaker.preferredVoice = settings.voiceName }
+    LaunchedEffect(settings.ttsEngine) { speaker.setEngine(settings.ttsEngine) }
     DisposableEffect(Unit) {
         onDispose {
             runCatching { speaker.stop() }

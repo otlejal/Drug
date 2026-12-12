@@ -119,6 +119,8 @@ data class JarvisSettings(
     /** Тема виджета: "dark" | "light". */
     val widgetTheme: String = "dark",
     val voiceName: String = "",
+    /** Пакет движка синтеза; пусто — системный движок по умолчанию. */
+    val ttsEngine: String = "",
     /** 0 = unload models when the service stops, 5/15 = minutes, -1 = keep until process death. */
     val modelKeepAliveMinutes: Int = 0,
     /** RMS gate for wake word / command capture. Higher = less sensitive. */
@@ -282,6 +284,7 @@ class SettingsRepository(private val context: Context) : SettingsSource {
         val vadHangoverMs = intPreferencesKey("vad_hangover_ms")
         val speechReplacements = stringPreferencesKey("speech_replacements")
         val ttsSentenceChunks = booleanPreferencesKey("tts_sentence_chunks")
+        val ttsEngine = stringPreferencesKey("tts_engine")
         val proactiveEnabled = booleanPreferencesKey("proactive_enabled")
         val proactiveMinute = intPreferencesKey("proactive_minute")
         val eveningDigestEnabled = booleanPreferencesKey("evening_digest_enabled")
@@ -372,6 +375,7 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             vadHangoverMs = (p[Keys.vadHangoverMs] ?: 300).coerceIn(100, 1000),
             speechReplacements = p[Keys.speechReplacements] ?: "",
             ttsSentenceChunks = p[Keys.ttsSentenceChunks] ?: true,
+            ttsEngine = p[Keys.ttsEngine] ?: "",
             proactiveEnabled = p[Keys.proactiveEnabled] ?: false,
             proactiveMinute = (p[Keys.proactiveMinute] ?: (9 * 60)).coerceIn(0, 1439),
             eveningDigestEnabled = p[Keys.eveningDigestEnabled] ?: false,
@@ -465,6 +469,7 @@ class SettingsRepository(private val context: Context) : SettingsSource {
             p[Keys.vadHangoverMs] = value.vadHangoverMs
             p[Keys.speechReplacements] = value.speechReplacements
             p[Keys.ttsSentenceChunks] = value.ttsSentenceChunks
+            p[Keys.ttsEngine] = value.ttsEngine
             p[Keys.proactiveEnabled] = value.proactiveEnabled
             p[Keys.proactiveMinute] = value.proactiveMinute
             p[Keys.eveningDigestEnabled] = value.eveningDigestEnabled

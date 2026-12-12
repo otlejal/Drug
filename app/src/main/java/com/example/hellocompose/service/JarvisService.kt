@@ -133,6 +133,7 @@ class JarvisService : Service() {
             settingsRepository.settings.collect { s ->
                 liveSettings = s
                 speaker.preferredVoice = s.voiceName
+                speaker.setEngine(s.ttsEngine)
                 lastKeepAliveMinutes = s.modelKeepAliveMinutes
             }
         }
@@ -659,6 +660,7 @@ class JarvisService : Service() {
 
         val live = runCatching { settingsRepository.current() }.getOrDefault(settings)
         speaker.preferredVoice = live.voiceName
+        speaker.setEngine(live.ttsEngine)
         lastKeepAliveMinutes = live.modelKeepAliveMinutes
         if (live.voiceReplyMode != "never") {
             val spoken = SpeechText.fromMarkdown(
