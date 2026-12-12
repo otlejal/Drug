@@ -1,9 +1,9 @@
 {
-    "versionCode":  44,
-    "versionName":  "3.32-drug",
-    "apkUrl":  "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.32-drug.apk",
-    "sha256":  "7d9378114bd8362fa08a9cd6ae7ce6027006b3c935aefe61366c370fe5a5000d",
-    "sizeBytes":  81969919,
-    "publishedAt":  "2026-12-10T17:28:34Z",
-    "notes":  "Промпты: смайлики в компактном списке и в шапке чата. Новая ветка получает короткую тему (2-5 слов) вместо длинного первого запроса."
+    "versionCode":  45,
+    "versionName":  "3.33-drug",
+    "apkUrl":  "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.33-drug.apk",
+    "sha256":  "58c1059166d50b81560d2f11f0fad624659ae0e4983b7d99cbe0ecf8bdbd7348",
+    "sizeBytes":  81986303,
+    "publishedAt":  "2026-12-12T17:02:22Z",
+    "notes":  "Голос: выбор TTS-движка (RHVoice, SherpaTTS и другие), список его голосов, настройки и удаление движка. Основное приложение не раздувается — нейроголоса подключаются отдельным движком."
 }

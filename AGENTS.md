@@ -50,12 +50,12 @@ $env:PATH="$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:LOCALAPPDATA
 
 | Что | Значение |
 |---|---|
-| Версия | `3.32-drug` (`versionCode 44`) |
-| APK | `dist/Drug-3.32-drug.apk`, 78,2 МБ |
-| SHA256 | `7D9378114BD8362FA08A9CD6AE7CE6027006B3C935AEFE61366C370FE5A5000D` |
-| Тесты | **345 JVM**, **68 instrumented** (4 Vosk пропускаются без модели) |
+| Версия | `3.33-drug` (`versionCode 45`) |
+| APK | `dist/Drug-3.33-drug.apk`, 78,2 МБ |
+| SHA256 | `58C1059166D50B81560D2F11F0FAD624659AE0E4983B7D99CBE0ECF8BDBD7348` |
+| Тесты | **351 JVM**, **68 instrumented** (4 Vosk пропускаются без модели) |
 | Эмулятор | `Pixel_API35`, установлена 3.30 |
-| Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), 3.27; 3.32 придёт автообновлением |
+| Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), 3.27; 3.33 придёт автообновлением |
 | Подпись | собственный keystore `CN=Drug`, обновления с 3.13 обычные |
 
 Реализовано: мультипровайдерный ИИ, стриминг, расписания, событийные триггеры,
@@ -209,7 +209,7 @@ Chat / голос / расписание
 ## 10. Definition of Done
 
 - `assembleDebug` и `assembleRelease` проходят.
-- JVM-тесты: **345+, 0 падений**.
+- JVM-тесты: **351+, 0 падений**.
 - Instrumented: **67+, 0 падений** (4 Vosk могут пропускаться).
 - Приложение запускается на `Pixel_API35`, в `logcat -b crash` нет падений.
 - Если менялся экран — есть скриншот из приложения или обновлён макет.

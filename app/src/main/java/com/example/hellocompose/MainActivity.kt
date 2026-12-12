@@ -29,6 +29,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import com.example.hellocompose.ai.AiClient
 import com.example.hellocompose.ai.ToolPolicy
 import com.example.hellocompose.chat.ChatRepository
@@ -199,6 +201,8 @@ fun JarvisApp(
     var editedSettings by remember { mutableStateOf<JarvisSettings?>(null) }
     val settings = editedSettings ?: savedSettings
 
+    LaunchedEffect(settings.ttsEngine) { previewSpeaker.setEngine(settings.ttsEngine) }
+
     val activityWindow = (LocalView.current.context as? Activity)?.window
     LaunchedEffect(savedSettings.securityScreenProtection) {
         if (activityWindow == null) return@LaunchedEffect
@@ -264,6 +268,24 @@ fun JarvisApp(
     var metrics by remember { mutableStateOf<MetricsSnapshot?>(null) }
     var micOptions by remember { mutableStateOf<List<MicDevices.Option>>(emptyList()) }
     var voices by remember { mutableStateOf<List<VoiceCatalog.Option>>(emptyList()) }
+    var ttsEngines by remember { mutableStateOf<List<VoiceCatalog.Engine>>(emptyList()) }
+
+    fun refreshTts(engine: String) {
+        scope.launch {
+            val installed = withContext(Dispatchers.IO) { VoiceCatalog.engines(context) }
+            ttsEngines = installed
+            val available = engine.isEmpty() || installed.any { it.id == engine }
+            if (!available) {
+                repository.save(savedSettings.copy(ttsEngine = "", voiceName = ""))
+                voices = withContext(Dispatchers.IO) { VoiceCatalog.load(context, "") }
+            } else {
+                voices = withContext(Dispatchers.IO) { VoiceCatalog.load(context, engine) }
+            }
+        }
+    }
+
+    LaunchedEffect(settings.ttsEngine) { refreshTts(settings.ttsEngine) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshTts(savedSettings.ttsEngine) }
 
     LaunchedEffect(downloadFinished) {
         if (downloadFinished > 0) {
@@ -280,7 +302,6 @@ fun JarvisApp(
         withContext(Dispatchers.IO) { installer.migrateLegacy() }
         installedIds = withContext(Dispatchers.IO) { installer.installedIds() }
         micOptions = MicDevices.list(context)
-        voices = withContext(Dispatchers.IO) { VoiceCatalog.load(context) }
         val sampler = MetricsSampler(context)
         while (true) {
             metrics = withContext(Dispatchers.IO) { sampler.sample() }
@@ -746,6 +767,26 @@ fun JarvisApp(
                 onStopSpeaking = { JarvisService.stopSpeaking(context) },
                 voices = voices,
                 onPreviewVoice = ::previewVoice,
+                ttsEngines = ttsEngines,
+                onTtsEngineChange = { engine ->
+                    editedSettings = settings.copy(ttsEngine = engine, voiceName = "")
+                },
+                onOpenEngineSettings = { pkg ->
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:$pkg")
+                            )
+                        )
+                    }.onFailure { testResult = "Не удалось открыть настройки движка" }
+                },
+                onUninstallEngine = { pkg ->
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
+                    }.onFailure { testResult = "Не удалось открыть удаление движка" }
+                },
+                onReloadVoices = { refreshTts(settings.ttsEngine) },
                 onTestAi = {
                     scope.launch {
                         testResult = "Проверяю подключение…"

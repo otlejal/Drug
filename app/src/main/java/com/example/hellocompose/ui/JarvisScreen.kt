@@ -169,6 +169,11 @@ fun JarvisScreen(
     onStopSpeaking: () -> Unit,
     voices: List<VoiceCatalog.Option>,
     onPreviewVoice: (String) -> Unit = {},
+    ttsEngines: List<VoiceCatalog.Engine> = emptyList(),
+    onTtsEngineChange: (String) -> Unit = {},
+    onOpenEngineSettings: (String) -> Unit = {},
+    onUninstallEngine: (String) -> Unit = {},
+    onReloadVoices: () -> Unit = {},
     onTestAi: () -> Unit,
     onSettingsChange: (JarvisSettings) -> Unit,
     onRefreshDevices: () -> Unit,
@@ -1258,6 +1263,64 @@ fun JarvisScreen(
                         Text("Прекратить говорить")
                     }
                 }
+                Divider()
+                Text("Движок синтеза", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Движок — отдельное приложение с голосами: RHVoice, SherpaTTS и другие. " +
+                        "Голоса принадлежат движку, поэтому при смене движка голос сбрасывается. " +
+                        "Ненужный движок можно удалить — кнопкой рядом или в настройках Android.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.testTag("tts_engine_default")
+                ) {
+                    RadioButton(
+                        selected = settings.ttsEngine.isEmpty(),
+                        onClick = { onTtsEngineChange("") }
+                    )
+                    Text("Системный по умолчанию", style = MaterialTheme.typography.bodySmall)
+                }
+                ttsEngines.forEach { engine ->
+                    val selected = settings.ttsEngine == engine.id
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.testTag("tts_engine_${engine.id}")
+                    ) {
+                        RadioButton(
+                            selected = selected,
+                            onClick = { onTtsEngineChange(engine.id) }
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(engine.label, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                engine.id + if (engine.isDefault) " · по умолчанию" else "",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        if (selected && !engine.isDefault) {
+                            TextButton(onClick = { onUninstallEngine(engine.id) }) {
+                                Text("Удалить")
+                            }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (settings.ttsEngine.isNotEmpty()) {
+                        TextButton(onClick = { onOpenEngineSettings(settings.ttsEngine) }) {
+                            Text("Настройки движка")
+                        }
+                    }
+                    TextButton(onClick = onReloadVoices) { Text("Обновить список") }
+                }
+                if (ttsEngines.size <= 1) {
+                    Text(
+                        "Другие движки не найдены. Установи RHVoice или SherpaTTS — " +
+                            "они появятся в этом списке.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Divider()
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("voice_auto")) {
                     RadioButton(
                         selected = settings.voiceName.isEmpty(),
@@ -1266,7 +1329,7 @@ fun JarvisScreen(
                             onPreviewVoice("")
                         }
                     )
-                    Text("Авто (системный голос)")
+                    Text("Авто (голос движка по умолчанию)")
                 }
                 voices.forEach { voice ->
                     Row(
@@ -1293,7 +1356,8 @@ fun JarvisScreen(
                 )
                 if (voices.isEmpty()) {
                     Text(
-                        "Русские голоса TTS не найдены. Проверь установленный движок «Синтез речи Google».",
+                        "Русские голоса не найдены у выбранного движка. Попробуй другой " +
+                            "движок или установи RHVoice / SherpaTTS.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }

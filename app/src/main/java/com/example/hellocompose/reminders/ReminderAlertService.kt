@@ -51,11 +51,12 @@ class ReminderAlertService : Service() {
         }
 
         scope.launch {
-            val tts = Speaker(applicationContext)
-            speaker = tts
-            tts.preferredVoice = runCatching {
-                SettingsRepository(applicationContext).current().voiceName
+            val settings = runCatching {
+                SettingsRepository(applicationContext).current()
             }.getOrNull()
+            val tts = Speaker(applicationContext, settings?.ttsEngine.orEmpty())
+            speaker = tts
+            tts.preferredVoice = settings?.voiceName
             runCatching { tts.speak(text) }
                 .onFailure { Timber.w(it, "Reminder TTS failed") }
             tts.shutdown()
