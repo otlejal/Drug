@@ -50,13 +50,13 @@ $env:PATH="$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:LOCALAPPDATA
 
 | Что | Значение |
 |---|---|
-| Версия | `3.34-drug` (`versionCode 46`) |
-| APK | `dist/Drug-3.34-drug.apk`, 78,2 МБ |
-| SHA256 | `5FC6F49F6307323C3E685DF4483EE8A8E8445D627010C0341CF0E5942704533A` |
+| Версия | `3.36-drug` (`versionCode 48`) |
+| APK | `dist/Drug-3.36-drug.apk`, 78,2 МБ |
+| SHA256 | `AB1298F44312D4917726B41491B548082EFE8B22731533DACB7CF1ACA1F49DB8` |
 | Движок голоса | `dist/DrugVoice-1.0.apk`, 75,2 МБ, SHA256 `A540CBE873B47144996AE3A1E7920F7B9B076A70A0183ADE59506AC49305CF57` |
-| Тесты | **351 JVM**, **68 instrumented** (4 Vosk пропускаются без модели) |
+| Тесты | **356 JVM**, **68 instrumented** (4 Vosk пропускаются без модели) |
 | Эмулятор | `Pixel_API35`, установлена 3.30 |
-| Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), 3.27; 3.34 придёт автообновлением |
+| Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), 3.27; 3.36 придёт автообновлением |
 | Подпись | собственный keystore `CN=Drug`, обновления с 3.13 обычные |
 
 Реализовано: мультипровайдерный ИИ, стриминг, расписания, событийные триггеры,
@@ -211,7 +211,7 @@ Chat / голос / расписание
 ## 10. Definition of Done
 
 - `assembleDebug` и `assembleRelease` проходят.
-- JVM-тесты: **351+, 0 падений**.
+- JVM-тесты: **356+, 0 падений**.
 - Instrumented: **67+, 0 падений** (4 Vosk могут пропускаться).
 - Приложение запускается на `Pixel_API35`, в `logcat -b crash` нет падений.
 - Если менялся экран — есть скриншот из приложения или обновлён макет.

@@ -294,8 +294,11 @@ object Updater {
     private fun cleanupCache(context: Context, keepVersionCode: Int?) {
         val dir = File(context.cacheDir, "updates")
         val keep = keepVersionCode?.let { "drug-$it.apk" }
+        val keepPart = keep?.let { "$it.part" }
         dir.listFiles()?.forEach { file ->
-            if (file.name != keep) runCatching { file.delete() }
+            if (file.name != keep && file.name != keepPart) {
+                runCatching { file.delete() }
+            }
         }
     }
 }

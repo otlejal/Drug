@@ -3,5 +3,6 @@
     <files-path name="sandbox" path="sandbox/" />
     <files-path name="images" path="images/" />
     <files-path name="documents" path="documents/" />
+    <files-path name="downloads" path="downloads/" />
     <cache-path name="updates" path="updates/" />
 </paths>
