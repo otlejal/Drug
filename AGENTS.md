@@ -54,7 +54,7 @@ $env:PATH="$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:LOCALAPPDATA
 | APK | `dist/Drug-3.37-drug.apk`, 78,2 МБ |
 | SHA256 | `E462E4A920A3E8A53D065752B7711A5B41D0C91A10783F400905CA1F15364A98` |
 | Движок голоса | `dist/DrugVoice-1.0.apk`, 75,2 МБ, SHA256 `A540CBE873B47144996AE3A1E7920F7B9B076A70A0183ADE59506AC49305CF57` |
-| Тесты | **356 JVM**, **69 instrumented** (4 Vosk пропускаются без модели) |
+| Тесты | **356 JVM**, **71 instrumented** (4 Vosk пропускаются без модели) |
 | Эмулятор | `Pixel_API35`, установлена 3.37 |
 | Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), 3.27; 3.36 придёт автообновлением |
 | Подпись | собственный keystore `CN=Drug`, обновления с 3.13 обычные |

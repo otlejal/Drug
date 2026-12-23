@@ -295,7 +295,7 @@ scripts/                           env / build / test / emulator
 - **Файл:** [`dist/Drug-3.37-drug.apk`](dist/Drug-3.37-drug.apk)
 - **Размер:** 78,2 МБ
 - **SHA256:** `E462E4A920A3E8A53D065752B7711A5B41D0C91A10783F400905CA1F15364A98`
-- **Тесты:** 356 JVM-тестов и 69 instrumented-тестов, падений нет.
+- **Тесты:** 356 JVM-тестов и 71 instrumented-тестов, падений нет.
 - **Движок голоса:** [`dist/DrugVoice-1.0.apk`](dist/DrugVoice-1.0.apk) ·
   SHA256 `A540CBE873B47144996AE3A1E7920F7B9B076A70A0183ADE59506AC49305CF57`
   (ставится из приложения, необязателен)
