@@ -4,5 +4,6 @@
     <files-path name="images" path="images/" />
     <files-path name="documents" path="documents/" />
     <files-path name="downloads" path="downloads/" />
+    <files-path name="html" path="html/" />
     <cache-path name="updates" path="updates/" />
 </paths>

@@ -28,7 +28,7 @@
 | Gradle user home | — | `%LOCALAPPDATA%\Android\gradle-home` |
 | Python для Chaquopy | 3.14 | `…\Programs\Python\Python314\python.exe` |
 | AVD | Pixel_API35 (Pixel 6) | `%USERPROFILE%\.android\avd\Pixel_API35.avd` |
-| Проект | `3.36-drug` | `Documents\AndroidProjects\HelloCompose` · https://github.com/otlejal/Drug |
+| Проект | `3.37-drug` | `Desktop\Projects\Jarvis\HelloCompose` · https://github.com/otlejal/Drug |
 
 ## Переменные окружения
 
@@ -89,7 +89,7 @@ sdkmanager --list_installed            # platform 35, build-tools 35, emulator, 
 а не MDM. Снимается скриптом (нужен UAC-подтверждение):
 
 ```powershell
-..\fix-windows-security.ps1     # из папки AndroidProjects
+..\fix-windows-security.ps1     # из папки Jarvis
 ```
 
 После — перезагрузка. Проверка: `Get-MpComputerStatus | select AntivirusEnabled,

@@ -1,9 +1,9 @@
 {
-    "versionCode":  48,
-    "versionName":  "3.36-drug",
-    "apkUrl":  "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.36-drug.apk",
-    "sha256":  "ab1298f44312d4917726b41491b548082efe8b22731533dacb7cf1aca1f49db8",
-    "sizeBytes":  81986383,
-    "publishedAt":  "2026-12-12T18:11:42Z",
-    "notes":  "Докачка загрузок: обновление APK, APK движка и модели голосов продолжаются с места обрыва. Проверка SHA без учёта регистра, при битой докачке — автоматическая перезагрузка."
+    "versionCode":  49,
+    "versionName":  "3.37-drug",
+    "apkUrl":  "https://github.com/otlejal/Drug/raw/main/dist/Drug-3.37-drug.apk",
+    "sha256":  "e462e4a920a3e8a53d065752b7711a5b41d0c91a10783f400905ca1f15364a98",
+    "sizeBytes":  81986407,
+    "publishedAt":  "2026-12-23T23:37:52Z",
+    "notes":  "Кнопка «Поделиться» у HTML-карточек: исходный HTML-файл через системный выбор приложений — в карточке и в полноэкранном режиме."
 }

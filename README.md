@@ -1,5 +1,5 @@
-> **⬇️ [Скачать последний APK — 3.36-drug](https://github.com/otlejal/Drug/raw/main/dist/Drug-3.36-drug.apk)**<br>
-> Android 7.0+ · только 64-бит · 78,2 МБ · SHA256 `AB1298F44312D4917726B41491B548082EFE8B22731533DACB7CF1ACA1F49DB8`
+> **⬇️ [Скачать последний APK — 3.37-drug](https://github.com/otlejal/Drug/raw/main/dist/Drug-3.37-drug.apk)**<br>
+> Android 7.0+ · только 64-бит · 78,2 МБ · SHA256 `E462E4A920A3E8A53D065752B7711A5B41D0C91A10783F400905CA1F15364A98`
 >
 > ⚠️ Подпись сменилась в 3.13: если у вас 3.12 или раньше, обновление поверх
 > невозможно. Сделайте «Экспорт в JSON», удалите приложение, установите 3.36
@@ -291,11 +291,11 @@ scripts/                           env / build / test / emulator
 
 ## Текущий релиз
 
-- **Версия:** `3.36-drug` (`versionCode 48`)
-- **Файл:** [`dist/Drug-3.36-drug.apk`](dist/Drug-3.36-drug.apk)
+- **Версия:** `3.37-drug` (`versionCode 49`)
+- **Файл:** [`dist/Drug-3.37-drug.apk`](dist/Drug-3.37-drug.apk)
 - **Размер:** 78,2 МБ
-- **SHA256:** `AB1298F44312D4917726B41491B548082EFE8B22731533DACB7CF1ACA1F49DB8`
-- **Тесты:** 356 JVM-тестов и 68 instrumented-тестов, падений нет.
+- **SHA256:** `E462E4A920A3E8A53D065752B7711A5B41D0C91A10783F400905CA1F15364A98`
+- **Тесты:** 356 JVM-тестов и 69 instrumented-тестов, падений нет.
 - **Движок голоса:** [`dist/DrugVoice-1.0.apk`](dist/DrugVoice-1.0.apk) ·
   SHA256 `A540CBE873B47144996AE3A1E7920F7B9B076A70A0183ADE59506AC49305CF57`
   (ставится из приложения, необязателен)

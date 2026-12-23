@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.hellocompose.chat.ChatDrafts
@@ -92,8 +93,21 @@ class ChatUiTest {
         composeRule.onNodeWithText("Черновик UI-теста").assertIsDisplayed()
         composeRule.onNodeWithText("Тестовая карточка").assertIsDisplayed()
 
+        composeRule.onNodeWithTag("html_share").assertIsDisplayed()
         composeRule.onNodeWithTag("html_fullscreen").performClick()
+        composeRule.onNodeWithTag("html_share_fullscreen").assertIsDisplayed()
         composeRule.onNodeWithText("Закрыть").assertIsDisplayed().performClick()
+    }
+
+    @Test
+    fun htmlArtifactIsShareableViaFileProvider() {
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.files",
+            File(context.filesDir, htmlPath)
+        )
+        assertTrue(uri.toString().startsWith("content://"))
+        assertTrue(uri.toString().contains("/html/"))
     }
 
     @Test
