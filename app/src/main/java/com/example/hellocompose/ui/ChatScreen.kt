@@ -1,5 +1,6 @@
 package com.example.hellocompose.ui
 
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -517,6 +518,22 @@ private fun shareAttachment(context: android.content.Context, relativePath: Stri
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(intent, "Переслать"))
+    }
+}
+
+private fun shareHtml(context: android.content.Context, relativePath: String, title: String) {
+    runCatching {
+        val file = File(context.filesDir, relativePath)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/html"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            putExtra(Intent.EXTRA_TITLE, title)
+            clipData = ClipData.newUri(context.contentResolver, title, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Поделиться"))
     }
 }
 
@@ -1745,6 +1762,10 @@ private fun HtmlCard(
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(
+                    onClick = { shareHtml(context, path, title) },
+                    modifier = Modifier.testTag("html_share")
+                ) { Text("Поделиться") }
+                TextButton(
                     onClick = { expanded = true },
                     enabled = rendered != null,
                     modifier = Modifier.testTag("html_fullscreen")
@@ -1774,6 +1795,7 @@ private fun HtmlCard(
             html = rendered,
             allowNetwork = htmlNetwork,
             allowScripts = htmlScripts,
+            onShare = { shareHtml(context, path, title) },
             onDismiss = { expanded = false }
         )
     }
@@ -1785,6 +1807,7 @@ private fun HtmlFullscreenDialog(
     html: String,
     allowNetwork: Boolean,
     allowScripts: Boolean,
+    onShare: () -> Unit,
     onDismiss: () -> Unit
 ) {
     Dialog(
@@ -1812,6 +1835,10 @@ private fun HtmlFullscreenDialog(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
+                    TextButton(
+                        onClick = onShare,
+                        modifier = Modifier.testTag("html_share_fullscreen")
+                    ) { Text("Поделиться") }
                     TextButton(onClick = onDismiss) { Text("Закрыть") }
                 }
                 Divider()

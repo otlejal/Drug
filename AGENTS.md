@@ -22,7 +22,7 @@ Studio.
 ## 2. TL;DR
 
 ```powershell
-cd C:\Users\otlejal\Documents\AndroidProjects\HelloCompose
+cd C:\Users\otlejal\Desktop\Projects\Jarvis\HelloCompose
 
 . .\scripts\env.ps1        # JAVA_HOME, ANDROID_HOME, Gradle в PATH
 .\scripts\build.ps1        # debug APK
@@ -50,12 +50,12 @@ $env:PATH="$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:LOCALAPPDATA
 
 | Что | Значение |
 |---|---|
-| Версия | `3.36-drug` (`versionCode 48`) |
-| APK | `dist/Drug-3.36-drug.apk`, 78,2 МБ |
-| SHA256 | `AB1298F44312D4917726B41491B548082EFE8B22731533DACB7CF1ACA1F49DB8` |
+| Версия | `3.37-drug` (`versionCode 49`) |
+| APK | `dist/Drug-3.37-drug.apk`, 78,2 МБ |
+| SHA256 | `E462E4A920A3E8A53D065752B7711A5B41D0C91A10783F400905CA1F15364A98` |
 | Движок голоса | `dist/DrugVoice-1.0.apk`, 75,2 МБ, SHA256 `A540CBE873B47144996AE3A1E7920F7B9B076A70A0183ADE59506AC49305CF57` |
-| Тесты | **356 JVM**, **68 instrumented** (4 Vosk пропускаются без модели) |
-| Эмулятор | `Pixel_API35`, установлена 3.30 |
+| Тесты | **356 JVM**, **69 instrumented** (4 Vosk пропускаются без модели) |
+| Эмулятор | `Pixel_API35`, установлена 3.37 |
 | Телефон | `BUMZZ5FQ9PN7WWZP` (Redmi, HyperOS), 3.27; 3.36 придёт автообновлением |
 | Подпись | собственный keystore `CN=Drug`, обновления с 3.13 обычные |
 
@@ -184,7 +184,7 @@ Chat / голос / расписание
 ## 9. Жёсткие правила
 
 1. **Путь проекта — только ASCII.** Кириллица/пробелы ломают `aapt2`/NDK.
-   Рабочая копия: `Documents\AndroidProjects\HelloCompose`. Не создавай проект в
+   Рабочая копия: `Desktop\Projects\Jarvis\HelloCompose`. Не создавай проект в
    `Documents\Проект по умолчанию` (это workspace, не репозиторий).
 2. **`JAVA_HOME` = JDK 17.** Не 21 и не 8.
 3. **Сборка только `gradlew.bat`**, не системный `gradle`.
